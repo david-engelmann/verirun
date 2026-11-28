@@ -1498,3 +1498,68 @@ Disposition: residual item 4 stands closed on this
 slice's landing. With RW2 the residual Windows
 workstream is complete, both slices landed under
 the three reviews.
+
+## Audit 2 repair programme
+
+A second whole-surface audit, charged by Main after
+the residual Windows workstream closed, read the
+surfaces that landed since the PR 228/258 audit and
+made a fresh pass over the standing surface. Its
+headline finding was the most serious the programme
+has produced since S4. Main approved six slices on
+2026-11-28 in the order A, then B and F in either
+order, then C, D, and E, each landing under the
+three reviews. The audit's record items (the
+verify-against-a-missing-store shape, the local
+property volume, and the dispatch-cut release's
+missing attestations) stand accepted as recorded,
+and its two install.ps1 cosmetics ride the next
+install.ps1 touch.
+
+## Slice A: cache hits file the asking task's record
+
+The by-exec cache is keyed by the work, not by the
+task that first did it, since the execution digest
+frames the executable, arguments, environment,
+inputs, and outputs and not the task id. The audit
+found that a cache hit filed the stored record
+unchanged apart from its status, so the manifest
+record carried the original task's id. Two shapes
+were reproduced before the repair. Identical twin
+tasks in one run, serialized, built a manifest
+naming one task twice and the run died on the
+manifest builder's assertion, a panic at exit code
+101 outside the four-code contract. And a run whose
+only task reused another run's identical work
+emitted a manifest naming the other run's task, a
+task outside the run, which show and verify accepted
+because the manifest was self-consistent. Both
+shapes violated INV-RUN-7, whose text promises that
+cache state can never change a manifest's meaning,
+and INV-MAN-1, whose task set is identical across
+cache dispositions.
+
+The repair is one assignment at the adoption point.
+lookup_cache now rewrites the record's task id to
+the asking task's alongside the status it already
+rewrote, with a comment stating the split, the work
+is the stored record's and the identity is the
+asking task's. The stored record's validation is
+unchanged, and the manifest builder's assertion
+stands as the backstop it proved to be.
+
+Pins land at three levels. The store suite gains
+fault_cache_hit_files_the_asking_tasks_id for
+serialized twins,
+fault_cache_hit_dependent_twin_files_its_own_id for
+a dependent twin, and
+fault_cache_hit_across_runs_names_the_asking_task,
+covering the cross-run shape with the work digests
+compared field by field. The CLI suite gains
+run_identical_twin_tasks_exit_0_and_name_both, and
+the SDK suite gains
+test_cache_hit_across_runs_names_the_asking_task.
+The INV-RUN-7 matrix row names all five.
+
+Disposition: audit 2 finding P1 stands closed on
+this slice's landing.

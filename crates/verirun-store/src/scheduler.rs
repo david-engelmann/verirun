@@ -808,6 +808,14 @@ fn lookup_cache(cas: &Cas, item: &WorkItem) -> Result<Option<TaskRecord>, RunErr
     }
     let mut cached = record;
     cached.status = TaskStatus::Cached;
+    // The entry is keyed by the work, not by the task that first
+    // did it, so the stored record can name a different task than
+    // the one asking. The work is the stored record's; the
+    // identity is the asking task's. Filing the stored id would
+    // change the manifest's task set with the cache disposition
+    // (INV-RUN-7, INV-MAN-1) and, for twins in one run, build a
+    // manifest naming one task twice.
+    cached.task_id.clone_from(&item.task_id);
     Ok(Some(cached))
 }
 
