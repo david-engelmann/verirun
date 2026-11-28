@@ -1635,3 +1635,52 @@ which is the surface the audit probed.
 Disposition: audit 2 findings A1 and A2 stand
 closed on this slice's landing, and A3 stands
 recorded as accepted behaviour.
+
+## Slice G: adopted cache records must agree with themselves
+
+The Slice A red team planted a cache record that
+satisfied every check the lookup performs and was
+adopted anyway. Its fields were individually
+plausible and its blobs all existed, but its exit
+code was 7 beside a succeeded status, a pairing no
+execution files, because the scheduler builds a
+succeeded record only when the observed exit code
+is 0 and publishes entries only for succeeded
+records. Main's disposition took the cheap half of
+the observation and named the other half a standing
+limitation, recorded below.
+
+The repair adds the pairing to the lookup's
+existing checklist. A stored record is now honored
+only when its exit code is 0 beside its succeeded
+status, and a record carrying no exit code is
+refused on the same ground, since an execution
+always observes one. A disagreement is a miss, in
+the checklist's standing disposition, and the task
+re-executes. INV-RUN-7 and the architecture's cache
+section state the condition with the rest of the
+checklist. Two pins land in scheduler_faults,
+planting the red team's shape (a disagreeing exit
+code beside a stdout blob that was never the
+command's output) and the no-exit-code variant,
+each asserting re-execution with the genuine
+output.
+
+The other half stands as a named limitation,
+beside the NTFS upcase limitation recorded at the
+S4 closure. A planted record whose fields are all
+internally consistent and whose named blobs exist
+is adopted, and no check can do better in general,
+because the stdout a record names cannot be proven
+to be the output the command produced. Planting
+such a record requires write access to the store,
+and the store is the trust boundary. A manifest
+built from a planted record is self-consistent, so
+verification cannot detect it either. The
+limitation is recorded in those terms and stands
+until the store's trust model itself changes.
+
+Disposition: the Slice A red team's forged record
+observation stands closed in its checkable half on
+this slice's landing, and its uncheckable half
+stands recorded as a standing limitation.
