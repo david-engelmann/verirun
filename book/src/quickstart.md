@@ -2,10 +2,14 @@
 
 ## Install `verirun`
 
-Install the prebuilt binary on Linux or macOS (`x86_64` and `aarch64`) with SHA-256 verification against `SHA256SUMS`:
+Install the prebuilt binary on Linux, macOS, or Windows with SHA-256 verification against `SHA256SUMS`:
 
 ```sh
+# Linux / macOS (POSIX sh)
 curl -fsSL https://raw.githubusercontent.com/david-engelmann/verirun/main/install.sh | sh
+
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/david-engelmann/verirun/main/install.ps1 | iex
 ```
 
 Or install the bundled binary + typed Python SDK from PyPI, run directly with `uvx`, or compile from crates.io:
