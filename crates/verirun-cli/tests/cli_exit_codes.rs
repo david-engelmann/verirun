@@ -291,6 +291,48 @@ fn fault_exit_code_table() {
 }
 
 #[test]
+fn run_identical_twin_tasks_exit_0_and_name_both() {
+    let dir = fresh_dir("twins");
+    let cas = dir.join("cas");
+    let cas_arg = cas.to_str().expect("utf8 path").to_string();
+    let work = dir.join("work");
+    let work_arg = work.to_str().expect("utf8 path").to_string();
+    let twins = write_spec(
+        &dir,
+        &spec(&[
+            task("a", "true", &[], &[], None),
+            task("b", "true", &[], &[], None),
+        ]),
+    );
+    let output = invoke(&[
+        "run",
+        twins.to_str().expect("utf8 path"),
+        "--cas",
+        &cas_arg,
+        "--work",
+        &work_arg,
+        "--jobs",
+        "1",
+        "--json",
+    ]);
+    assert_eq!(code(&output), 0, "twin run: {}", stderr(&output));
+    let parsed: serde_json::Value =
+        serde_json::from_str(&stdout(&output)).expect("stdout is one JSON object");
+    let tasks = parsed["tasks"].as_array().expect("tasks array");
+    let ids: Vec<&str> = tasks
+        .iter()
+        .map(|entry| entry["task_id"].as_str().expect("task id"))
+        .collect();
+    assert_eq!(ids, ["a", "b"]);
+    let statuses: Vec<&str> = tasks
+        .iter()
+        .map(|entry| entry["status"].as_str().expect("status"))
+        .collect();
+    assert_eq!(statuses, ["succeeded", "cached"]);
+    remove_tree(&dir);
+}
+
+#[test]
 fn fault_json_parity_on_failure() {
     let dir = fresh_dir("parity");
     let cas = dir.join("cas");
