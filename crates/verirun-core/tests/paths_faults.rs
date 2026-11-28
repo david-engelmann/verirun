@@ -26,6 +26,31 @@ fn fault_parent_traversal_table() {
 }
 
 #[test]
+fn fault_stripped_to_empty_component_table() {
+    // A component made only of spaces and dots is stripped to
+    // nothing by Win32, so the path would name the component's
+    // parent directory. Refused in every position.
+    for path in [
+        "...", " ", ". ", "a/.../b", "a/ /b", "x/...", "x/. ", ".../x",
+    ] {
+        let err = validate_path(path).expect_err("stripped component must be rejected");
+        assert_eq!(err.kind(), PathErrorKind::StrippedToEmpty, "path {path}");
+        assert_eq!(err.declared(), path);
+    }
+
+    // Components that merely contain spaces or dots name files
+    // and stay accepted.
+    assert_eq!(
+        validate_path("a b/c.d").expect("accepted").as_str(),
+        "a b/c.d"
+    );
+    assert_eq!(
+        validate_path(" .a/b ").expect("accepted").as_str(),
+        " .a/b "
+    );
+}
+
+#[test]
 fn fault_absolute_path_table() {
     for path in ["/etc/passwd", "/", "/a/b", "C:\\Windows\\file", "c:/data"] {
         let err = validate_path(path).expect_err("absolute path must be rejected");

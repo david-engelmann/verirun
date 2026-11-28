@@ -4,6 +4,7 @@ Every notable change to verirun is recorded here. Versions follow the semantic v
 
 ## Unreleased
 
+- Strip-to-empty path components refused at validation. A declared path with a component made only of spaces and dots is now rejected with exit code 3 naming the path, because Win32 strips such a component to nothing and the path would name its parent directory instead of a file (breaking, under the pre-1.0 versioning policy).
 - Cache hits file the asking task's record. A task served from the by-exec cache now files its manifest record under its own task id, where it previously filed the record of the task that first did the work. Identical twin tasks in one run no longer abort the run, and a run whose tasks reuse another run's work no longer emits a manifest naming tasks outside the run (INV-RUN-7, INV-MAN-1).
 - Case-colliding declared paths refused at validation. Spec validation now rejects two declared output paths, or two inputs of one task, that differ only in letter case, with exit code 3 naming both paths, because a case-insensitive filesystem would give the pair one file (breaking, under the pre-1.0 versioning policy).
 - Trailing-colliding declared paths refused at validation. Spec validation now also rejects two declared output paths, or two inputs of one task, whose components differ only in trailing spaces and dots, with exit code 3 naming both paths, because Win32 strips those characters from each component and would give the pair one file (breaking, under the pre-1.0 versioning policy).

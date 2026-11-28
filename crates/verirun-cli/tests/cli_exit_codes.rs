@@ -291,6 +291,26 @@ fn fault_exit_code_table() {
 }
 
 #[test]
+fn fault_stripped_to_empty_path_component_exit_3() {
+    let dir = fresh_dir("strippedpath");
+    let cas = dir.join("cas");
+    let cas_arg = cas.to_str().expect("utf8 path").to_string();
+    let work = dir.join("work");
+    let work_arg = work.to_str().expect("utf8 path").to_string();
+    let bad = write_spec(&dir, &spec(&[task("a", "true", &["..."], &[], None)]));
+    let output = invoke(&[
+        "run",
+        bad.to_str().expect("utf8 path"),
+        "--cas",
+        &cas_arg,
+        "--work",
+        &work_arg,
+    ]);
+    assert_eq!(code(&output), 3, "stripped path: {}", stderr(&output));
+    remove_tree(&dir);
+}
+
+#[test]
 fn run_identical_twin_tasks_exit_0_and_name_both() {
     let dir = fresh_dir("twins");
     let cas = dir.join("cas");

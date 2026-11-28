@@ -1,4 +1,4 @@
-//! DAG validation fault oracles (INV-DAG-1 to INV-DAG-9).
+//! DAG validation fault oracles (INV-DAG-1 to INV-DAG-11).
 //!
 //! Every test feeds a parsed run file to core validation and
 //! asserts the exact first error, because the fixed check order of
@@ -8,7 +8,7 @@
 #![forbid(unsafe_code)]
 
 use verirun_core::dag::{ValidatedDag, validate_run_spec};
-use verirun_core::error::DagError;
+use verirun_core::error::{DagError, PathErrorKind};
 use verirun_core::parse::parse;
 use verirun_core::value::Value;
 
@@ -492,6 +492,37 @@ fn fault_trailing_colliding_paths() {
     // Control: outputs that differ in more than the trailing
     // characters validate.
     let apart = task("a").replace(r#""outputs":[]"#, r#""outputs":["a.txt","a.txt.bak"]"#);
+    assert!(validate(&run(&[apart])).is_ok());
+}
+
+#[test]
+fn fault_stripped_to_empty_path_components() {
+    // A declared path whose component is made only of spaces
+    // and dots names the component's parent directory on
+    // Windows, where Win32 strips the component to nothing
+    // (INV-DAG-11). Refused as an invalid path in every
+    // position, for inputs and outputs alike.
+    for (declared, needle, replacement) in [
+        ("...", r#""outputs":[]"#, r#""outputs":["..."]"#),
+        ("a/.../b", r#""outputs":[]"#, r#""outputs":["a/.../b"]"#),
+        ("x/...", r#""outputs":[]"#, r#""outputs":["x/..."]"#),
+        (" ", r#""inputs":[]"#, r#""inputs":[" "]"#),
+        ("a/ /b", r#""inputs":[]"#, r#""inputs":["a/ /b"]"#),
+    ] {
+        let spec = task("a").replace(needle, replacement);
+        match validate(&run(&[spec])) {
+            Err(DagError::InvalidPath { task_id, source }) => {
+                assert_eq!(task_id, "a");
+                assert_eq!(source.kind(), PathErrorKind::StrippedToEmpty);
+                assert_eq!(source.declared(), declared);
+            }
+            other => panic!("path {declared} must be refused as invalid, got {other:?}"),
+        }
+    }
+
+    // Control: components that merely contain spaces or dots
+    // name files and validate.
+    let apart = task("a").replace(r#""outputs":[]"#, r#""outputs":["a b/c.d"]"#);
     assert!(validate(&run(&[apart])).is_ok());
 }
 
