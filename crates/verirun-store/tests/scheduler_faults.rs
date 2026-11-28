@@ -71,9 +71,13 @@ fn task(id: &str, script: &str, deps: &[&str], inputs: &[&str], outputs: &[&str]
 }
 
 fn run(cas: &Cas, work_root: &Path, spec: &str) -> scheduler::RunOutcome {
+    run_jobs(cas, work_root, spec, 4)
+}
+
+fn run_jobs(cas: &Cas, work_root: &Path, spec: &str, jobs: usize) -> scheduler::RunOutcome {
     let value = parse(spec.as_bytes()).expect("spec parses");
     let dag = validate_run_spec(&value).expect("spec validates");
-    scheduler::run(cas, &Sha256Factory, work_root, &dag, &BTreeMap::new(), 4)
+    scheduler::run(cas, &Sha256Factory, work_root, &dag, &BTreeMap::new(), jobs)
         .expect("run completes")
 }
 
@@ -302,6 +306,95 @@ fn cache_entry_for(cas: &Cas, task_id: &str) -> (PathBuf, TaskRecord) {
         }
     }
     found.expect("a cache entry exists for the task")
+}
+
+#[test]
+fn fault_cache_hit_files_the_asking_tasks_id() {
+    let root = fresh_root("twinid");
+    let cas_root = root.join("cas");
+    let cas = Cas::open(&cas_root).expect("store opens");
+
+    // Identical twins in one run, serialized so the second twin
+    // is necessarily served from the first twin's cache entry.
+    // The manifest must name each twin once, under its own id.
+    let spec = format!(
+        r#"{{"tasks":[{},{}]}}"#,
+        task("a", "true", &[], &[], &[]),
+        task("b", "true", &[], &[], &[])
+    );
+    let outcome = run_jobs(&cas, &root.join("work1"), &spec, 1);
+    assert_eq!(outcome.exit_code, 0);
+    assert_eq!(outcome.manifest.tasks.len(), 2);
+    assert_eq!(
+        statuses(&outcome.manifest),
+        [
+            ("a".to_string(), TaskStatus::Succeeded),
+            ("b".to_string(), TaskStatus::Cached),
+        ]
+        .into_iter()
+        .collect::<BTreeMap<_, _>>()
+    );
+    assert_eq!(
+        outcome.manifest.tasks[0].exec_digest,
+        outcome.manifest.tasks[1].exec_digest
+    );
+
+    remove_tree(&root);
+}
+
+#[test]
+fn fault_cache_hit_dependent_twin_files_its_own_id() {
+    // A dependent twin, dispatched only after its producer's
+    // cache entry lands, is filed under its own id as well.
+    let root = fresh_root("dep-twinid");
+    let cas_root = root.join("cas");
+    let cas = Cas::open(&cas_root).expect("store opens");
+    let spec = format!(
+        r#"{{"tasks":[{},{}]}}"#,
+        task("a", "true", &[], &[], &[]),
+        task("b", "true", &["a"], &[], &[])
+    );
+    let outcome = run(&cas, &root.join("work"), &spec);
+    assert_eq!(outcome.exit_code, 0);
+    assert_eq!(outcome.manifest.tasks.len(), 2);
+    assert_eq!(
+        statuses(&outcome.manifest),
+        [
+            ("a".to_string(), TaskStatus::Succeeded),
+            ("b".to_string(), TaskStatus::Cached),
+        ]
+        .into_iter()
+        .collect::<BTreeMap<_, _>>()
+    );
+    remove_tree(&root);
+}
+
+#[test]
+fn fault_cache_hit_across_runs_names_the_asking_task() {
+    let root = fresh_root("rename");
+    let cas_root = root.join("cas");
+    let cas = Cas::open(&cas_root).expect("store opens");
+
+    // Run 1 executes task b alone. Run 2, against the same store,
+    // holds only task a with identical work. Its manifest must
+    // name a, not the task that first did the work.
+    let spec_b = format!(r#"{{"tasks":[{}]}}"#, task("b", "true", &[], &[], &[]));
+    let cold = run(&cas, &root.join("work1"), &spec_b);
+    assert_eq!(cold.manifest.tasks.len(), 1);
+    assert_eq!(cold.manifest.tasks[0].task_id, "b");
+    assert_eq!(cold.manifest.tasks[0].status, TaskStatus::Succeeded);
+
+    let spec_a = format!(r#"{{"tasks":[{}]}}"#, task("a", "true", &[], &[], &[]));
+    let warm = run(&cas, &root.join("work2"), &spec_a);
+    assert_eq!(warm.exit_code, 0);
+    assert_eq!(warm.manifest.tasks.len(), 1);
+    let record = &warm.manifest.tasks[0];
+    assert_eq!(record.task_id, "a");
+    assert_eq!(record.status, TaskStatus::Cached);
+    assert_eq!(record.exec_digest, cold.manifest.tasks[0].exec_digest);
+    assert_eq!(record.stdout_digest, cold.manifest.tasks[0].stdout_digest);
+    assert_eq!(record.stderr_digest, cold.manifest.tasks[0].stderr_digest);
+    remove_tree(&root);
 }
 
 #[test]

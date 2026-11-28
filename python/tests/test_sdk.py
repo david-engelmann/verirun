@@ -46,6 +46,34 @@ def _shell_copy_cmd(src_rel: str, dst_rel: str) -> tuple[str, list[str]]:
 
 
 class VerirunSdkTests(unittest.TestCase):
+    def test_cache_hit_across_runs_names_the_asking_task(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cas = root / "cas"
+            seed_file = root / "seed.txt"
+            seed_file.write_text("payload\n", encoding="utf-8")
+            exe, args = _shell_copy_cmd("seed.txt", "copy.txt")
+
+            def one_task(task_id: str) -> verirun.PipelineBuilder:
+                return verirun.PipelineBuilder().add_task(
+                    task_id=task_id,
+                    executable=exe,
+                    args=args,
+                    inputs=["seed.txt"],
+                    outputs=["copy.txt"],
+                )
+
+            first = one_task("b").run(
+                cas=cas, work=root / "work1", inputs={"seed.txt": seed_file}
+            )
+            self.assertEqual([t.task_id for t in first.tasks], ["b"])
+            self.assertEqual(first.tasks[0].status, "succeeded")
+            second = one_task("a").run(
+                cas=cas, work=root / "work2", inputs={"seed.txt": seed_file}
+            )
+            self.assertEqual([t.task_id for t in second.tasks], ["a"])
+            self.assertEqual(second.tasks[0].status, "cached")
+
     def test_undecodable_output_raises_verirun_error(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
