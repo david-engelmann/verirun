@@ -367,7 +367,7 @@ class VerirunSdkTests(unittest.TestCase):
             .add_task(task_id="b", executable="sh", outputs=["shared/out.txt"])
         )
 
-        # Collisions the CLI refuses under INV-DAG-7, 8, and 9:
+        # Collisions the CLI refuses under INV-DAG-7, 8, 9, and 10:
         # the builder refuses them upfront too.
         assert_invalid(
             verirun.PipelineBuilder()

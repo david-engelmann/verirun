@@ -891,11 +891,14 @@ Fifty rounds ran in the charter's rotation, seven lenses
 seven times over the finished build. The register raised
 twenty seven findings. Twenty two landed, each through the
 normal gate with its disposition recorded in its entry.
-Three stand deferred with their reasoning revisited on the
-record: the temp name collision (F9), the output walk race
-(F11), and the parser's quadratic key check (F16). Two were
-rejected with counted evidence: the GC reachability
-contract (F10) and the test helper consolidation (F22).
+Three stood deferred at the close, each with its reasoning
+revisited on the record: the temp name collision (F9), the
+output walk race (F11), and the parser's quadratic key
+check (F16). All three have since landed, in the
+perfection programme that followed, and shipped in
+0.2.0. Two were rejected with counted evidence: the GC
+reachability contract (F10) and the test helper
+consolidation (F22).
 
 The breaking changes the programme authorized stayed
 inside API behaviour: stricter validation of shapes no run
@@ -910,5 +913,8 @@ performance, structure, error handling, tests, and docs
 each closed their last three passes with no finding. The
 programme closes with this register as its record. The two
 standing direction calls, the 1.0 freeze date and Windows
-runtime support, were never the programme's to settle and
-remain the owner's.
+runtime support, were never the programme's to settle.
+Both have since been answered on the record. There is no
+1.0 freeze until the work is perfected, and Windows
+runtime support was built as a named workstream and
+landed.
