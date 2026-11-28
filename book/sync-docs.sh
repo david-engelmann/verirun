@@ -13,7 +13,7 @@ repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 src_docs="$repo_root/book/src/docs"
 
 rm -rf "$src_docs"
-mkdir -p "$src_docs"
+mkdir -p "$src_docs/media"
 
 published_pages=(
   "TUTORIAL"
@@ -26,6 +26,10 @@ published_pages=(
 for name in "${published_pages[@]}"; do
   cp "$repo_root/docs/$name.md" "$src_docs/$name.md"
 done
+
+cp "$repo_root"/docs/media/*.svg "$src_docs/media/"
+cp "$repo_root"/docs/media/*.png "$src_docs/media/"
+cp "$repo_root"/docs/media/*.gif "$src_docs/media/"
 
 maintainer_pages=(
   "AUDIT_PROGRAMME"
@@ -43,7 +47,7 @@ export GHTREE="https://github.com/david-engelmann/verirun/tree/main"
 
 find "$src_docs" -name '*.md' -print0 | while IFS= read -r -d '' f; do
   # 1) Links from docs/ up to repo-root files -> canonical GitHub blob URLs.
-  perl -pi -e 's{\]\(\.\./(AGENTS\.md|CHANGELOG\.md|CITATION\.cff|CODE_OF_CONDUCT\.md|CONTRIBUTING\.md|Cargo\.toml|DECISIONS\.md|LICENSE-APACHE|LICENSE-MIT|Makefile|README\.md|SECURITY\.md|deny\.toml|install\.sh|pyproject\.toml|rust-toolchain\.toml)(#[^)]*)?\)}{]($ENV{GH}/$1$2)}g' "$f"
+  perl -pi -e 's{\]\(\.\./(AGENTS\.md|CHANGELOG\.md|CITATION\.cff|CODE_OF_CONDUCT\.md|CONTRIBUTING\.md|Cargo\.toml|DECISIONS\.md|LICENSE-APACHE|LICENSE-MIT|Makefile|README\.md|SECURITY\.md|deny\.toml|install\.ps1|install\.sh|pyproject\.toml|rust-toolchain\.toml)(#[^)]*)?\)}{]($ENV{GH}/$1$2)}g' "$f"
 
   # 2) Links from docs/ up to repo directories or source files -> GitHub blob/tree URLs.
   perl -pi -e 's{\]\(\.\./(crates|examples|fuzz|python|\.github)/([^)]*)/\)}{]($ENV{GHTREE}/$1/$2)}g' "$f"
