@@ -232,11 +232,17 @@ impl From<GcError> for CliError {
 /// Renders an error as the `--json` failure object (INV-CLI-2).
 ///
 /// The object always carries the same human readable `error`
-/// text the text form prints, the `exit_code` the process will
-/// use, and, for verification failures, the same digests and
-/// referencing task and path the text form names, as structured
-/// fields. The JSON form is therefore never the only place a
-/// failure is explained, and never explains less than the text.
+/// text the text form prints and the `exit_code` the process
+/// will use. Every integrity failure (exit 2) also carries a
+/// `kind` naming its class, so an agent can key on the class
+/// without parsing the text: verification failures name their
+/// check, a collection refusal names the pinned manifest, and
+/// a store object failure under any command is `object_missing`
+/// or `object_mismatch`. Verification failures also carry the
+/// same digests and referencing task and path the text form
+/// names, as structured fields. The JSON form is therefore
+/// never the only place a failure is explained, and never
+/// explains less than the text.
 #[must_use]
 pub fn error_json(error: &CliError) -> serde_json::Value {
     let mut object = serde_json::Map::new();
@@ -249,85 +255,156 @@ pub fn error_json(error: &CliError) -> serde_json::Value {
         serde_json::Value::Number(error.exit_code().into()),
     );
     if let CliError::Verify { source } = error {
-        match source {
-            VerifyError::ManifestMissing { digest } => {
-                object.insert("kind".to_string(), "manifest_missing".into());
-                object.insert("digest".to_string(), digest.to_hex().into());
-            }
-            VerifyError::ManifestUnreadable { digest, detail } => {
-                object.insert("kind".to_string(), "manifest_unreadable".into());
-                object.insert("digest".to_string(), digest.to_hex().into());
-                object.insert("detail".to_string(), detail.clone().into());
-            }
-            VerifyError::ManifestDigestMismatch { expected, actual } => {
-                object.insert("kind".to_string(), "manifest_digest_mismatch".into());
-                object.insert("expected".to_string(), expected.to_hex().into());
-                object.insert("actual".to_string(), actual.to_hex().into());
-            }
-            VerifyError::NonCanonicalManifest { detail } => {
-                object.insert("kind".to_string(), "non_canonical_manifest".into());
-                object.insert("detail".to_string(), detail.clone().into());
-            }
-            VerifyError::MalformedManifest { source } => {
-                object.insert("kind".to_string(), "malformed_manifest".into());
-                object.insert("detail".to_string(), source.to_string().into());
-            }
-            VerifyError::RootMismatch { stored, recomputed } => {
-                object.insert("kind".to_string(), "root_mismatch".into());
-                object.insert("stored".to_string(), stored.to_hex().into());
-                object.insert("recomputed".to_string(), recomputed.to_hex().into());
-            }
-            VerifyError::BlobMissing {
-                digest,
-                task_id,
-                path,
-            } => {
-                object.insert("kind".to_string(), "blob_missing".into());
-                object.insert("digest".to_string(), digest.to_hex().into());
-                object.insert("task_id".to_string(), task_id.clone().into());
-                object.insert("path".to_string(), path.clone().into());
-            }
-            VerifyError::BlobUnreadable {
-                digest,
-                task_id,
-                path,
-                detail,
-            } => {
-                object.insert("kind".to_string(), "blob_unreadable".into());
-                object.insert("digest".to_string(), digest.to_hex().into());
-                object.insert("task_id".to_string(), task_id.clone().into());
-                object.insert("path".to_string(), path.clone().into());
-                object.insert("detail".to_string(), detail.clone().into());
-            }
-            VerifyError::BlobMismatch {
-                expected,
-                actual,
-                task_id,
-                path,
-            } => {
-                object.insert("kind".to_string(), "blob_mismatch".into());
-                object.insert("expected".to_string(), expected.to_hex().into());
-                object.insert("actual".to_string(), actual.to_hex().into());
-                object.insert("task_id".to_string(), task_id.clone().into());
-                object.insert("path".to_string(), path.clone().into());
-            }
-            VerifyError::ArtifactSizeMismatch {
-                digest,
-                expected,
-                actual,
-                task_id,
-                path,
-            } => {
-                object.insert("kind".to_string(), "artifact_size_mismatch".into());
-                object.insert("digest".to_string(), digest.to_hex().into());
-                object.insert("expected".to_string(), (*expected).into());
-                object.insert("actual".to_string(), (*actual).into());
-                object.insert("task_id".to_string(), task_id.clone().into());
-                object.insert("path".to_string(), path.clone().into());
-            }
+        insert_verify_kind(&mut object, source);
+    }
+    if let CliError::Gc { source } = error {
+        insert_gc_kind(&mut object, source);
+    }
+    let store_source = match error {
+        CliError::Run {
+            source: RunError::Store { source },
         }
+        | CliError::Store { source }
+        | CliError::Gc {
+            source: GcError::Store { source },
+        } => Some(source),
+        _ => None,
+    };
+    if let Some(source) = store_source {
+        insert_store_kind(&mut object, source);
     }
     serde_json::Value::Object(object)
+}
+
+/// Names a collection refusal's class in the error object:
+/// the pinned manifest classes of [`error_json`]. A held lock
+/// is an exit 3 failure and carries no kind, and a store
+/// failure under collection defers to [`insert_store_kind`]
+/// through the funnel in [`error_json`].
+fn insert_gc_kind(object: &mut serde_json::Map<String, serde_json::Value>, source: &GcError) {
+    match source {
+        GcError::MissingPinnedManifest { digest } => {
+            object.insert("kind".to_string(), "pinned_manifest_missing".into());
+            object.insert("digest".to_string(), digest.to_hex().into());
+        }
+        GcError::InvalidPinnedManifest { digest, detail } => {
+            object.insert("kind".to_string(), "pinned_manifest_invalid".into());
+            object.insert("digest".to_string(), digest.to_hex().into());
+            object.insert("detail".to_string(), detail.clone().into());
+        }
+        GcError::LockHeld { .. } | GcError::Store { .. } => {}
+    }
+}
+
+/// Names a store object failure's class in the error object:
+/// `object_missing` or `object_mismatch`, whichever command
+/// raised it. I/O and layout failures are exit 3 and carry no
+/// kind.
+fn insert_store_kind(object: &mut serde_json::Map<String, serde_json::Value>, source: &StoreError) {
+    match source {
+        StoreError::Missing { digest, path } => {
+            object.insert("kind".to_string(), "object_missing".into());
+            object.insert("digest".to_string(), digest.to_hex().into());
+            object.insert("path".to_string(), path.display().to_string().into());
+        }
+        StoreError::Integrity {
+            expected,
+            actual,
+            path,
+        } => {
+            object.insert("kind".to_string(), "object_mismatch".into());
+            object.insert("expected".to_string(), expected.to_hex().into());
+            object.insert("actual".to_string(), actual.to_hex().into());
+            object.insert("path".to_string(), path.display().to_string().into());
+        }
+        StoreError::Io { .. } | StoreError::CrossDevice { .. } => {}
+    }
+}
+
+/// Names a verification failure's class in the error object,
+/// with the digests and referencing task and path the text
+/// form names, as structured fields.
+fn insert_verify_kind(
+    object: &mut serde_json::Map<String, serde_json::Value>,
+    source: &VerifyError,
+) {
+    match source {
+        VerifyError::ManifestMissing { digest } => {
+            object.insert("kind".to_string(), "manifest_missing".into());
+            object.insert("digest".to_string(), digest.to_hex().into());
+        }
+        VerifyError::ManifestUnreadable { digest, detail } => {
+            object.insert("kind".to_string(), "manifest_unreadable".into());
+            object.insert("digest".to_string(), digest.to_hex().into());
+            object.insert("detail".to_string(), detail.clone().into());
+        }
+        VerifyError::ManifestDigestMismatch { expected, actual } => {
+            object.insert("kind".to_string(), "manifest_digest_mismatch".into());
+            object.insert("expected".to_string(), expected.to_hex().into());
+            object.insert("actual".to_string(), actual.to_hex().into());
+        }
+        VerifyError::NonCanonicalManifest { detail } => {
+            object.insert("kind".to_string(), "non_canonical_manifest".into());
+            object.insert("detail".to_string(), detail.clone().into());
+        }
+        VerifyError::MalformedManifest { source } => {
+            object.insert("kind".to_string(), "malformed_manifest".into());
+            object.insert("detail".to_string(), source.to_string().into());
+        }
+        VerifyError::RootMismatch { stored, recomputed } => {
+            object.insert("kind".to_string(), "root_mismatch".into());
+            object.insert("stored".to_string(), stored.to_hex().into());
+            object.insert("recomputed".to_string(), recomputed.to_hex().into());
+        }
+        VerifyError::BlobMissing {
+            digest,
+            task_id,
+            path,
+        } => {
+            object.insert("kind".to_string(), "blob_missing".into());
+            object.insert("digest".to_string(), digest.to_hex().into());
+            object.insert("task_id".to_string(), task_id.clone().into());
+            object.insert("path".to_string(), path.clone().into());
+        }
+        VerifyError::BlobUnreadable {
+            digest,
+            task_id,
+            path,
+            detail,
+        } => {
+            object.insert("kind".to_string(), "blob_unreadable".into());
+            object.insert("digest".to_string(), digest.to_hex().into());
+            object.insert("task_id".to_string(), task_id.clone().into());
+            object.insert("path".to_string(), path.clone().into());
+            object.insert("detail".to_string(), detail.clone().into());
+        }
+        VerifyError::BlobMismatch {
+            expected,
+            actual,
+            task_id,
+            path,
+        } => {
+            object.insert("kind".to_string(), "blob_mismatch".into());
+            object.insert("expected".to_string(), expected.to_hex().into());
+            object.insert("actual".to_string(), actual.to_hex().into());
+            object.insert("task_id".to_string(), task_id.clone().into());
+            object.insert("path".to_string(), path.clone().into());
+        }
+        VerifyError::ArtifactSizeMismatch {
+            digest,
+            expected,
+            actual,
+            task_id,
+            path,
+        } => {
+            object.insert("kind".to_string(), "artifact_size_mismatch".into());
+            object.insert("digest".to_string(), digest.to_hex().into());
+            object.insert("expected".to_string(), (*expected).into());
+            object.insert("actual".to_string(), (*actual).into());
+            object.insert("task_id".to_string(), task_id.clone().into());
+            object.insert("path".to_string(), path.clone().into());
+        }
+    }
 }
 
 /// Runs one run file, given as raw bytes, end to end: strict

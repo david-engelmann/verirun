@@ -1684,3 +1684,73 @@ Disposition: the Slice A red team's forged record
 observation stands closed in its checkable half on
 this slice's landing, and its uncheckable half
 stands recorded as a standing limitation.
+
+Recorded after Slice G's landing, on Main's
+disposition of 2026-11-28: a companion idea from
+the same red team was considered and declined, so
+it does not resurface as an open question.
+Verification could in principle also refuse a
+manifest record pairing a succeeded status with a
+nonzero exit code. It will not. Every record the
+current scheduler files satisfies the pairing for
+its status, so a violating manifest record can
+only arrive through write access to the store,
+which is the trust boundary the limitation above
+names, and a verify-side refusal would put the
+cross-version manifest guarantee at risk against
+historical binaries whose filing behaviour cannot
+be inspected from these trees. The pairing is
+enforced where records are adopted, at the cache
+lookup, and not where manifests are verified.
+
+## Slice F: error kinds for every integrity failure
+
+Audit 2 finding P4: the JSON error object's kind
+field existed only for verification failures. An
+integrity failure raised by gc, by a run, or by a
+store read exited 2 with no kind, although the
+agent-facing documentation teaches agents to key
+on kind names. Main's disposition was to extend
+the coverage, not narrow the teaching.
+
+error_json now names every exit 2 class. A
+collection refusal carries pinned_manifest_missing
+or pinned_manifest_invalid, with the digest and,
+for the invalid class, the detail the text form
+names. A store object failure carries
+object_missing or object_mismatch, with the digest
+or the expected and actual digests and the object
+path, and the same names serve whichever command
+raised it, because
+the run, store, and collection wrappers all
+funnel through one store mapping beside the exit
+code mapping they already share. Exit codes do
+not change, and no exit 3 failure gains a kind.
+INV-CLI-2 states the coverage.
+
+Five pins land. At the CLI, gc against a deleted
+pinned manifest and gc against a corrupted pinned
+manifest assert their kinds and digests, and runs
+failing on a missing and on a mismatched bound
+input object assert theirs, staged at the library
+boundary where input digests are bound directly.
+In the SDK suite, gc against a deleted pinned
+manifest raises VerirunError with exit code 2 and
+kind pinned_manifest_missing, the exact shape the
+audit probed. One coverage note stands, stated
+plainly. Two arms of the mapping are kinded but
+unreachable from current commands. The store
+wrapper's own integrity arm cannot be raised,
+because the commands reach the store through
+opens whose failures are configuration class and
+through verification, which carries its own
+kinds. The collection wrapper's store arm is in
+the same position, because collection remaps
+every pinned manifest content failure to the
+pinned classes and never reads record or artifact
+contents. Both arms are covered by construction
+and will name their classes if a command ever
+reaches them.
+
+Disposition: audit 2 finding P4 stands closed on
+this slice's landing.
