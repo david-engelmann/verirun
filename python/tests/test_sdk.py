@@ -303,6 +303,13 @@ class VerirunSdkTests(unittest.TestCase):
             "..",
             "../escape.txt",
             "dir/../escape.txt",
+            # A component made only of spaces and dots is
+            # stripped to nothing by Win32 and would name the
+            # parent directory (INV-DAG-11).
+            "...",
+            " ",
+            "a/.../b",
+            "x/...",
         )
         for bad_path in unsafe_paths:
             assert_invalid(

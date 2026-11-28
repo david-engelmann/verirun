@@ -21,6 +21,12 @@
 //!    separators that survive rule 2) are normalized away. If
 //!    nothing remains, the path names no file and is rejected as
 //!    empty.
+//! 6. No component is made only of spaces and dots. Win32 strips
+//!    trailing spaces and dots from a component when it opens a
+//!    file, so such a component is stripped to nothing and the
+//!    path names the component's parent directory instead of a
+//!    file. The component is rejected outright rather than
+//!    reinterpreted, in every position.
 //!
 //! The normalized form joins the surviving components with single
 //! forward slashes. Two spellings of one path have the same
@@ -76,8 +82,9 @@ impl AsRef<str> for NormalizedPath {
 /// Returns [`PathError`] naming the declared path and the rule it
 /// broke: [`crate::error::PathErrorKind::Empty`],
 /// [`crate::error::PathErrorKind::Absolute`],
-/// [`crate::error::PathErrorKind::BackslashSeparator`], or
-/// [`crate::error::PathErrorKind::ParentTraversal`].
+/// [`crate::error::PathErrorKind::BackslashSeparator`],
+/// [`crate::error::PathErrorKind::ParentTraversal`], or
+/// [`crate::error::PathErrorKind::StrippedToEmpty`].
 ///
 /// # Panics
 ///
@@ -118,6 +125,14 @@ pub fn validate_path(declared: &str) -> Result<NormalizedPath, PathError> {
                     PathErrorKind::ParentTraversal,
                     declared.to_string(),
                     "the path contains a parent component".to_string(),
+                ));
+            }
+            _ if component.chars().all(|c| c == ' ' || c == '.') => {
+                return Err(PathError::new(
+                    PathErrorKind::StrippedToEmpty,
+                    declared.to_string(),
+                    "the path contains a component made only of spaces and dots, which names no file"
+                        .to_string(),
                 ));
             }
             _ => components.push(component),

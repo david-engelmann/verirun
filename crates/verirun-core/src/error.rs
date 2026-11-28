@@ -229,6 +229,11 @@ pub enum PathErrorKind {
     BackslashSeparator,
     /// The path contains a `..` component.
     ParentTraversal,
+    /// The path contains a component made only of spaces and
+    /// dots. Win32 strips such a component to nothing when it
+    /// opens a file, so the component names its parent
+    /// directory instead of a file inside it.
+    StrippedToEmpty,
 }
 
 /// A sandbox path rule failure. Carries the declared path exactly
