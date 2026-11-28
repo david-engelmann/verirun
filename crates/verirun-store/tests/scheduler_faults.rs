@@ -461,6 +461,103 @@ fn fault_cache_record_with_wrong_artifact_paths_reexecutes() {
 }
 
 #[test]
+fn fault_cache_record_with_disagreeing_exit_code_reexecutes() {
+    let root = fresh_root("forged-exit-code");
+    let cas_root = root.join("cas");
+    let cas = Cas::open(&cas_root).expect("store opens");
+    let spec = format!(
+        r#"{{"tasks":[{}]}}"#,
+        task(
+            "worker",
+            "printf genuine-out > outputs/o.txt",
+            &[],
+            &[],
+            &["o.txt"]
+        )
+    );
+
+    // Cold run: the task executes and its entry is published.
+    let cold = run(&cas, &root.join("work1"), &spec);
+    assert_eq!(cold.exit_code, 0);
+    let genuine = cold.manifest.tasks[0].clone();
+
+    // Forge the record in the planted shape: the same
+    // execution digest, a succeeded status, a canonically
+    // encoded record whose blobs all exist, but an exit code
+    // of 7 beside the succeeded status and a stdout blob that
+    // was never the command's output. Every other check the
+    // lookup performs passes on this record.
+    let (entry_path, stored) = cache_entry_for(&cas, "worker");
+    assert_eq!(stored, genuine);
+    let forged_stdout = cas.put_bytes(b"never-printed").expect("forged blob stores");
+    let mut forged = genuine.clone();
+    forged.exit_code = Some(7);
+    forged.stdout_digest = forged_stdout;
+    let mut forged_bytes = Vec::new();
+    canonical::encode(&forged.to_value(), &mut forged_bytes).expect("forged record encodes");
+    let forged_digest = cas.put_bytes(&forged_bytes).expect("forged record stores");
+    std::fs::write(&entry_path, forged_digest.to_hex()).expect("entry repointed");
+
+    // Warm run: the record disagrees with itself, so it is a
+    // miss and the task re-executes with its genuine output.
+    let warm = run(&cas, &root.join("work2"), &spec);
+    assert_eq!(warm.exit_code, 0);
+    let record = &warm.manifest.tasks[0];
+    assert_eq!(
+        record.status,
+        TaskStatus::Succeeded,
+        "a record whose exit code disagrees with its status is a miss, never an honour"
+    );
+    assert_eq!(record.exit_code, Some(0));
+    assert_eq!(record.stdout_digest, genuine.stdout_digest);
+    assert_eq!(record.artifacts, genuine.artifacts);
+    remove_tree(&root);
+}
+
+#[test]
+fn fault_cache_record_without_exit_code_reexecutes() {
+    let root = fresh_root("forged-no-exit-code");
+    let cas_root = root.join("cas");
+    let cas = Cas::open(&cas_root).expect("store opens");
+    let spec = format!(
+        r#"{{"tasks":[{}]}}"#,
+        task(
+            "worker",
+            "printf genuine-out > outputs/o.txt",
+            &[],
+            &[],
+            &["o.txt"]
+        )
+    );
+
+    // Cold run: the task executes and its entry is published.
+    let cold = run(&cas, &root.join("work1"), &spec);
+    assert_eq!(cold.exit_code, 0);
+    let genuine = cold.manifest.tasks[0].clone();
+
+    // Forge the record with no exit code beside its succeeded
+    // status. An execution always observes one, so the record
+    // was not written by one.
+    let (entry_path, stored) = cache_entry_for(&cas, "worker");
+    assert_eq!(stored, genuine);
+    let mut forged = genuine.clone();
+    forged.exit_code = None;
+    let mut forged_bytes = Vec::new();
+    canonical::encode(&forged.to_value(), &mut forged_bytes).expect("forged record encodes");
+    let forged_digest = cas.put_bytes(&forged_bytes).expect("forged record stores");
+    std::fs::write(&entry_path, forged_digest.to_hex()).expect("entry repointed");
+
+    // Warm run: a miss, and the task re-executes.
+    let warm = run(&cas, &root.join("work2"), &spec);
+    assert_eq!(warm.exit_code, 0);
+    let record = &warm.manifest.tasks[0];
+    assert_eq!(record.status, TaskStatus::Succeeded);
+    assert_eq!(record.exit_code, Some(0));
+    assert_eq!(record.stdout_digest, genuine.stdout_digest);
+    remove_tree(&root);
+}
+
+#[test]
 fn fault_cache_record_with_wrong_artifact_bytes_reexecutes() {
     let root = fresh_root("forged-bytes");
     let cas_root = root.join("cas");
