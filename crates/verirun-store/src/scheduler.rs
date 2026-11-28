@@ -742,12 +742,14 @@ impl Coordinator {
 
 /// Consults the store's `by-exec/` index for `item`'s execution
 /// digest (section 6.1). The entry is honored only when the
-/// recorded record parses, names this execution digest, encodes
-/// canonically to the very bytes stored, names exactly the
-/// task's declared outputs as its artifact paths, and every blob
-/// the record names still exists and re-hashes correctly.
-/// Anything else is a miss, never an error (INV-RUN-7); a store
-/// failure that is neither a missing nor a corrupt target aborts.
+/// recorded record parses, names this execution digest, carries
+/// a succeeded status with exit code 0, encodes canonically to
+/// the very bytes stored, names exactly the task's declared
+/// outputs as its artifact paths, and every blob the record
+/// names still exists, re-hashes correctly, and matches the
+/// byte length recorded for it. Anything else is a miss, never
+/// an error (INV-RUN-7); a store failure that is neither a
+/// missing nor a corrupt target aborts.
 fn lookup_cache(cas: &Cas, item: &WorkItem) -> Result<Option<TaskRecord>, RunError> {
     let entry_path = cas.root().join(by_exec_relative_path(&item.exec_digest));
     let Ok(text) = fs::read_to_string(&entry_path) else {
@@ -767,7 +769,14 @@ fn lookup_cache(cas: &Cas, item: &WorkItem) -> Result<Option<TaskRecord>, RunErr
     let Ok(record) = TaskRecord::from_value(&value) else {
         return Ok(None);
     };
-    if record.exec_digest != item.exec_digest || record.status != TaskStatus::Succeeded {
+    // An execution files Succeeded only for exit code 0, so a
+    // record whose exit code disagrees with its status was not
+    // written by one. It is a miss, like any other entry this
+    // checklist refuses (INV-RUN-7).
+    if record.exec_digest != item.exec_digest
+        || record.status != TaskStatus::Succeeded
+        || record.exit_code != Some(0)
+    {
         return Ok(None);
     }
     let mut reencoded = Vec::new();
