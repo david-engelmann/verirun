@@ -1,10 +1,10 @@
 # verirun Invariants and Traceability Matrix
 
-Status. Current through version 0.2.0 across Milestones 1 to 4, roadmap lanes R1 to R7, the 50-round audit programme, and the 14-round perfection programme. This document is the formal invariant register for verirun, required by DECISIONS.md Q7. Every invariant has a stable id, a precise statement, its adversarial edge cases, and the enforcement that proves it. The matrix in section 13 maps each invariant 1-to-1 to its property tests, fault oracles, or benchmarks. An invariant with no row in the matrix does not exist, and a test with no invariant is decoration. When a milestone adds behaviour, it adds or amends invariants here in the same pull request.
+Status. Current through version 0.2.2 across Milestones 1 to 4, roadmap lanes R1 to R7, the 50-round audit programme, the 14-round perfection programme, the successor programme, and the audit 2 repair programme. This document is the formal invariant register for verirun, required by DECISIONS.md Q7. Every invariant has a stable id, a precise statement, its adversarial edge cases, and the enforcement that proves it. The matrix in section 13 maps each invariant 1-to-1 to its property tests, fault oracles, or benchmarks. An invariant with no row in the matrix does not exist, and a test with no invariant is decoration. When a milestone adds behaviour, it adds or amends invariants here in the same pull request.
 
 ## How enforcement works
 
-- Property test: a `proptest` property over generated inputs. Volume comes from `PROPTEST_CASES`, 1000 on pull requests and 10000 on main. No test hardcodes its own case count.
+- Property test: a `proptest` property over generated inputs. Volume comes from `PROPTEST_CASES`, 1000 on pull requests and 10000 on main on the Linux job. The Windows and macOS jobs run 1000 on pull requests and 100 otherwise, and the msrv job pins 100, as ci.yml sets them. No test hardcodes its own case count.
 - Fault oracle: a test that injects a specific corruption, crash point, or hostile input and asserts the specified failure, including exit code and named digests.
 - Unit and vector test: a fixed case with an expected byte string or digest, including the RFC 8785 Appendix B vectors.
 - Benchmark: a hand-rolled benchmark harness built on `std::time::Instant` that must compile and run under `cargo bench --workspace -- --test` in CI. Benchmarks prove the streaming and throughput shape of an implementation. CI never gates on wall-clock numbers.
@@ -348,6 +348,10 @@ Enforcement key: P property test, F fault oracle, V unit or vector test, B bench
 | INV-DAG-4 | F | `dag_faults::fault_colliding_outputs_incl_normalized` | M2 |
 | INV-DAG-5 | F | `dag_faults::fault_first_error_stable` | M2 |
 | INV-DAG-6 | F | `dag_faults::fault_schema_rejection_table` | M2 |
+| INV-DAG-7 | F | `dag_faults::fault_case_colliding_paths` in `crates/verirun-core/tests/`, `cli_exit_codes::fault_case_colliding_outputs_exit_3` in `crates/verirun-cli/tests/`, `test_sdk::VerirunSdkTests::test_pipeline_builder_rejects_invalid_specs_upfront` in `python/tests/` | Successor |
+| INV-DAG-8 | F | `dag_faults::fault_trailing_colliding_paths` in `crates/verirun-core/tests/`, `cli_exit_codes::fault_trailing_colliding_outputs_exit_3` in `crates/verirun-cli/tests/`, `test_sdk::VerirunSdkTests::test_pipeline_builder_rejects_invalid_specs_upfront` in `python/tests/` | Successor |
+| INV-DAG-9 | F | `dag_faults::fault_case_colliding_task_ids` in `crates/verirun-core/tests/`, `cli_exit_codes::fault_case_colliding_task_ids_exit_3` in `crates/verirun-cli/tests/`, `test_sdk::VerirunSdkTests::test_pipeline_builder_rejects_invalid_specs_upfront` in `python/tests/` | Successor |
+| INV-DAG-10 | F | `dag_faults::fault_trailing_colliding_task_ids` in `crates/verirun-core/tests/`, `cli_exit_codes::fault_trailing_colliding_task_ids_exit_3` in `crates/verirun-cli/tests/`, `test_sdk::VerirunSdkTests::test_pipeline_builder_rejects_invalid_specs_upfront` in `python/tests/` | Successor |
 | INV-DAG-11 | F | `paths_faults::fault_stripped_to_empty_component_table` in `crates/verirun-core/tests/`, `dag_faults::fault_stripped_to_empty_path_components`, `cli_exit_codes::fault_stripped_to_empty_path_component_exit_3` in `crates/verirun-cli/tests/`, `test_sdk::VerirunSdkTests::test_pipeline_builder_rejects_invalid_specs_upfront` in `python/tests/` | Audit 2 |
 | INV-RUN-1 | F | `runner_env::fault_sentinel_variable_absent` in `crates/verirun-store/tests/` | M2 |
 | INV-RUN-2 | F | `runner_env::fault_fixed_defaults_under_hostile_host_env` | M2 |

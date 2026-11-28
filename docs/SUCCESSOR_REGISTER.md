@@ -1754,3 +1754,71 @@ reaches them.
 
 Disposition: audit 2 finding P4 stands closed on
 this slice's landing.
+
+## Slice C: governing texts brought current
+
+Audit 2 findings T1, T4, T5, and T6 charged the
+governing texts with drift against the tree they
+govern, and T2, T3, and T7 charged the README.
+The README charges were overtaken before this
+slice built. PR 271 rewrote the README wholesale
+on the diagrams landing, and each charge was
+re-checked against the rewritten text before this
+entry was written. The quickstart whose manifest
+digest did not match its own spec (T2) no longer
+exists, and the rewritten README names no manifest
+digest. The exit code table (T3) is a new summary
+table, and the three cases the audit probed map
+onto its rows, a corrupted stored input blob onto
+the integrity row's missing object and blob hash
+mismatch, a malformed digest argument onto the
+usage error the exit 3 row names, and a held
+collection lock onto the exit 3 row's setup
+class, the one case the summary table covers by
+class rather than by name. The validation bullet
+that named three refused env keys as if the set
+(T7) is gone, and the rewritten text names all
+six reserved keys. The live digest claims moved
+to the tutorial, which stands charged to the
+whole-surface audit of the PR 271 surfaces that
+follows this programme, and that audit covers
+the book and the diagrams on the same claim by
+claim terms.
+
+The four repairs land here. The traceability
+matrix in INVARIANTS gains its missing rows for
+INV-DAG-7, INV-DAG-8, INV-DAG-9, and INV-DAG-10,
+placed in id order before the INV-DAG-11 row,
+each naming the core fault, the CLI exit 3 pin,
+and the SDK upfront test that enforce it. The SDK
+test's own comment named only three of the four
+invariants its table covers, and is corrected in
+this slice so the citation is not contradicted at
+its target. With the rows in place, the
+document's own rule that an invariant with no
+matrix row does not exist holds again for all 67
+invariants. The status lines of ARCHITECTURE and
+INVARIANTS ran through version 0.2.0, the
+milestone series, the audit programme, and the
+perfection programme, and now run through 0.2.2
+with the successor programme and this one named
+beside them. The
+property case volume in both documents is stated
+with its platform qualification, 1000 on pull
+requests and 10000 on main on the Linux job, the
+Windows and macOS jobs at 1000 on pull requests
+and 100 otherwise, and the msrv job pinned at
+100, as ci.yml sets them. The audit register's
+closing summary spoke in the present tense of a
+programme long closed, and now records that its
+three deferred findings landed in the perfection
+programme and shipped in 0.2.0, and that both
+direction calls were answered on the record,
+no 1.0 freeze until the work is perfected and
+Windows runtime support built as a named
+workstream and landed.
+
+Disposition: audit 2 findings T1, T4, T5, and T6
+stand closed on this slice's landing, and T2, T3,
+and T7 stand closed as overtaken by PR 271, each
+verified against the rewritten README.
