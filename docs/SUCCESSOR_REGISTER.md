@@ -1822,3 +1822,101 @@ Disposition: audit 2 findings T1, T4, T5, and T6
 stand closed on this slice's landing, and T2, T3,
 and T7 stand closed as overtaken by PR 271, each
 verified against the rewritten README.
+
+## Slice D: SDK parity smalls
+
+Audit 2 findings P2, P3, P5, P6, and P9 charged
+the SDK with small divergences from the CLI it
+drives, P8 charged the two surfaces with placing
+a blank executable in different failure classes,
+and the Slice B red team's informational, taken
+up by Main, charged validate() with not
+path-checking an executable string that contains
+a separator. The repairs land together here.
+
+version() returned the last whitespace token of
+whatever the binary printed, so a stub printing
+verirun 0.2.2 extra made it return the word extra
+and empty output at exit 0 returned an empty
+string. It now accepts only the CLI's own
+verirun <version> shape, the shape _probe_version
+already required, and raises VerirunError on any
+other output. find_binary accepted any existing
+file, so a non-executable file it returned failed
+later as a raw PermissionError outside the SDK's
+error contract. It now returns only executable
+files at every acceptance point, the explicit
+argument, the environment override, the script
+directories, and the checkout builds, and a file
+that cannot be run is treated the same as a
+missing one. The launch itself is covered too. An
+OSError from the subprocess call in _run_binary
+now raises VerirunError at exit 3 instead of
+escaping raw.
+
+The timeout range stood enforced only in
+validate(), so a bare TaskSpec carried an
+out-of-range timeout to the CLI before meeting
+the refusal. TaskSpec construction now enforces
+1 to 9007199254740991 itself, and the upfront
+suite's timeout rows assert the refusal at
+add_task, where it now arrives. The typed
+surface's refusal of a non-integer timeout,
+including an integral float the spec parser
+accepts in a file, stands as deliberate SDK
+strictness in the safe direction, beside the two
+strictness items Slice 1 recorded. run() never
+validated its inputs keys, and a key containing
+an equals sign was silently reinterpreted by the
+CLI's binding grammar, which splits on the first
+one. Keys are now refused upfront when they
+contain one, and are checked as declared relative
+paths besides. The numeric pass-throughs, jobs
+and seed in run() and grace_secs in gc(), were
+unvalidated, and a bad value surfaced as the CLI
+parser's raw usage text inside a VerirunError.
+They are now range-checked upfront against the
+CLI's own unsigned 64-bit domain and refused in
+the SDK's invalid_spec shape, and zero jobs
+keeps the CLI's own meaning inside that domain,
+the available parallelism.
+
+Core accepted a whitespace-only executable and
+failed its task at run time with exit 1, where
+the SDK refused the same spec upfront. The
+schema now refuses an executable that is empty
+or blank, with exit code 3, and ARCHITECTURE
+section 7.2 states the rule. Pins stand at
+fault_blank_executable in dag_faults and
+fault_blank_executable_exit_3 in cli_exit_codes.
+
+validate() now path-checks an executable string
+containing a separator through the SDK's path
+validator, the mirror of the validation the runner
+applies at resolution, so shapes like ../escape
+and .../run.sh are refused upfront instead of at
+run time. A valid sandbox-relative spelling such
+as tools/run.sh still validates, because
+existence inside the sandbox is a run time
+question. The mirror's one strictness is the
+backslash. A backslash-only spelling is refused
+upfront as it is in every declared path, where
+the runner would have treated it as one path
+component. The pins stand in test_sdk beside the
+pins for every other repair in this slice.
+
+One class disagreement stands recorded beside
+Slice 1's whitespace record. Python's strip
+counts the information separators U+001C and
+U+001D as whitespace where the Unicode
+White_Space property that core's trim follows
+does not, so the SDK refuses an executable made
+of them upfront while core accepts it and its
+task fails at run time. The disagreement runs in
+the safe direction only, and no spelling core
+refuses is accepted by the SDK.
+
+Disposition: audit 2 findings P2, P3, P5, P6,
+P8, and P9 stand closed on this slice's landing,
+and the Slice B red team's executable
+informational stands closed with them.

@@ -50,6 +50,7 @@ __version__ = "0.2.2"
 PathInput = str | os.PathLike[str]
 
 _MAX_SAFE_INTEGER = 9_007_199_254_740_991
+_MAX_U64 = 18_446_744_073_709_551_615
 _RESERVED_ENV_KEYS = frozenset(
     {"PATH", "HOME", "TMPDIR", "TZ", "LC_ALL", "SOURCE_DATE_EPOCH"}
 )
@@ -222,6 +223,10 @@ class TaskSpec:
             isinstance(timeout_ms, bool) or not isinstance(timeout_ms, int)
         ):
             raise _invalid_spec("'timeout_ms' must be an integer of at least 1")
+        if timeout_ms is not None and not 1 <= timeout_ms <= _MAX_SAFE_INTEGER:
+            raise _invalid_spec(
+                f"'timeout_ms' must be between 1 and {_MAX_SAFE_INTEGER}"
+            )
         object.__setattr__(self, "task_id", task_id)
         object.__setattr__(self, "executable", executable)
         object.__setattr__(self, "args", _normalize_str_tuple(args, "args"))
@@ -383,6 +388,10 @@ class PipelineBuilder:
             if not task.executable.strip():
                 raise _invalid_spec(f"task {tid!r} executable must not be blank")
 
+            if "/" in task.executable or "\\" in task.executable:
+                _validate_relative_path(
+                    task.executable, task_id=tid, field_name="executable"
+                )
             if task.timeout_ms is not None and (
                 task.timeout_ms < 1 or task.timeout_ms > _MAX_SAFE_INTEGER
             ):
@@ -679,6 +688,11 @@ class GcResult:
     reachable: int
 
 
+def _is_executable_file(candidate: Path) -> bool:
+    """True when ``candidate`` is a file this process can execute."""
+    return candidate.is_file() and os.access(candidate, os.X_OK)
+
+
 def find_binary(binary: PathInput | None = None) -> Path:
     """Locate the bundled or installed ``verirun`` executable.
 
@@ -687,20 +701,26 @@ def find_binary(binary: PathInput | None = None) -> Path:
     directories, a checkout's ``target/release`` and ``target/debug``
     builds newest first, and finally ``PATH``. A checkout build
     therefore shadows an installed binary when the SDK is imported
-    from inside a checkout.
+    from inside a checkout. A candidate that is not an executable
+    file is never returned, so a file that cannot be run is
+    treated the same as a missing one.
     """
     if binary is not None:
         candidate = Path(binary)
-        if candidate.is_file():
+        if _is_executable_file(candidate):
             return candidate
-        raise FileNotFoundError(f"verirun binary not found at {candidate}")
+        raise FileNotFoundError(
+            f"verirun binary not found or not executable at {candidate}"
+        )
 
     env_override = os.environ.get("VERIRUN_BIN", "").strip()
     if env_override:
         candidate = Path(env_override)
-        if candidate.is_file():
+        if _is_executable_file(candidate):
             return candidate
-        raise FileNotFoundError(f"VERIRUN_BIN points to missing file {candidate}")
+        raise FileNotFoundError(
+            f"VERIRUN_BIN points to a missing or non-executable file {candidate}"
+        )
 
     exe_names = ("verirun.exe", "verirun") if os.name == "nt" else ("verirun",)
     search_dirs: list[Path] = []
@@ -720,7 +740,7 @@ def find_binary(binary: PathInput | None = None) -> Path:
         best = -1
         for name in exe_names:
             candidate = directory / name
-            if candidate.is_file():
+            if _is_executable_file(candidate):
                 best = max(best, candidate.stat().st_mtime_ns)
         return best
 
@@ -730,7 +750,7 @@ def find_binary(binary: PathInput | None = None) -> Path:
     for directory in search_dirs:
         for name in exe_names:
             candidate = directory / name
-            if candidate.is_file():
+            if _is_executable_file(candidate):
                 return candidate
 
     found = shutil.which("verirun")
@@ -765,11 +785,17 @@ def _run_binary(exe: Path, args: Sequence[str]) -> tuple[int, str, str]:
     _decode_stream, so undecodable output raises VerirunError on
     every platform.
     """
-    proc = subprocess.run(
-        [str(exe), *args],
-        capture_output=True,
-        check=False,
-    )
+    try:
+        proc = subprocess.run(
+            [str(exe), *args],
+            capture_output=True,
+            check=False,
+        )
+    except (OSError, ValueError) as exc:
+        raise VerirunError(
+            f"failed to execute the verirun binary at {exe}: {exc}",
+            exit_code=3,
+        ) from None
     stdout = _decode_stream(proc.stdout, "stdout", proc.returncode)
     stderr = _decode_stream(proc.stderr, "stderr", proc.returncode)
     return proc.returncode, stdout, stderr
@@ -848,7 +874,13 @@ def _invoke_json(
 
 
 def version(*, binary: PathInput | None = None) -> str:
-    """Return the version reported by ``verirun --version``."""
+    """Return the version reported by ``verirun --version``.
+
+    The output must take the CLI's own ``verirun <version>``
+    form, the same shape ``_probe_version`` accepts. Any other
+    shape raises ``VerirunError`` rather than returning a token
+    that is not a version.
+    """
     exe = find_binary(binary)
     returncode, stdout, stderr = _run_binary(exe, ["--version"])
     if returncode != 0:
@@ -857,7 +889,12 @@ def version(*, binary: PathInput | None = None) -> str:
             exit_code=returncode,
         )
     parts = stdout.strip().split()
-    return parts[-1] if parts else stdout.strip()
+    if len(parts) != 2 or parts[0] != "verirun":
+        raise VerirunError(
+            f"unexpected --version output from the verirun binary: {stdout.strip()!r}",
+            exit_code=3,
+        )
+    return parts[1]
 
 
 def completions(
@@ -876,6 +913,47 @@ def completions(
     return str(data["script"])
 
 
+def _validate_input_key(rel_path: Any) -> None:
+    """Validate one ``inputs`` mapping key before it reaches the CLI.
+
+    The CLI binds inputs as ``rel=host`` pairs split on the first
+    ``=``, so a key containing ``=`` would be silently
+    reinterpreted as a different binding. Keys are declared
+    relative paths and are checked under the same rules as a
+    task's declared inputs.
+    """
+    if not isinstance(rel_path, str):
+        raise _invalid_spec("input keys must be strings")
+    if "=" in rel_path:
+        raise _invalid_spec(f"input key {rel_path!r} must not contain '='")
+    try:
+        _validate_relative_path(rel_path, task_id="run", field_name="input")
+    except VerirunError:
+        raise _invalid_spec(
+            f"input key {rel_path!r} is not a valid declared relative path"
+        ) from None
+
+
+def _validate_count(
+    value: Any, name: str, *, minimum: int, maximum: int
+) -> int:
+    """Validate one numeric pass-through before it reaches the CLI.
+
+    An out-of-range value would otherwise surface as the CLI
+    parser's raw usage text. The SDK refuses it upfront in its
+    own error shape instead.
+    """
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int)
+        or not minimum <= value <= maximum
+    ):
+        raise _invalid_spec(
+            f"{name!r} must be an integer between {minimum} and {maximum}"
+        )
+    return value
+
+
 def run(
     run_file: PathInput,
     *,
@@ -889,6 +967,13 @@ def run(
     binary: PathInput | None = None,
 ) -> RunResult:
     """Execute ``verirun run --json`` and return a typed ``RunResult``."""
+    if jobs is not None:
+        jobs = _validate_count(jobs, "jobs", minimum=0, maximum=_MAX_U64)
+    if seed is not None:
+        seed = _validate_count(seed, "seed", minimum=0, maximum=_MAX_U64)
+    if inputs:
+        for rel_path in inputs:
+            _validate_input_key(rel_path)
     cmd: list[str] = []
     if seed is not None:
         cmd.extend(["--seed", str(seed)])
@@ -1106,6 +1191,9 @@ def gc(
     binary: PathInput | None = None,
 ) -> GcResult:
     """Sweep unreachable store objects older than ``grace_secs``."""
+    grace_secs = _validate_count(
+        grace_secs, "grace_secs", minimum=0, maximum=_MAX_U64
+    )
     cmd = [
         "gc",
         "--cas",

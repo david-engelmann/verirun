@@ -311,6 +311,27 @@ fn fault_stripped_to_empty_path_component_exit_3() {
 }
 
 #[test]
+fn fault_blank_executable_exit_3() {
+    let dir = fresh_dir("blankexec");
+    let cas = dir.join("cas");
+    let cas_arg = cas.to_str().expect("utf8 path").to_string();
+    let work = dir.join("work");
+    let work_arg = work.to_str().expect("utf8 path").to_string();
+    let body = r#"{"tasks":[{"task_id":"a","executable":" ","args":[],"env":{},"inputs":[],"outputs":[],"depends_on":[]}]}"#;
+    let bad = write_spec(&dir, body);
+    let output = invoke(&[
+        "run",
+        bad.to_str().expect("utf8 path"),
+        "--cas",
+        &cas_arg,
+        "--work",
+        &work_arg,
+    ]);
+    assert_eq!(code(&output), 3, "blank executable: {}", stderr(&output));
+    remove_tree(&dir);
+}
+
+#[test]
 fn run_identical_twin_tasks_exit_0_and_name_both() {
     let dir = fresh_dir("twins");
     let cas = dir.join("cas");

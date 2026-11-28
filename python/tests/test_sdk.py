@@ -155,6 +155,92 @@ class VerirunSdkTests(unittest.TestCase):
         self.assertEqual(verirun.__version__, "0.2.2")
         self.assertEqual(verirun.version(), verirun.__version__)
 
+    def test_version_rejects_unexpected_output_shapes(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            extra = _write_stub(
+                root,
+                "extra",
+                "import sys\nsys.stdout.write('verirun 0.2.2 extra')\n",
+            )
+            with self.assertRaises(verirun.VerirunError):
+                verirun.version(binary=extra)
+            silent = _write_stub(root, "silent", "import sys\n")
+            with self.assertRaises(verirun.VerirunError):
+                verirun.version(binary=silent)
+
+    @unittest.skipIf(os.name == "nt", "POSIX permission bits")
+    def test_find_binary_rejects_a_non_executable_file(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            plain = Path(tmp) / "verirun"
+            plain.write_text("not a binary\n", encoding="utf-8")
+            plain.chmod(0o644)
+            with self.assertRaises(FileNotFoundError):
+                verirun.find_binary(plain)
+
+    def test_task_spec_timeout_bounds_at_construction(self) -> None:
+        for bad in (0, -5, 2**70):
+            with self.assertRaises(verirun.VerirunError):
+                verirun.TaskSpec(task_id="a", executable="sh", timeout_ms=bad)
+            with self.assertRaises(verirun.VerirunError):
+                verirun.PipelineBuilder(
+                    [{"task_id": "a", "executable": "sh", "timeout_ms": bad}]
+                )
+        ok = verirun.TaskSpec(task_id="a", executable="sh", timeout_ms=1)
+        self.assertEqual(ok.timeout_ms, 1)
+
+    def test_run_validates_inputs_keys_and_counts_upfront(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            host = root / "host.txt"
+            host.write_text("payload\n", encoding="utf-8")
+            spec = root / "run.json"
+            spec.write_text('{"tasks": []}\n', encoding="utf-8")
+            with self.assertRaises(verirun.VerirunError) as caught:
+                verirun.run(
+                    spec,
+                    cas=root / "cas",
+                    work=root / "work",
+                    inputs={"a=b.txt": host},
+                )
+            self.assertEqual(caught.exception.kind, "invalid_spec")
+            for kwargs in (
+                {"jobs": -1},
+                {"jobs": 1.5},
+                {"jobs": True},
+                {"seed": -1},
+                {"seed": 2**64},
+            ):
+                with self.assertRaises(verirun.VerirunError) as caught:
+                    verirun.run(spec, cas=root / "cas", work=root / "work", **kwargs)
+                self.assertEqual(caught.exception.kind, "invalid_spec")
+            with self.assertRaises(verirun.VerirunError) as caught:
+                verirun.gc(cas=root / "cas", grace_secs=-1)
+            self.assertEqual(caught.exception.kind, "invalid_spec")
+            # Zero jobs is the CLI's own value, selecting the
+            # available parallelism, and passes validation.
+            result = verirun.run(
+                spec, cas=root / "cas", work=root / "work", jobs=0
+            )
+            self.assertEqual(result.tasks, ())
+            # A NUL byte in a path argument is a launch failure
+            # in the SDK's error shape, not a raw ValueError.
+            with self.assertRaises(verirun.VerirunError):
+                verirun.run(spec, cas="bad\x00cas", work=root / "work")
+
+    def test_validate_path_checks_separator_executables(self) -> None:
+        for bad in ("../escape", ".../run.sh", "/abs/tool", "a\\..\\escape"):
+            builder = verirun.PipelineBuilder().add_task(
+                task_id="a", executable=bad
+            )
+            with self.assertRaises(verirun.VerirunError, msg=bad):
+                builder.validate()
+        for good in ("sh", "tools/run.sh"):
+            builder = verirun.PipelineBuilder().add_task(
+                task_id="a", executable=good
+            )
+            self.assertEqual(builder.validate(), ("a",))
+
     def test_completions_all_shells_and_invalid_shell(self) -> None:
         default_script = verirun.completions()
         self.assertEqual(default_script, verirun.completions("bash"))
@@ -306,11 +392,13 @@ class VerirunSdkTests(unittest.TestCase):
                 verirun.PipelineBuilder().add_task(task_id="t", executable=bad_exe)
             )
         for bad_timeout in (0, -10, 9_007_199_254_740_992):
-            assert_invalid(
+            # The range is enforced at construction, so the
+            # refusal arrives at add_task rather than validate.
+            with self.assertRaises(verirun.VerirunError) as ctx:
                 verirun.PipelineBuilder().add_task(
                     task_id="t", executable="sh", timeout_ms=bad_timeout
                 )
-            )
+            self.assertEqual(ctx.exception.kind, "invalid_spec")
 
         # Reserved env keys
         for reserved in ("PATH", "HOME", "TMPDIR", "TZ", "LC_ALL", "SOURCE_DATE_EPOCH"):
