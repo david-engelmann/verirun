@@ -602,11 +602,11 @@ fn parse_task(item: &Value) -> Result<TaskSpec, DagError> {
     };
     let named = Some(task_id.clone());
     let executable = match required(pairs, "executable", named.as_ref())? {
-        Value::String(text) if !text.is_empty() => text.clone(),
+        Value::String(text) if !text.trim().is_empty() => text.clone(),
         _ => {
             return Err(schema(
                 named.clone(),
-                "\"executable\" must be a non-empty string",
+                "\"executable\" must not be empty or blank",
             ));
         }
     };

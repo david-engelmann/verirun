@@ -527,6 +527,22 @@ fn fault_stripped_to_empty_path_components() {
 }
 
 #[test]
+fn fault_blank_executable() {
+    // A whitespace-only executable names nothing the runner
+    // could resolve, so the schema refuses it upfront rather
+    // than failing the task at run time. The spellings are
+    // JSON escapes on purpose: the parser decodes them to a
+    // space and a tab before the check sees them.
+    for spelling in [r#""executable":" ""#, r#""executable":"\t""#] {
+        let spec = task("a").replace(r#""executable":"run""#, spelling);
+        assert!(
+            matches!(validate(&run(&[spec])), Err(DagError::Schema { .. })),
+            "blank executable must be refused as a schema error"
+        );
+    }
+}
+
+#[test]
 fn fault_case_colliding_task_ids() {
     // Two task ids that differ only in letter case share one
     // sandbox directory on a case-insensitive filesystem,
