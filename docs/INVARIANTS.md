@@ -264,7 +264,7 @@ Edge cases: a usage error (exits 3), a tampered store under `verify` (exits 2), 
 
 ### INV-CLI-2. JSON output parity
 For every command, `--json` output carries the same information content as the text output, including digests, statuses, and error context. Malformed digest arguments, malformed `--input` bindings, and invalid `SIM_SEED` values likewise emit structured `error_json` on stdout when `--json` is passed. The JSON form is never the only place a failure is explained. The completions command is the exception for `SIM_SEED`, since it resolves no seed, so a malformed value cannot fail it and it emits its script object instead.
-Edge cases. A verification failure rendered both ways names the same expected and actual digests in both, and malformed digest invocations under `--json`, and malformed `SIM_SEED` values on the store commands, emit valid JSON on stdout alongside the stderr message.
+Edge cases. A verification failure rendered both ways names the same expected and actual digests in both, and malformed digest invocations under `--json`, and malformed `SIM_SEED` values on the store commands, emit valid JSON on stdout alongside the stderr message. Every integrity failure (exit 2) carries a `kind` in the JSON form naming its class, under every command and not only for verification failures: a collection refusal names the pinned manifest (`pinned_manifest_missing`, `pinned_manifest_invalid`), and a store object failure under run, gc, or a store read is `object_missing` or `object_mismatch`.
 
 ### INV-CLI-3. Seed reporting and reproduction
 Every store command prints its active seed. The completions command is the exception, because it prints a static script, touches no store, and resolves no seed. Seeded property and simulation runners produce byte-identical traces in separate processes at the same seed, and different traces at a different seed for generators with enough entropy to differ.
@@ -376,7 +376,7 @@ Enforcement key: P property test, F fault oracle, V unit or vector test, B bench
 | INV-GC-5 | F | `gc_faults::fault_gc_interrupted_sweep_rerun_completes` | R3 |
 | INV-GC-6 | F | `gc_faults::fault_gc_breaks_a_stale_lock_and_sweeps`, `gc_faults::fault_gc_fresh_lock_refuses_and_names_the_remedy` | Audit R16 |
 | INV-CLI-1 | F | `cli_exit_codes::fault_exit_code_table` in `crates/verirun-cli/tests/` | M3 |
-| INV-CLI-2 | F | `cli_exit_codes::fault_json_parity_on_failure`, `cli_exit_codes::fault_json_parity_on_argument_and_seed_errors` in `crates/verirun-cli/tests/` | M3, 0.2.0 |
+| INV-CLI-2 | F | `cli_exit_codes::fault_json_parity_on_failure`, `cli_exit_codes::fault_json_parity_on_argument_and_seed_errors`, `cli_exit_codes::fault_gc_missing_pinned_manifest_exit_2_with_kind`, `cli_exit_codes::fault_gc_invalid_pinned_manifest_exit_2_with_kind`, `cli_exit_codes::fault_run_missing_input_object_exit_2_with_kind`, `cli_exit_codes::fault_run_mismatched_input_object_exit_2_with_kind` in `crates/verirun-cli/tests/`, `test_sdk::VerirunSdkTests::test_gc_missing_pinned_manifest_carries_kind` in `python/tests/` | M3, 0.2.0, Audit 2 |
 | INV-CLI-3 | P | `cli_seed::prop_seed_trace_reproducibility` | M3 |
 | INV-CLI-4 | F | `cli_diff::fault_diff_semantics_table` | M3 |
 | INV-CLI-5 | F | `cli_show::fault_show_verifies_before_display` | R5 |

@@ -397,6 +397,117 @@ fn fault_json_parity_on_failure() {
 }
 
 #[test]
+fn fault_gc_missing_pinned_manifest_exit_2_with_kind() {
+    let dir = fresh_dir("gc-missing-pin");
+    let cas = dir.join("cas");
+    let cas_arg = cas.to_str().expect("utf8 path").to_string();
+    let manifest = run_ok_spec(&dir, "pin-then-delete");
+
+    let pin = invoke(&["pin", &manifest, "--cas", &cas_arg, "--json"]);
+    assert_eq!(code(&pin), 0, "pin failed: {}", stderr(&pin));
+
+    // Delete the pinned manifest's object. The sweep must
+    // refuse, and the JSON form must name the class.
+    let path = object_path(&cas, &manifest);
+    make_writable(&path);
+    fs::remove_file(&path).expect("delete manifest object");
+
+    let out = invoke(&["gc", "--cas", &cas_arg, "--json"]);
+    assert_eq!(code(&out), 2, "gc output: {}", stdout(&out));
+    let parsed: serde_json::Value = serde_json::from_str(&stdout(&out)).expect("gc JSON");
+    assert_eq!(parsed["kind"], "pinned_manifest_missing");
+    assert_eq!(parsed["digest"], manifest);
+    remove_tree(&dir);
+}
+
+#[test]
+fn fault_gc_invalid_pinned_manifest_exit_2_with_kind() {
+    let dir = fresh_dir("gc-invalid-pin");
+    let cas = dir.join("cas");
+    let cas_arg = cas.to_str().expect("utf8 path").to_string();
+    let manifest = run_ok_spec(&dir, "pin-then-corrupt");
+
+    let pin = invoke(&["pin", &manifest, "--cas", &cas_arg, "--json"]);
+    assert_eq!(code(&pin), 0, "pin failed: {}", stderr(&pin));
+
+    // Corrupt the pinned manifest's object bytes. The sweep
+    // must refuse with the invalid class, not the missing one.
+    corrupt_object(&dir, &cas, &manifest);
+
+    let out = invoke(&["gc", "--cas", &cas_arg, "--json"]);
+    assert_eq!(code(&out), 2, "gc output: {}", stdout(&out));
+    let parsed: serde_json::Value = serde_json::from_str(&stdout(&out)).expect("gc JSON");
+    assert_eq!(parsed["kind"], "pinned_manifest_invalid");
+    assert_eq!(parsed["digest"], manifest);
+    remove_tree(&dir);
+}
+
+#[test]
+fn fault_run_missing_input_object_exit_2_with_kind() {
+    let dir = fresh_dir("run-missing-input");
+    let cas = dir.join("cas");
+
+    // The digest of content the store has never held, computed
+    // through a scratch store so this store stays without it.
+    // The run pins stage at the library boundary because the
+    // binary's --input route stores the host file first, so a
+    // missing input object cannot be staged through it.
+    let digest_hex = blob_digest(&dir, b"never-stored-input");
+    let digest = verirun_core::digest::Digest::from_hex(&digest_hex).expect("digest parses");
+    let mut inputs = std::collections::BTreeMap::new();
+    inputs.insert("in.txt".to_string(), digest);
+
+    let spec = r#"{"tasks":[{"task_id":"consume","executable":"sh","args":["-c","cat inputs/in.txt > outputs/out.txt"],"env":{},"inputs":["in.txt"],"outputs":["out.txt"],"depends_on":[]}]}"#;
+    let error = verirun_cli::run_spec_bytes(spec.as_bytes(), &cas, &dir.join("work"), &inputs, 1)
+        .expect_err("a missing input object must fail the run");
+    assert_eq!(error.exit_code(), 2);
+    let parsed = verirun_cli::error_json(&error);
+    assert_eq!(parsed["kind"], "object_missing");
+    assert_eq!(parsed["digest"], digest_hex);
+    assert!(
+        parsed["path"]
+            .as_str()
+            .expect("path field")
+            .ends_with(&digest_hex),
+        "the JSON names the object path the text form names"
+    );
+    remove_tree(&dir);
+}
+
+#[test]
+fn fault_run_mismatched_input_object_exit_2_with_kind() {
+    let dir = fresh_dir("run-mismatched-input");
+    let cas = dir.join("cas");
+
+    // Store the input blob, then corrupt its object bytes.
+    let store = verirun_store::cas_fs::Cas::open(&cas).expect("store opens");
+    let digest = store.put_bytes(b"corruptible-input").expect("input stores");
+    let digest_hex = digest.to_hex();
+    drop(store);
+    let actual = corrupt_object(&dir, &cas, &digest_hex);
+
+    let mut inputs = std::collections::BTreeMap::new();
+    inputs.insert("in.txt".to_string(), digest);
+
+    let spec = r#"{"tasks":[{"task_id":"consume","executable":"sh","args":["-c","cat inputs/in.txt > outputs/out.txt"],"env":{},"inputs":["in.txt"],"outputs":["out.txt"],"depends_on":[]}]}"#;
+    let error = verirun_cli::run_spec_bytes(spec.as_bytes(), &cas, &dir.join("work"), &inputs, 1)
+        .expect_err("a mismatched input object must fail the run");
+    assert_eq!(error.exit_code(), 2);
+    let parsed = verirun_cli::error_json(&error);
+    assert_eq!(parsed["kind"], "object_mismatch");
+    assert_eq!(parsed["expected"], digest_hex);
+    assert_eq!(parsed["actual"], actual);
+    assert!(
+        parsed["path"]
+            .as_str()
+            .expect("path field")
+            .ends_with(&digest_hex),
+        "the JSON names the object path the text form names"
+    );
+    remove_tree(&dir);
+}
+
+#[test]
 fn fault_cli_integer_out_of_range_exits_3() {
     // INV-CAN-3 at the CLI level: a run file carrying an
     // integer one past the safe bound is rejected at parse,

@@ -46,6 +46,38 @@ def _shell_copy_cmd(src_rel: str, dst_rel: str) -> tuple[str, list[str]]:
 
 
 class VerirunSdkTests(unittest.TestCase):
+    def test_gc_missing_pinned_manifest_carries_kind(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cas = root / "cas"
+            seed_file = root / "seed.txt"
+            seed_file.write_text("payload\n", encoding="utf-8")
+            exe, args = _shell_copy_cmd("seed.txt", "copy.txt")
+            result = (
+                verirun.PipelineBuilder()
+                .add_task(
+                    task_id="only",
+                    executable=exe,
+                    args=args,
+                    inputs=["seed.txt"],
+                    outputs=["copy.txt"],
+                )
+                .run(cas=cas, work=root / "work", inputs={"seed.txt": seed_file})
+            )
+            verirun.pin(result.manifest, cas=cas)
+
+            # Delete the pinned manifest's object. The sweep
+            # must refuse with the pinned class named as the
+            # error kind, not an unclassed integrity failure.
+            digest = result.manifest
+            obj = cas / "objects" / digest[:2] / digest
+            obj.chmod(stat.S_IWRITE | stat.S_IREAD)
+            obj.unlink()
+            with self.assertRaises(verirun.VerirunError) as caught:
+                verirun.gc(cas=cas, grace_secs=0)
+            self.assertEqual(caught.exception.exit_code, 2)
+            self.assertEqual(caught.exception.kind, "pinned_manifest_missing")
+
     def test_cache_hit_across_runs_names_the_asking_task(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
