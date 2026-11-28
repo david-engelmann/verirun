@@ -66,7 +66,7 @@ function Resolve-LatestTag([string]$Root) {
     if ($null -ne $local) {
         $latestFile = Join-Path $local 'latest'
         if (Test-Path -LiteralPath $latestFile -PathType Leaf) {
-            return (Get-Content -LiteralPath $latestFile -Raw).Trim()
+            return (Get-Content -LiteralPath $latestFile -Raw).TrimStart([char]0xFEFF).Trim()
         }
         Fail "-Version <vX.Y.Z> is required when installing from a local base"
     }
@@ -241,8 +241,8 @@ try {
     $stagedBin = $null
 
     Write-Output "Installed verirun $tag to $InstallDir\verirun.exe (SHA-256 verified: $actualSha)"
-    $pathEntries = $env:PATH -split ';'
-    if ($pathEntries -notcontains $InstallDir) {
+    $pathEntries = $env:PATH -split ';' | ForEach-Object { $_.TrimEnd('\') }
+    if ($pathEntries -notcontains $InstallDir.TrimEnd('\')) {
         Write-Output "Note: $InstallDir is not currently on your PATH."
     }
 } finally {

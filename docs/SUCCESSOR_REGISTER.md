@@ -1920,3 +1920,77 @@ Disposition: audit 2 findings P2, P3, P5, P6,
 P8, and P9 stand closed on this slice's landing,
 and the Slice B red team's executable
 informational stands closed with them.
+
+## Slice E: workflow coherence
+
+Audit 2 findings W1 to W5 charged the workflows
+and their neighbours with literals and claims
+that sat outside every gate. The version pinned
+in the CLI README's install example and in
+install.ps1's help example, and the
+verify-published dispatch default and
+scheduled fallback, were carried by hand at
+each release bump with nothing checking them. They are
+version literals like the homes the parity gate
+already covers, so the gate now covers them too,
+in the CI hygiene job's parity step and in the
+mirrored make hygiene one-liner, each requiring
+the literal to be present and equal to the
+pyproject version. The toolchain pin had the
+same shape. pypi.yml names the channel in two
+action inputs and verify-published.yml in two
+job environments and two install lines, all
+outside the singular pin check on the toolchain
+file itself. A toolchain literals step
+now stands beside that check in CI, mirrored in
+make hygiene, requiring every such literal in
+those two files to equal the pinned channel.
+Each shape's expected count stands required as
+well, and the captures take the whole value
+token, quoted or not, so a re-spelled or
+suffixed literal fails instead of slipping past
+the shapes. The scan is scoped to the two files
+the finding named. The msrv job's 1.88.0 literals in ci.yml
+are a different pin, the minimum supported
+version, and stand outside it by design. The
+capture shapes are digit shaped so the gate's
+own text cannot match itself.
+
+clean-install fetched the installer from main,
+installed the latest release, and printed the
+binary's version without comparing it to
+anything, while its header said it checks the
+version. The step now asserts the installed
+binary reports the release under test. On a
+release event that is the event's tag, and on
+scheduled and dispatched runs it is the tag the
+latest redirect resolves to, the same resolution
+the installer itself performs. The header says
+asserts now, because it does.
+
+stress.yml was the one place a workspace build
+or test ran cargo without --locked. Both of its
+invocations carry it now, matching every other
+build and test call against the workspace
+lockfile.
+
+Main's disposition sent the A5 cosmetics to the
+next install.ps1 touch, and the parity gate made
+this that touch. The closing PATH note compared
+entries exactly, so an entry spelled with a
+trailing backslash, which Windows treats as the
+same directory, earned a spurious note that the
+directory is not on the PATH. Entries and the
+install directory are now compared with trailing
+backslashes trimmed. A local latest file saved
+with a UTF-8 byte order mark failed closed at
+version validation, because the mark survived
+the trim and is not part of a version. The read
+now strips a leading mark before trimming, so a
+marked file resolves to its tag while a
+malformed one still fails.
+
+Disposition: audit 2 findings W1, W2, W3, W4,
+and W5 stand closed on this slice's landing, and
+the A5 cosmetics stand repaired with them. The
+audit 2 repair programme is complete.
