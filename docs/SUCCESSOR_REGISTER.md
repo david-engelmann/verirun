@@ -1563,3 +1563,75 @@ The INV-RUN-7 matrix row names all five.
 
 Disposition: audit 2 finding P1 stands closed on
 this slice's landing.
+
+## Slice B: strip-to-empty path components refused
+
+The audit found one shape the refusal family had
+never covered. A path component made only of
+spaces and dots passes path validation, since only
+the empty, dot, and parent spellings were refused,
+and its Win32-stripped form has an empty component,
+so the stripped collision keys never meet the plain
+path's key. The audit probed an output of "..."
+alone, "a/.../b" beside "a/b", and "x" beside
+"x/..." accepted by both validators, while
+"a/.../b" and "a/ /b" refused against each other,
+which proved the inconsistency from inside the
+family. On Windows those spellings name the plainer
+paths, and "..." names the containing directory
+itself. S4.5 had given task ids a strip-to-empty
+guard, and declared paths never got the equivalent.
+
+The repair sits in path validation itself, so every
+consumer gains it at once. validate_path refuses a
+component whose characters are all spaces and dots,
+under the new PathErrorKind::StrippedToEmpty, and
+the refusal flows to spec validation as
+DagError::InvalidPath with exit code 3. Because the
+same validation gates sandbox relative executables,
+input bindings, and output collection, those
+surfaces refuse the shape too. INV-DAG-11 states
+the rule and its matrix row lands with it. The SDK
+mirror refuses the same components in
+_validate_relative_path with the same shapes pinned
+in its invalid-spec table. Pins land in
+paths_faults, dag_faults, and cli_exit_codes beside
+the SDK table.
+
+The slice also names a limitation the S4 closure
+recorded only in this register. The env key fold of
+INV-DAG-6 is ASCII only, and the NTFS upcase table
+maps some non-ASCII letters to ASCII capitals, so a
+declared key spelled with a long s is a distinct
+key to the validators while a Windows child's
+lookup can answer from it for the fixed key it
+resembles. INV-DAG-6 now names that limitation, and
+INV-DAG-7 names the path fold's own form of it
+beside it, so the two stand together in the
+invariants. Neither fold is widened, consistent
+with the S4 closure ruling.
+
+One audit observation is recorded without a repair.
+Case-variant duplicates of an ordinary env key,
+Foo beside FOO in one task, are accepted by both
+validators. The exec digest records both pairs
+deterministically, and the child's observed
+environment differs by platform, since a Windows
+environment block treats the pair as one name.
+Neither validator's charter, the fixed and refused
+sets, covers ordinary keys, and the behaviour is
+deterministic at the manifest level, so it stands
+as recorded.
+
+One scoping note from the red team stands
+recorded. The SDK's validate() does not path check
+a separator-containing executable string, and
+never has, for this rule or any other. Core
+refuses such an executable at runtime, so the
+division fails closed, and it predates this slice.
+The mirror claim above covers declared paths,
+which is the surface the audit probed.
+
+Disposition: audit 2 findings A1 and A2 stand
+closed on this slice's landing, and A3 stands
+recorded as accepted behaviour.

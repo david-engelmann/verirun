@@ -179,6 +179,11 @@ def _validate_relative_path(raw: str, *, task_id: str, field_name: str) -> str:
             )
         if part in {"", "."}:
             continue
+        if all(char in {" ", "."} for char in part):
+            raise _invalid_spec(
+                f"task {task_id!r} {field_name} path {raw!r} contains a component "
+                f"made only of spaces and dots {part!r}"
+            )
         parts.append(part)
     if not parts:
         raise _invalid_spec(f"task {task_id!r} {field_name} path must not be empty")
