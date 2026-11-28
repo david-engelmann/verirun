@@ -4,6 +4,7 @@ Every notable change to verirun is recorded here. Versions follow the semantic v
 
 ## Unreleased
 
+- Governing texts brought current. The traceability matrix in `docs/INVARIANTS.md` now carries rows for INV-DAG-7 through INV-DAG-10, the status lines of the architecture and invariants documents run through version 0.2.2 and the successor and audit 2 repair programmes, the property case volume is stated with its per-platform qualification, and the audit register's closing summary records the outcomes its deferred findings and direction calls later reached.
 - Error JSON names the integrity class of every exit 2 failure, not only verification failures. A garbage collection refusal now carries `pinned_manifest_missing` or `pinned_manifest_invalid`, and a store object failure under any command carries `object_missing` or `object_mismatch`, each with the digests the text form names.
 - Cache records must agree with themselves to be honored. A stored record whose exit code disagrees with its succeeded status, or that carries no exit code, is now treated as a cache miss and the task re-executes, where it was previously adopted as a hit (INV-RUN-7).
 - Strip-to-empty path components refused at validation. A declared path with a component made only of spaces and dots is now rejected with exit code 3 naming the path, because Win32 strips such a component to nothing and the path would name its parent directory instead of a file (breaking, under the pre-1.0 versioning policy).
