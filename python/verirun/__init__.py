@@ -56,13 +56,23 @@ _RESERVED_ENV_KEYS = frozenset(
 )
 
 
-def _case_folded(text: str) -> str:
-    """Unicode lowercase mapping, applied per character.
+_NTFS_DIVERGENT_FOLD = {"ſ": "s", "ς": "σ", "ı": "i"}
 
-    Mirrors the CLI's collision folding in verirun-core, which
-    lowercases per character, so the two agree on every input.
+
+def _case_folded(text: str) -> str:
+    """Unicode lowercase mapping, applied per character, with
+    the letters whose NTFS upcase form lowercases elsewhere
+    folded to that lowercase form as well.
+
+    Mirrors the CLI's collision folding in verirun-core. The
+    NTFS upcase table maps long s, final sigma, and dotless i
+    to capitals their lowercase mapping does not reach, so
+    both folds map those letters on to s, sigma, and i. The
+    two runtimes' Unicode tables can differ at the margins by
+    version, where the CLI's fold is the stricter one.
     """
-    return "".join(ch.lower() for ch in text)
+    lowered = "".join(ch.lower() for ch in text)
+    return "".join(_NTFS_DIVERGENT_FOLD.get(ch, ch) for ch in lowered)
 
 
 def _win32_stripped(text: str) -> str:
@@ -75,19 +85,20 @@ def _win32_stripped(text: str) -> str:
 
 
 def _is_reserved_env_key(key: str) -> bool:
-    """Whether an env key names a reserved key, folding ASCII case.
+    """Whether an env key names a reserved key, under the case fold.
 
-    Mirrors the CLI's comparison. Environment lookup on Windows
-    is case-insensitive, so a declared Path is refused as PATH.
+    Mirrors the CLI's comparison, which runs through the same
+    fold as its path collision checks. Environment lookup on
+    Windows is case-insensitive under the NTFS upcase table as
+    well, so a declared Path is refused as PATH and a key
+    spelled with a long s is refused as the fixed key it
+    resembles.
     """
-    folded = "".join(
-        chr(ord(ch) + 32) if "A" <= ch <= "Z" else ch for ch in key
-    )
-    return folded in _RESERVED_ENV_KEYS_FOLDED
+    return _case_folded(key) in _RESERVED_ENV_KEYS_FOLDED
 
 
 _RESERVED_ENV_KEYS_FOLDED = frozenset(
-    name.lower() for name in _RESERVED_ENV_KEYS
+    _case_folded(name) for name in _RESERVED_ENV_KEYS
 )
 _TASK_FIELDS = frozenset(
     {

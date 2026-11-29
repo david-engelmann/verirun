@@ -491,10 +491,37 @@ class VerirunSdkTests(unittest.TestCase):
             verirun.PipelineBuilder().add_task(task_id="...", executable="sh")
         )
 
-        # Reserved env keys under ASCII case folding, the
-        # comparison the CLI makes. Environment lookup on
-        # Windows is case-insensitive.
-        for folded in ("Path", "home", "tz"):
+        # Collisions under the widened fold: the NTFS upcase
+        # table folds long s to S, final sigma to capital
+        # sigma, and dotless i to I, so pairs differing only in
+        # those spellings are refused like any other case
+        # collision.
+        assert_invalid(
+            verirun.PipelineBuilder()
+            .add_task(task_id="a", executable="sh", outputs=["ſong.txt"])
+            .add_task(task_id="b", executable="sh", outputs=["song.txt"])
+        )
+        assert_invalid(
+            verirun.PipelineBuilder()
+            .add_task(task_id="a", executable="sh", outputs=["aς.txt"])
+            .add_task(task_id="b", executable="sh", outputs=["aσ.txt"])
+        )
+        assert_invalid(
+            verirun.PipelineBuilder().add_task(
+                task_id="t", executable="sh", inputs=["ıtem.txt", "item.txt"]
+            )
+        )
+        assert_invalid(
+            verirun.PipelineBuilder()
+            .add_task(task_id="taſk", executable="sh")
+            .add_task(task_id="task", executable="sh")
+        )
+
+        # Reserved env keys under the case fold, the comparison
+        # the CLI makes. Environment lookup on Windows is
+        # case-insensitive, and keys spelled with a divergent
+        # letter are refused as the fixed key they resemble.
+        for folded in ("Path", "home", "tz", "ſource_date_epoch", "tmpdır"):
             err = assert_invalid(
                 verirun.PipelineBuilder().add_task(
                     task_id="t", executable="sh", env={folded: "override"}

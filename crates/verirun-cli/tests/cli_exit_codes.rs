@@ -608,6 +608,35 @@ fn fault_case_colliding_outputs_exit_3() {
 }
 
 #[test]
+fn fault_ntfs_divergent_colliding_outputs_exit_3() {
+    // INV-DAG-7 at the CLI level, widened fold: two declared
+    // outputs that differ only in a spelling the NTFS upcase
+    // table folds together (long s against s) are refused at
+    // validation, the exit is 3, and the error names both
+    // paths.
+    let dir = fresh_dir("ntfs-divergent-collide");
+    let cas = dir.join("cas");
+    let cas_arg = cas.to_str().expect("utf8 path").to_string();
+    let spec_path = write_spec(
+        &dir,
+        "{\"tasks\":[{\"task_id\":\"t\",\"executable\":\"sh\",\"args\":[\"-c\",\"true\"],\"env\":{},\"inputs\":[],\"outputs\":[\"ſong.txt\",\"song.txt\"],\"depends_on\":[]}]}",
+    );
+    let output = invoke(&[
+        "run",
+        spec_path.to_str().expect("utf8 path"),
+        "--cas",
+        &cas_arg,
+        "--work",
+        dir.join("work").to_str().expect("utf8 path"),
+    ]);
+    assert_eq!(code(&output), 3, "divergent collision: {}", stderr(&output));
+    let err = stderr(&output);
+    assert!(err.contains("\"ſong.txt\""), "names the first path: {err}");
+    assert!(err.contains("\"song.txt\""), "names the second path: {err}");
+    remove_tree(&dir);
+}
+
+#[test]
 fn fault_trailing_colliding_outputs_exit_3() {
     // INV-DAG-8 at the CLI level: two declared outputs that
     // differ only in a trailing space are refused at

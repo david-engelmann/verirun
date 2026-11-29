@@ -2374,3 +2374,76 @@ Disposition: PF-1 stands resolved on this
 slice's landing. The residual difference
 its entry recorded no longer stands on a
 filesystem that honours the flush.
+
+## Slice RW4: the case fold covers the NTFS upcase divergence
+
+The S4 closure recorded a named limitation
+and declined to widen past it: the case
+fold behind the collision checks is the
+Unicode lowercase mapping, and the NTFS
+upcase table disagrees with it on a few
+letters, mapping long s to S, final sigma
+to capital sigma, and dotless i to I, where
+the lowercase mapping leaves each letter at
+itself. A pair of declared paths or task
+ids differing only in one of those
+spellings therefore passed validation and
+still named one file on NTFS, and an env
+key spelled with such a letter passed as a
+distinct key a Windows child's lookup could
+answer from. The residual Windows
+workstream's second pass reopens the item
+on the maintainer's charge, and this slice
+widens the fold. case_folded now maps the
+three divergent letters to the lowercase
+form their upcase forms lowercase to, so
+the collision checks for declared paths
+and task ids refuse the divergent pairs
+like any other case collision, and the env
+key comparison runs through the same fold
+instead of an ASCII-only one. The Python
+SDK's mirror fold and its reserved key
+check move identically. The pins are
+exhaustive in core, covering each divergent
+letter for outputs, one input pair, one
+task id pair, and the two fixed env keys a
+divergent spelling can name; the SDK pins
+the same classes, and one CLI pin proves
+the widened refusal at the exit 3 surface.
+The sixth and seventh DAG invariants now
+state the fold as covering the three
+recorded divergences, and the limitation
+text for them stands struck in both. The
+audit 2 record that the env fold shares
+the path fold's limitation is superseded
+for the recorded divergences by this
+slice.
+
+The red team that reviewed this slice
+established the boundary of the widening.
+The upcase table holds further classes of
+the same shape, the micro sign against mu
+and the Greek symbol variants among them,
+and its contents vary with the Windows
+version that formatted the volume, so no
+fixed fold is exhaustive for every volume.
+A pair differing only in one of those
+unrecorded spellings still passes both
+validators today, the micro sign pair
+proven constructible in review. That
+residual stands named in INV-DAG-7 rather
+than claimed away. The general cure is a
+fold defined as the lowercase of each
+letter's upcase form wherever that form is
+a single letter, which is a wider change
+to the fold's definition than this item
+carried, and it stands for the maintainer
+to charge or decline on this evidence.
+
+Disposition: the three recorded NTFS
+upcase divergences stand closed on this
+slice's landing, and the wider upcase
+classes stand as a named residual. The S4
+closure's declination is superseded on the
+record by the charge that opened this
+workstream.
