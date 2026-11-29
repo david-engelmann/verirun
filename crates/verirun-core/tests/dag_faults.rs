@@ -463,6 +463,88 @@ fn fault_ntfs_divergent_colliding_paths() {
 }
 
 #[test]
+fn fault_upcase_fold_colliding_paths() {
+    // The fold runs through the upcase form (INV-DAG-7), so
+    // a pair differing only in a letter whose upcase form is
+    // a capital its lowercase mapping does not reach is
+    // refused like any other case collision. The pairs are
+    // enumerated from the upcase table itself: every letter
+    // whose fold changes under the general rule appears once
+    // as the first spelling, set against the letter it folds
+    // to. Under the recorded-divergences fold these specs
+    // validated, so each case fails on that behaviour.
+    for (first, second) in [
+        ("µ.txt", "μ.txt"),
+        ("a\u{345}.txt", "aι.txt"),
+        ("ϐ.txt", "β.txt"),
+        ("ϑ.txt", "θ.txt"),
+        ("ϕ.txt", "φ.txt"),
+        ("ϖ.txt", "π.txt"),
+        ("ϰ.txt", "κ.txt"),
+        ("ϱ.txt", "ρ.txt"),
+        ("ϵ.txt", "ε.txt"),
+        ("ᲀ.txt", "в.txt"),
+        ("ᲁ.txt", "д.txt"),
+        ("ᲂ.txt", "о.txt"),
+        ("ᲃ.txt", "с.txt"),
+        ("ᲄ.txt", "т.txt"),
+        ("ᲅ.txt", "т.txt"),
+        ("ᲆ.txt", "ъ.txt"),
+        ("ᲇ.txt", "ѣ.txt"),
+        ("ᲈ.txt", "ꙋ.txt"),
+        ("ẛ.txt", "ṡ.txt"),
+        ("\u{1fbe}.txt", "ι.txt"),
+    ] {
+        let a = task("a").replace(r#""outputs":[]"#, &format!(r#""outputs":["{first}"]"#));
+        let b = task("b").replace(r#""outputs":[]"#, &format!(r#""outputs":["{second}"]"#));
+        assert_eq!(
+            validate(&run(&[a, b])),
+            Err(DagError::CaseCollidingOutput {
+                first_path: first.to_string(),
+                path: second.to_string(),
+                first_task: "a".to_string(),
+                second_task: "b".to_string()
+            }),
+            "pair {first} / {second} must be refused"
+        );
+    }
+
+    // The same refusal for two inputs of one task.
+    let inputs = task("a").replace(r#""inputs":[]"#, r#""inputs":["µ.txt","μ.txt"]"#);
+    assert_eq!(
+        validate(&run(&[inputs])),
+        Err(DagError::CaseCollidingInput {
+            task_id: "a".to_string(),
+            first_path: "µ.txt".to_string(),
+            path: "μ.txt".to_string()
+        })
+    );
+
+    // Control: a lone path carrying one of the newly folded
+    // letters validates, because the refusal needs a pair.
+    let lone = task("a").replace(r#""outputs":[]"#, r#""outputs":["µ.txt"]"#);
+    assert!(validate(&run(&[lone])).is_ok());
+}
+
+#[test]
+fn fault_upcase_fold_colliding_task_ids() {
+    // Two task ids differing only in a spelling the general
+    // fold identifies name one sandbox directory on NTFS, so
+    // the fold refuses them like any other case collision
+    // (INV-DAG-9).
+    for (first, second) in [("µtask", "μtask"), ("ϰtask", "κtask"), ("taϱk", "taρk")] {
+        assert_eq!(
+            validate(&run(&[task(first), task(second)])),
+            Err(DagError::CaseCollidingTaskId {
+                first_id: first.to_string(),
+                task_id: second.to_string()
+            }),
+            "pair {first} / {second} must be refused"
+        );
+    }
+}
+
+#[test]
 fn fault_ntfs_divergent_env_keys() {
     // A declared env key spelled with a divergent letter names
     // the fixed key it resembles under the NTFS upcase table,

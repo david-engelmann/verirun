@@ -517,6 +517,27 @@ class VerirunSdkTests(unittest.TestCase):
             .add_task(task_id="task", executable="sh")
         )
 
+        # Collisions under the general fold, which runs
+        # through the upcase form: the micro sign folds to mu
+        # and the Greek symbol variants fold to the letters
+        # they vary, so pairs differing only in those
+        # spellings are refused the same way.
+        assert_invalid(
+            verirun.PipelineBuilder()
+            .add_task(task_id="a", executable="sh", outputs=["µ.txt"])
+            .add_task(task_id="b", executable="sh", outputs=["μ.txt"])
+        )
+        assert_invalid(
+            verirun.PipelineBuilder()
+            .add_task(task_id="µtask", executable="sh")
+            .add_task(task_id="μtask", executable="sh")
+        )
+        assert_invalid(
+            verirun.PipelineBuilder().add_task(
+                task_id="t", executable="sh", inputs=["ϰ.txt", "κ.txt"]
+            )
+        )
+
         # Reserved env keys under the case fold, the comparison
         # the CLI makes. Environment lookup on Windows is
         # case-insensitive, and keys spelled with a divergent

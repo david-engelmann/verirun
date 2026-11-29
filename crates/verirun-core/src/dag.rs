@@ -114,30 +114,34 @@ impl ValidatedDag {
 }
 
 /// The case-folded form of a normalized path, used by the
-/// collision checks in [`validate_run_spec`]. Folding is the
-/// Unicode lowercase mapping applied per character, with the
-/// three recorded NTFS upcase divergences folded to the
-/// lowercase form their upcase forms lowercase to: long s to
-/// s, final sigma to sigma, and dotless i to i. The NTFS
-/// upcase table maps those letters to capitals their Unicode
-/// lowercase mapping does not reach, so without this step a
-/// pair differing only in one of those spellings would pass
-/// here and still name one file on NTFS. The upcase table
-/// holds further classes of the same shape, and its contents
-/// vary with the Windows version that formatted the volume,
-/// so no fixed fold is exhaustive for every volume; those
-/// classes stand as a named residual in INV-DAG-7. The folded form is a pure function of the
+/// collision checks in [`validate_run_spec`]. Folding maps
+/// each character to the lowercase form of its upcase form
+/// where that upcase form is a single character, and to its
+/// own lowercase form where the upcase form runs to several
+/// characters. The NTFS upcase table maps each character to
+/// the single capital its volume's table holds, so two
+/// names the table maps to one capital are one file on NTFS
+/// whatever their lowercase forms are, and folding through
+/// the upcase form refuses those pairs by construction: the
+/// micro sign against mu and the Greek symbol variants are
+/// refused with the rest, where a fold through the lowercase
+/// mapping alone left them distinct. A volume's table is
+/// fixed when the volume is formatted and its contents vary
+/// with the Windows version that formatted it, so the fold
+/// follows the current Unicode upcase table rather than any
+/// one volume's. The folded form is a pure function of the
 /// path and agrees on every platform, including the
 /// case-sensitive filesystems where two folded-equal paths
 /// could still name two files.
 fn case_folded(path: &str) -> String {
     path.chars()
-        .flat_map(char::to_lowercase)
-        .map(|letter| match letter {
-            '\u{017f}' => 's',
-            '\u{03c2}' => '\u{03c3}',
-            '\u{0131}' => 'i',
-            _ => letter,
+        .flat_map(|letter| {
+            let mut upcased = letter.to_uppercase();
+            let upcase = match (upcased.next(), upcased.next()) {
+                (Some(up), None) => Some(up),
+                _ => None,
+            };
+            upcase.unwrap_or(letter).to_lowercase()
         })
         .collect()
 }

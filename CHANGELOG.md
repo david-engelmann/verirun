@@ -4,6 +4,7 @@ Every notable change to verirun is recorded here. Versions follow the semantic v
 
 ## Unreleased
 
+- Case-collision validation now folds through the upcase form. The case fold behind the collision checks maps each character to the lowercase form of its upcase form, so declared paths, task ids, and env keys that the NTFS upcase table maps to one capital are refused by construction, including the micro sign against mu and the Greek symbol variants the recorded list missed (breaking, under the pre-1.0 versioning policy).
 - Windows now ships for ARM64 as well as x86_64. Releases carry a windows-aarch64 archive beside the x86_64 one, PyPI carries an ARM64 Windows wheel, install.ps1 selects the archive for the machine's architecture (AMD64 or ARM64), and CI runs the full Windows job natively on ARM64.
 - Case-collision validation now covers the recorded NTFS upcase divergences. Declared paths, task ids, and env keys that differ only in a long s, a final sigma, or a dotless i spelling are now refused like any other case collision, because NTFS folds those letters onto the same file or key where the Unicode lowercase mapping kept them distinct (breaking, under the pre-1.0 versioning policy).
 - Directory entries are now synced on Windows. The store's directory sync step, which makes a newly written object's directory entry durable alongside its bytes, was a no-op on Windows and is now a real flush of a directory handle opened with backup semantics, through the platform seam, so the put protocol's durability claim is the same on both platforms.

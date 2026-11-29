@@ -56,23 +56,24 @@ _RESERVED_ENV_KEYS = frozenset(
 )
 
 
-_NTFS_DIVERGENT_FOLD = {"ſ": "s", "ς": "σ", "ı": "i"}
-
-
 def _case_folded(text: str) -> str:
-    """Unicode lowercase mapping, applied per character, with
-    the letters whose NTFS upcase form lowercases elsewhere
-    folded to that lowercase form as well.
+    """The lowercase form of each character's upcase form.
 
-    Mirrors the CLI's collision folding in verirun-core. The
-    NTFS upcase table maps long s, final sigma, and dotless i
-    to capitals their lowercase mapping does not reach, so
-    both folds map those letters on to s, sigma, and i. The
-    two runtimes' Unicode tables can differ at the margins by
-    version, where the CLI's fold is the stricter one.
+    Mirrors the CLI's collision folding in verirun-core. Each
+    character maps to the lowercase form of its upcase form
+    where that form is a single character, and to its own
+    lowercase form where it is not, so a pair the NTFS upcase
+    table maps to one capital folds together here as well,
+    the micro sign against mu among them. The two runtimes'
+    Unicode tables can differ at the margins by version,
+    where the CLI's fold is the stricter one.
     """
-    lowered = "".join(ch.lower() for ch in text)
-    return "".join(_NTFS_DIVERGENT_FOLD.get(ch, ch) for ch in lowered)
+    folded = []
+    for ch in text:
+        up = ch.upper()
+        base = up if len(up) == 1 else ch
+        folded.append(base.lower())
+    return "".join(folded)
 
 
 def _win32_stripped(text: str) -> str:

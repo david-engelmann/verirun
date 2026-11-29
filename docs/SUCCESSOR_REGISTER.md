@@ -2533,3 +2533,67 @@ Disposition: Windows stands on both
 architectures on this slice's landing, and
 the release that follows it is the first
 that can ship the ARM64 artifacts.
+
+## Slice RW6: the fold runs through the
+upcase form
+
+The maintainer charged the general cure
+the RW4 entry left standing: a realistic
+collision pair left open is not a residual
+this programme leaves named and unbuilt.
+The fold behind every collision check is
+redefined. Each character now maps to the
+lowercase form of its upcase form where
+that form is a single character, and to
+its own lowercase form where the upcase
+form runs to several characters, in core
+and in the SDK mirror together. The three
+recorded divergences of RW4 fold exactly
+as before under the general rule, as
+regression pins confirm.
+
+Enumerated from the upcase table itself
+rather than from a hand list, the rule
+changes the fold of exactly twenty
+characters and catches eighteen collision
+groups the recorded list missed: the
+micro sign against mu, the Greek symbol
+variants, the combining ypogegrammeni and
+the prosgegrammeni against iota, the
+dotted long s against the dotted s, and
+the old Cyrillic variant letters against
+the modern letters. The pins carry one
+pair per changed character for declared
+outputs, with the input, task id, CLI,
+and SDK forms beside them. The Python
+table agrees with the Rust table on the
+same twenty characters, so the mirror is
+exact there. The version skew the SDK
+docstring names runs one way only: a
+Python whose Unicode table is older than
+the toolchain's can wave through pairs
+the CLI refuses, never the reverse, and
+the CLI revalidates every spec before a
+run, so the refusal still fires.
+
+INV-DAG-7 is rewritten to the new
+definition and its named limitation is
+struck, because the fold now refuses by
+construction every pair a volume's upcase
+table maps to one capital. One honest
+scoping stands in its place: a volume's
+table is fixed when the volume is
+formatted, so the fold follows the
+current Unicode upcase table, and a pair
+the current table folds together may name
+two files on a volume formatted under an
+older table, which the refusal treats as
+one out of caution. INV-DAG-6 and
+INV-DAG-9 and the architecture text name
+the same definition.
+
+Disposition: the NTFS upcase divergence
+stands closed as a class on this slice's
+landing. With RW3, RW4, and RW5 landed
+ahead of it, the residual Windows
+workstream stands complete.
