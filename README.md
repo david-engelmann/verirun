@@ -129,13 +129,13 @@ Every SHA-256 digest in `verirun` writes an ASCII domain tag followed by `0x00` 
 | `verirun/v1/blob` | Pattern S | Raw bytes of inputs, outputs, `stdout`, `stderr`, and canonical manifest JSON (deduplicated across roles). |
 | `verirun/v1/input` | Pattern T | Normalized relative input path + 32-byte `blob` digest. |
 | `verirun/v1/env` | Pattern T | Sorted `(key, value)` count and pairs for the effective task environment (excluding host `TMPDIR`). |
-| `verirun/v1/exec` | Pattern T | `executable`, `args`, `env` digest, sorted `input` digests, and sorted declared `output` paths. |
+| `verirun/v1/exec` | Pattern T | `executable`, `args`, `env` digest, `input` digests sorted by relative path, and sorted declared `output` paths. |
 | `verirun/v1/artifact` | Pattern T | Relative path, `blob` digest, `byte_len: u64`, and `is_executable: bool`. |
-| `verirun/v1/task` | Pattern T | `task_id`, `exec` digest, status byte (`0..=4`), optional `exit_code: i32`, `stdout`/`stderr` digests, and `artifact` digests. |
+| `verirun/v1/task` | Pattern T | `task_id`, `exec` digest, status byte (`0..=4`), exit code presence byte plus `i32` when present, `stdout`/`stderr` digests, artifact count, and `artifact` digests in path order. |
 | `verirun/v1/node` | Pattern T | `left_digest (32B) || right_digest (32B)` for binary Merkle interior nodes. |
 | `verirun/v1/empty` | Pattern S | Empty payload used as the `merkle_root` of a zero-task manifest. |
 
-`verirun verify <manifest_digest>` re-hashes the manifest blob, parses and re-encodes its RFC 8785 bytes, recomputes every `verirun/v1/task` leaf and `verirun/v1/node` root, and streams every distinct referenced blob to check both its SHA-256 digest and recorded `byte_len` (`INV-MAN-3..5`).
+`verirun verify <manifest_digest>` re-hashes the manifest blob, parses and re-encodes its RFC 8785 bytes, recomputes every `verirun/v1/task` leaf and `verirun/v1/node` root, and streams every distinct referenced blob to check both its SHA-256 digest and recorded `byte_len` (`INV-MAN-3..6`).
 
 ---
 
