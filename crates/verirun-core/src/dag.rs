@@ -115,12 +115,31 @@ impl ValidatedDag {
 
 /// The case-folded form of a normalized path, used by the
 /// collision checks in [`validate_run_spec`]. Folding is the
-/// Unicode lowercase mapping applied per character, so the
-/// folded form is a pure function of the path and agrees on
-/// every platform, including the case-sensitive filesystems
-/// where two folded-equal paths could still name two files.
+/// Unicode lowercase mapping applied per character, with the
+/// three recorded NTFS upcase divergences folded to the
+/// lowercase form their upcase forms lowercase to: long s to
+/// s, final sigma to sigma, and dotless i to i. The NTFS
+/// upcase table maps those letters to capitals their Unicode
+/// lowercase mapping does not reach, so without this step a
+/// pair differing only in one of those spellings would pass
+/// here and still name one file on NTFS. The upcase table
+/// holds further classes of the same shape, and its contents
+/// vary with the Windows version that formatted the volume,
+/// so no fixed fold is exhaustive for every volume; those
+/// classes stand as a named residual in INV-DAG-7. The folded form is a pure function of the
+/// path and agrees on every platform, including the
+/// case-sensitive filesystems where two folded-equal paths
+/// could still name two files.
 fn case_folded(path: &str) -> String {
-    path.chars().flat_map(char::to_lowercase).collect()
+    path.chars()
+        .flat_map(char::to_lowercase)
+        .map(|letter| match letter {
+            '\u{017f}' => 's',
+            '\u{03c2}' => '\u{03c3}',
+            '\u{0131}' => 'i',
+            _ => letter,
+        })
+        .collect()
 }
 
 /// The Win32-stripped form of a normalized path, used by the
@@ -477,12 +496,15 @@ const FIXED_ENV_KEYS: [&str; 4] = ["LC_ALL", "SOURCE_DATE_EPOCH", "TMPDIR", "TZ"
 const REFUSED_ENV_KEYS: [&str; 2] = ["HOME", "PATH"];
 
 /// Whether a declared env key names a member of a key set.
-/// The comparison folds ASCII letter case, because
-/// environment lookup on Windows is case-insensitive: a
-/// declared `Path` answers the child's `PATH` lookups there,
-/// so it must be refused as `PATH` on every platform.
+/// The comparison runs through [`case_folded`], the same fold
+/// the path collision checks use, because environment lookup
+/// on Windows is case-insensitive under the NTFS upcase table
+/// as well: a declared `Path` answers the child's `PATH`
+/// lookups there, and a key spelled with a long s answers a
+/// lookup of the fixed key it resembles, so both must be
+/// refused on every platform.
 fn env_key_in(set: &[&str], key: &str) -> bool {
-    set.iter().any(|name| key.eq_ignore_ascii_case(name))
+    set.iter().any(|name| case_folded(key) == case_folded(name))
 }
 
 const fn as_object(value: &Value) -> Option<&Vec<(String, Value)>> {

@@ -276,10 +276,10 @@ fn fault_schema_rejection_table() {
         // command and file lookups, so both are refused.
         run(&[task("a").replace(r#""env":{}"#, r#""env":{"PATH":"/opt/tools/bin"}"#)]),
         run(&[task("a").replace(r#""env":{}"#, r#""env":{"HOME":"/home/fake"}"#)]),
-        // The key comparison folds ASCII letter case, because
-        // environment lookup on Windows is case-insensitive:
-        // a declared Path or tz would answer the child's PATH
-        // or TZ lookups there.
+        // The key comparison runs through the case fold,
+        // because environment lookup on Windows is
+        // case-insensitive: a declared Path or tz would answer
+        // the child's PATH or TZ lookups there.
         run(&[task("a").replace(r#""env":{}"#, r#""env":{"Path":"/opt/tools/bin"}"#)]),
         run(&[task("a").replace(r#""env":{}"#, r#""env":{"home":"/home/fake"}"#)]),
         run(&[task("a").replace(r#""env":{}"#, r#""env":{"tz":"UTC"}"#)]),
@@ -414,6 +414,67 @@ fn fault_case_colliding_paths() {
     let one = task("a").replace(r#""outputs":[]"#, r#""outputs":["a.txt"]"#);
     let two = task("b").replace(r#""outputs":[]"#, r#""outputs":["a2.txt"]"#);
     assert!(validate(&run(&[one, two])).is_ok());
+}
+
+#[test]
+fn fault_ntfs_divergent_colliding_paths() {
+    // The NTFS upcase table maps long s to S, final sigma to
+    // capital sigma, and dotless i to I, where the Unicode
+    // lowercase mapping leaves each of them at itself. A pair
+    // of outputs differing only in one of those spellings is
+    // one file on NTFS, so the widened fold refuses it like
+    // any other case collision (INV-DAG-7). Before the fold
+    // was widened these specs validated, so each case fails on
+    // the pre-widening behaviour.
+    for (first, second) in [
+        ("ſong.txt", "song.txt"),
+        ("aς.txt", "aσ.txt"),
+        ("ıtem.txt", "item.txt"),
+    ] {
+        let a = task("a").replace(r#""outputs":[]"#, &format!(r#""outputs":["{first}"]"#));
+        let b = task("b").replace(r#""outputs":[]"#, &format!(r#""outputs":["{second}"]"#));
+        assert_eq!(
+            validate(&run(&[a, b])),
+            Err(DagError::CaseCollidingOutput {
+                first_path: first.to_string(),
+                path: second.to_string(),
+                first_task: "a".to_string(),
+                second_task: "b".to_string()
+            }),
+            "pair {first} / {second} must be refused"
+        );
+    }
+
+    // The same refusal for two inputs of one task.
+    let inputs = task("a").replace(r#""inputs":[]"#, r#""inputs":["ſong.txt","song.txt"]"#);
+    assert_eq!(
+        validate(&run(&[inputs])),
+        Err(DagError::CaseCollidingInput {
+            task_id: "a".to_string(),
+            first_path: "ſong.txt".to_string(),
+            path: "song.txt".to_string()
+        })
+    );
+
+    // Control: a lone path carrying one of the divergent
+    // letters validates, because the refusal needs a pair.
+    let lone = task("a").replace(r#""outputs":[]"#, r#""outputs":["ſong.txt"]"#);
+    assert!(validate(&run(&[lone])).is_ok());
+}
+
+#[test]
+fn fault_ntfs_divergent_env_keys() {
+    // A declared env key spelled with a divergent letter names
+    // the fixed key it resembles under the NTFS upcase table,
+    // so it is refused as that key (INV-DAG-6). Before the
+    // comparison was widened these specs validated.
+    for key in ["ſource_date_epoch", "tmpdır"] {
+        let spec = task("a").replace(r#""env":{}"#, &format!(r#""env":{{"{key}":"0"}}"#));
+        assert!(
+            matches!(validate(&run(&[spec])), Err(DagError::Schema { .. })),
+            "env key {key} must be refused as a schema error"
+        );
+    }
 }
 
 #[test]
@@ -559,6 +620,20 @@ fn fault_case_colliding_task_ids() {
     // Control: ids that differ in more than letter case
     // validate.
     assert!(validate(&run(&[task("Build"), task("build2")])).is_ok());
+}
+
+#[test]
+fn fault_ntfs_divergent_colliding_task_ids() {
+    // Two task ids differing only in a divergent spelling name
+    // one sandbox directory on NTFS, so the widened fold
+    // refuses them like any other case collision (INV-DAG-9).
+    assert_eq!(
+        validate(&run(&[task("taſk"), task("task")])),
+        Err(DagError::CaseCollidingTaskId {
+            first_id: "taſk".to_string(),
+            task_id: "task".to_string()
+        })
+    );
 }
 
 #[test]
