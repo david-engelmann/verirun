@@ -118,7 +118,7 @@ verirun gc     --cas ./cas --grace-secs 3600 --dry-run --json
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/david-engelmann/verirun/main/docs/media/merkle-domain-tree-dark.svg">
-    <img alt="Exact domain-separated SHA-256 framing tree in verirun-core from raw blob streams up to the canonical RFC 8785 manifest and exit-2 tamper conviction" src="https://raw.githubusercontent.com/david-engelmann/verirun/main/docs/media/merkle-domain-tree-light.svg" width="920">
+    <img alt="Domain-separated SHA-256 framing tree in verirun-core from raw blob streams up to the canonical RFC 8785 manifest and exit-2 tamper conviction" src="https://raw.githubusercontent.com/david-engelmann/verirun/main/docs/media/merkle-domain-tree-light.svg" width="920">
   </picture>
 </p>
 
