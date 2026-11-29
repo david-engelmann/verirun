@@ -2206,3 +2206,62 @@ Disposition: the register scrub stands closed
 on this slice's landing. With it, the audits
 stand closed, and the v0.2.3 staging proceeds
 in the standing order.
+
+## Release v0.2.3: staging
+
+The patch release that carries the post-0.2.2
+work to the published channels is prepared
+here and staged for the maintainer to land
+and verify. Every gated version home moves
+from 0.2.2 to 0.2.3 together. The Python
+package version, the SDK version string, the
+citation file, the four crate manifests and
+their inter-crate dependencies, the workspace
+lockfile, and the fuzz lockfile's core entry
+move, and the gated literals move with them,
+the CLI readme's install example, the
+install.ps1 help example, and
+verify-published's dispatch default and
+fallback. The test suite's version tripwire
+moves. Its malformed-output fixture keeps the
+old string, since any version-shaped text
+serves there and the fixture is not a version
+home. The architecture and invariants status
+lines run through 0.2.3 and name the PR 271
+surface audit repairs among the programmes
+they cover. The changelog's Unreleased
+section becomes the 0.2.3 section under a
+summary line in the file's own form, and its
+one clause that stated the status lines' old
+through version as a present fact is reworded
+to the past, since the lines move again here.
+The remaining 0.2.2 strings in the tree are
+historical narration, the past release's
+changelog section and this register's record
+of the 0.2.2 audits and landings, and they
+stand. Three third-party packages in the
+lockfile also carry 0.2.2 as their own
+version, which is not a verirun version home
+and stands untouched. The citation file's
+date-released still names the 0.2.2 date and
+moves on the landing day, since it names the
+release date itself and no gate covers it. What the release publishes is the
+accumulated Unreleased content, the audit 2
+repair programme, the residual Windows
+slices, the PR 271 surface audit repairs, and
+the register scrub. The tag and the publish
+are the maintainer's act, and the stranger
+proof against the published artifacts
+follows the publish, checking each channel
+from the outside, PyPI, crates.io, docs.rs,
+and the GitHub release, with one rendered
+look at the pipeline diagram's environment
+formula line, whose fit margin the Slice I
+red team flagged as the thinnest of its
+repairs.
+
+Disposition: the v0.2.3 preparation stands
+staged on this entry's landing. The release
+is a patch release under the standing
+versioning policy, and the no-1.0 ruling
+stands untouched.
