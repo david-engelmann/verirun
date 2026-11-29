@@ -49,7 +49,17 @@
 //! metadata is flushed before returning while refusing replacement
 //! of a read-only destination. On Unix it performs an atomic
 //! `rename`, with directory-entry durability completed by the
-//! caller's parent-directory `sync_all`.
+//! caller's parent-directory [`sync_directory`].
+//!
+//! The contract of [`sync_directory`] is the store's durability
+//! step for directory entries. On Unix it opens the directory
+//! and calls `sync_all` on it. On Windows it opens the directory
+//! as a handle with backup semantics and calls
+//! `FlushFileBuffers` on that handle, which flushes the
+//! directory's entries on filesystems that honour it. A success
+//! result on either platform is the same claim: the entries of
+//! the named directory have been offered to durable storage
+//! through the strongest primitive the platform exposes.
 
 #![deny(unsafe_op_in_unsafe_fn)]
 #![warn(missing_docs)]
@@ -60,9 +70,9 @@ mod unix;
 mod windows;
 
 #[cfg(unix)]
-pub use unix::{DirHandle, ProcessGroup, rename_replace};
+pub use unix::{DirHandle, ProcessGroup, rename_replace, sync_directory};
 #[cfg(windows)]
-pub use windows::{DirHandle, ProcessGroup, rename_replace};
+pub use windows::{DirHandle, ProcessGroup, rename_replace, sync_directory};
 
 use std::fmt;
 use std::io;

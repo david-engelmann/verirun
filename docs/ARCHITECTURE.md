@@ -390,13 +390,13 @@ The same protocol runs on Windows, with each step mapped to the platform's own p
 | Streamed write | Create new file write | Create new file write | None |
 | File sync | fsync through sync_all | FlushFileBuffers through sync_all | None |
 | Rename (`rename_replace`) | `rename` (with durability completed by the caller's parent-directory `sync_all`) | `MoveFileExW` with `MOVEFILE_REPLACE_EXISTING` and `MOVEFILE_WRITE_THROUGH` | None in atomicity |
-| Directory sync | fsync on the directory | No equivalent exists | The newest entry can be lost in a crash even though the object bytes were flushed and the rename was written through. The loss reads as a missing object, never as corrupt data, because every read rehashes what it returns |
+| Directory sync | fsync on the directory | `FlushFileBuffers` on a directory handle opened with backup semantics | None |
 | Read-only replace | The rename replaces the object | Replacement of a read-only object is refused, and the put completes through its discard path | None in outcome |
 | Stored file removal | unlink | The read-only attribute is cleared, then the file is deleted | None in outcome |
 
-The directory entry gap is the one place the Windows guarantee is weaker than the Unix one, and it is recorded as finding PF-1 in the perfection register rather than smoothed over.
+Directory sync was the one place the Windows guarantee was weaker than the Unix one, recorded as finding PF-1 in the perfection register: the step was a no-op call on Windows because the platform was taken to offer no equivalent. The residual Windows workstream closed it. A directory can be opened as a handle with backup semantics and flushed with `FlushFileBuffers`, so the step now runs on both platforms through the platform seam, and PF-1 stands resolved in the successor register. The Windows step fails closed: a filesystem with no directory flush, such as a network redirector, fails the operation at this step rather than reporting a durability success nothing performed.
 
-A pin carries the same directory entry residual with no rename in its path at all, because a pin is a small file created in place and synced, so a crash lost pin reads as an unpinned manifest at the next collection. A destination file with wrong bytes planted by an outside writer between the presence check and the rename is the one read-only replace case whose outcome differs, because the Unix rename replaces it with the put's verified bytes while the Windows discard path leaves it in place, and reads then report the integrity failure until the object is deleted and re-derived.
+A pin takes the same directory sync with no rename in its path at all, because a pin is a small file created in place, synced, and then covered by the sync of its containing directory. A destination file with wrong bytes planted by an outside writer between the presence check and the rename is the one read-only replace case whose outcome differs, because the Unix rename replaces it with the put's verified bytes while the Windows discard path leaves it in place, and reads then report the integrity failure until the object is deleted and re-derived.
 
 ### 6.3 Same-filesystem and aliasing rules
 

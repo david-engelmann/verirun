@@ -7,7 +7,7 @@ rust-version.workspace = true
 repository.workspace = true
 readme = "README.md"
 documentation = "https://docs.rs/verirun-platform"
-description = "Cross-platform OS boundary for verirun providing process-tree termination, no-follow handle-relative path traversal, and atomic file replacement on Unix and Windows."
+description = "Cross-platform OS boundary for verirun providing process-tree termination, no-follow handle-relative path traversal, atomic file replacement, and directory entry sync on Unix and Windows."
 keywords = ["process", "job-object", "cross-platform", "sandbox"]
 categories = ["os"]
 

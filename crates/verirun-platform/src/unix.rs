@@ -256,8 +256,8 @@ fn map_open_error(source: io::Error) -> TraversalError {
 /// at `to`.
 ///
 /// On Unix this calls `rename` directly; directory-entry durability
-/// is completed by the caller's `sync_all` on the destination
-/// parent directory. On Windows the counterpart passes
+/// is completed by the caller's [`sync_directory`] on the
+/// destination parent directory. On Windows the counterpart passes
 /// `MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH` while
 /// refusing replacement of read-only destinations.
 ///
@@ -266,4 +266,20 @@ fn map_open_error(source: io::Error) -> TraversalError {
 /// Returns the rename failure from the operating system.
 pub fn rename_replace(from: &Path, to: &Path) -> io::Result<()> {
     std::fs::rename(from, to)
+}
+
+/// Flushes the entries of the directory at `path` to durable
+/// storage.
+///
+/// On Unix the directory is opened read-only and `sync_all` is
+/// called on it, the POSIX durability primitive for directory
+/// entries. On Windows the counterpart opens the directory as a
+/// handle with backup semantics and calls `FlushFileBuffers` on
+/// it.
+///
+/// # Errors
+///
+/// Returns the open or flush failure from the operating system.
+pub fn sync_directory(path: &Path) -> io::Result<()> {
+    File::open(path)?.sync_all()
 }
