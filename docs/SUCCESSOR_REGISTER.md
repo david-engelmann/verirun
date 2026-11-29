@@ -2447,3 +2447,56 @@ classes stand as a named residual. The S4
 closure's declination is superseded on the
 record by the charge that opened this
 workstream.
+
+## Slice RW5: Windows ships on ARM64
+
+Linux and macOS each shipped x86_64 and
+aarch64 from the start of the release
+programme. Windows shipped x86_64 only.
+This slice adds the aarch64-pc-windows-msvc
+target end to end. The release workflow
+builds it on a native ARM64 runner and
+publishes a windows-aarch64 archive under
+the same SHA256SUMS contract, with the
+sums step's expected list naming the new
+archive. The PyPI workflow builds and
+smoke tests an ARM64 Windows wheel. The
+deny graph gains the target. The CLI
+crate's binstall metadata gains the
+matching override, so the archive name the
+metadata constructs is the one the release
+publishes. install.ps1's architecture gate
+now maps AMD64 to the x86_64 archive and
+ARM64 to the aarch64 one, consulting the
+WoW64 variable as before, so an emulated
+shell on an ARM64 machine selects the
+native archive. Any other architecture
+still fails with the supported pair named.
+CI gains a windows-arm64 job that mirrors
+the windows job step for step on a native
+ARM64 runner, with its own cache keys, so
+the full suite, the clippy gate, and the
+SDK suite run on the architecture itself
+and not only in cross compilation, which
+the slice also verified locally against
+the whole workspace. verify-published
+gains the ARM64 legs of its installer and
+PyPI install jobs. Those legs stand red
+against every version published before the
+first release that ships the ARM64 archive
+and wheel, since neither artifact exists
+for them yet. The workflow's weekly
+schedule runs against the version its
+dispatch default names, so the scheduled
+runs fail on those two legs until the
+default is bumped at the first release
+carrying this slice, which is also the
+release that first ships the artifacts.
+That interim state is the honest reading
+of a version whose assets predate the
+architecture.
+
+Disposition: Windows stands on both
+architectures on this slice's landing, and
+the release that follows it is the first
+that can ship the ARM64 artifacts.

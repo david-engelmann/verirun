@@ -1,6 +1,6 @@
 name: pypi
 
-# Builds 5-platform native wheels (py3-none-*) and source distribution via
+# Builds 6-platform native wheels (py3-none-*) and source distribution via
 # maturin, smoke-tests the installed wheel on Linux, macOS, and Windows, and
 # publishes to PyPI from GitHub Actions via OIDC Trusted Publishing (or
 # secrets.PYPI_API_TOKEN fallback).
@@ -42,6 +42,9 @@ jobs:
             manylinux: auto
           - os: windows-latest
             target: x86_64-pc-windows-msvc
+            manylinux: auto
+          - os: windows-11-arm
+            target: aarch64-pc-windows-msvc
             manylinux: auto
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -91,6 +94,8 @@ jobs:
             target: aarch64-apple-darwin
           - os: windows-latest
             target: x86_64-pc-windows-msvc
+          - os: windows-11-arm
+            target: aarch64-pc-windows-msvc
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2

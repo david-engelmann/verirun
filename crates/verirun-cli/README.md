@@ -22,7 +22,7 @@ Pass `--version` or `--install-dir` to pin a release tag or target directory.
 curl -fsSL https://raw.githubusercontent.com/david-engelmann/verirun/main/install.sh | sh -s -- --version v0.2.3 --install-dir "$HOME/.local/bin"
 ```
 
-On Windows (`x86_64`), the standalone `install.ps1` script carries the same contract for the prebuilt Windows zip, verifying the archive SHA-256 digest against `SHA256SUMS` before extracting `verirun.exe` into `$HOME/.local/bin`.
+On Windows (`x86_64` and `ARM64`), the standalone `install.ps1` script carries the same contract for the prebuilt Windows zip, verifying the archive SHA-256 digest against `SHA256SUMS` before extracting `verirun.exe` into `$HOME/.local/bin`.
 
 ```powershell
 irm https://raw.githubusercontent.com/david-engelmann/verirun/main/install.ps1 | iex
