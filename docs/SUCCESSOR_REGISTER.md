@@ -2051,3 +2051,42 @@ the rounds.
 Disposition: the PR 271 surface audit's
 throughput finding stands closed on this
 slice's landing.
+
+## Slice I: the pipeline diagram's text repaired
+
+Four text errors stood in the pipeline diagram,
+in both of its file pairs, how-it-works and
+execution-cas-pipeline, which are byte identical
+copies of each other in each theme. The
+validator panel's forbidden list named five
+environment keys and omitted SOURCE_DATE_EPOCH
+from the six the spec refuses. The sandbox
+panel's environment formula wrote the fixed
+pair as EPOCH=0, a variable that does not
+exist, and omitted the sandbox TMPDIR from the
+union. The store panel's header cited
+INV-CAS-1..8 beside the no partial objects
+gloss, where the invariant whose title matches
+the gloss is INV-CAS-9. The execution digest
+line wrote the hash of the domain prefix alone,
+where the digest frames the field tuple the
+line below it lists. All four are repaired in
+all four files, the pairs remaining byte
+identical, and the three lengthened lines carry
+a smaller font size so the text stays inside
+its panel. The framing tree alt text in the
+README and the book introduction called the
+diagram an exact framing tree. The word is
+dropped in both homes, since the diagram is a
+faithful schematic rather than a framing
+specification. The audit's abbreviation notes
+stand as recorded. The cache panel's two bullet
+checks abbreviate INV-RUN-7's seven conditions,
+the put steps omit the conditional directory
+sync for a fresh shard, and the task leaf's
+field list abbreviates the task framing, none
+of which misstates the mechanism.
+
+Disposition: the PR 271 surface audit's
+diagram findings stand closed on this slice's
+landing.
