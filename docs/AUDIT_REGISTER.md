@@ -15,7 +15,7 @@ workspace and crate manifests, the toolchain pin, and all three
 workflows. Nothing was changed. The findings below are the round's
 output.
 
-Severity is the seat's judgement of user and operator impact if the
+Severity is this register's judgement of user and operator impact if the
 finding is exercised. A finding marked breaking changes public
 behaviour or a public API, and its entry records the version
 consequence under the programme's breaking change rule.
