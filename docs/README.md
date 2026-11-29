@@ -8,7 +8,7 @@ Normative specifications, step-by-step walkthroughs, and crate references for `v
 | --- | --- |
 | [TUTORIAL.md](TUTORIAL.md) | End-to-end CLI walkthrough covering cold DAG execution, verified `by-exec` caching, `verify`, `show`, `diff`, `pin`, and `gc`. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Normative specification for crate boundaries, RFC 8785 canonical JSON, `verirun/v1/*` domain-separated hashing, 4-step atomic CAS puts, hermetic sandboxes, and exit codes. |
-| [INVARIANTS.md](INVARIANTS.md) | Formal invariant catalog (`INV-CAN-*`, `INV-HASH-*`, `INV-CAS-*`, `INV-DAG-*`, `INV-RUN-*`, `INV-MAN-*`, `INV-GC-*`, `INV-CLI-*`, `INV-PLAT-*`) mapped 1-to-1 to tests and fault oracles. |
+| [INVARIANTS.md](INVARIANTS.md) | Formal invariant catalog (`INV-CAN-*`, `INV-HASH-*`, `INV-CAS-*`, `INV-DAG-*`, `INV-RUN-*`, `INV-SBX-*`, `INV-MAN-*`, `INV-GC-*`, `INV-CLI-*`, `INV-LAT-*`, `INV-PLAT-*`) mapped 1-to-1 to tests and fault oracles. |
 | [COMPARISON.md](COMPARISON.md) | Trade-offs against `make`/`just`, `Bazel`/`Buck2`/`Nix`, container workflow runners, and ad-hoc Python eval scripts. |
 | [FAQ.md](FAQ.md) | Operational answers on cold vs warm manifests (`INV-RUN-7`), IEEE-754 safe-integer bounds, concurrent `--cas` sharing, and garbage collection. |
 

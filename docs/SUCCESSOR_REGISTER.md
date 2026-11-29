@@ -2090,3 +2090,63 @@ of which misstates the mechanism.
 Disposition: the PR 271 surface audit's
 diagram findings stand closed on this slice's
 landing.
+
+## Slice J: docs and book smalls
+
+The audit's remaining findings were small and
+spread across the docs index, the handbook, the
+README payload table, and the tutorial. The
+docs index listed nine invariant families where
+the catalog defines eleven, INV-SBX and INV-LAT
+missing. The handbook's verify sentence named
+the Merkle root check and cited INV-MAN-3..5,
+where root correctness is INV-MAN-6. Its
+sandbox sentence cited the scrubbed
+environment to INV-RUN-4, the timeout
+invariant, where the hermetic environment is
+INV-RUN-1 and the fixed defaults INV-RUN-2,
+and its environment list omitted the sandbox
+TMPDIR. The README's task payload cell omitted
+the exit code presence byte and the artifact
+count, and its exec cell called the input
+digests sorted without naming the key, the
+relative path bytes. The handbook's diff
+sentence credited every difference with a
+fields member, which only changed differences
+carry. Its SDK sentence claimed full mypy and
+pyright type annotations, where the tree
+supports the annotations themselves and the
+py.typed marker but no checker configuration,
+dependency, or CI step. The handbook's own
+description called the project a build store,
+a phrase none of the project's descriptions
+use. The tutorial's garbage collection dry run
+line reported 734 bytes for its one candidate
+object, where the walkthrough's own steps
+produce a manifest object of 1003 bytes, the
+figure the line now reports. Each stands
+repaired in place. One repair widened past
+the audit's list on this slice's own
+verification. The README's verify sentence
+carries the same INV-MAN-3..5 citation after
+the same root recomputation claim, and it is
+widened to INV-MAN-3..6 beside the handbook's,
+since leaving a verified twin of a repaired
+defect in place would keep the defect. The
+same principle caught a third instance at
+review. The framing diagram's verify panel
+cites INV-MAN-3..5 over steps that include
+recomputing the Merkle root, in all four of
+its files, and the citation is widened there
+as well. The tutorial also gained a sentence
+at review naming the dry run's timing, since
+a sweep run in the same second as the second
+run reports no candidates at all, which a
+reader following the walkthrough briskly
+would otherwise meet as a contradiction of
+the printed capture.
+
+Disposition: the PR 271 surface audit's docs
+and book findings stand closed on this slice's
+landing. The audit's findings are fully
+dispositioned, in Slices H, I, and J.
