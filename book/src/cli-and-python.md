@@ -47,13 +47,13 @@ verirun completions <bash|zsh|fish|powershell> [--json]
   }
   ```
 - **`verirun show --json`**: verifies the manifest and all referenced blobs first (`INV-CLI-5`), then emits `manifest`, `merkle_root`, and `tasks` (each with `task_id`, `status`, `exit_code`, `exec_digest`, `stdout`, `stderr`, and `artifacts`).
-- **`verirun diff --json`**: verifies both manifests first (`INV-CLI-4`), then emits `first`, `second`, `equivalent`, and `differences` (each naming `task_id`, `kind`, and changed `fields`).
+- **`verirun diff --json`**: verifies both manifests first (`INV-CLI-4`), then emits `first`, `second`, `equivalent`, and `differences` (each naming `task_id` and `kind`, with `changed` differences also naming the changed `fields`).
 - **`verirun gc --json`**: emits `dry_run`, `objects`, `object_bytes`, `tmp_files`, `tmp_bytes`, and `reachable`.
 - **Failure payloads (`--json`)**: any exit `2` or `3` error emits `{"error": "...", "exit_code": 2|3, ...}` on standard output in addition to the diagnostic line on standard error. Verification failures include structured `kind` (`blob_mismatch`, `manifest_digest_mismatch`, `root_mismatch`, `blob_missing`, `artifact_size_mismatch`, etc.) and offending digests.
 
 ## Typed Python SDK (`verirun`)
 
-The Python SDK targets Python `>=3.10` with zero third-party dependencies and full `mypy` / `pyright` type annotations.
+The Python SDK targets Python `>=3.10` with zero third-party dependencies and full type annotations, and ships a `py.typed` marker.
 
 ### Building and validating task graphs
 

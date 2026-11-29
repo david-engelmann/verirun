@@ -1,7 +1,7 @@
 [book]
 title = "verirun"
 authors = ["david-engelmann"]
-description = "Deterministic task runner and content-addressed build store with cryptographic RFC 8785 Merkle manifests, verified by-exec caching, and total exit-code contracts."
+description = "Content-addressed deterministic task runner with cryptographic RFC 8785 Merkle manifests, verified by-exec caching, and total exit-code contracts."
 language = "en"
 src = "src"
 

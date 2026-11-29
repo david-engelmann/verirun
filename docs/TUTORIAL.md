@@ -96,11 +96,11 @@ verirun pin --cas cas e63fe409816ad93c944a2043c6c0dba09adf4686ceaf2a1e230c840962
 pinned e63fe409816ad93c944a2043c6c0dba09adf4686ceaf2a1e230c84096223f84a
 ```
 
-A dry run with a zero-second grace period now reports only the unpinned second manifest as a candidate while keeping all six objects reachable from the pinned first run.
+A dry run with a zero-second grace period now reports only the unpinned second manifest as a candidate while keeping all six objects reachable from the pinned first run. Run it a moment after the second run finishes, since a manifest written in the same second as the sweep is not yet past even a zero-second grace period and the dry run then reports no candidates.
 
 ```text
 verirun gc --cas cas --grace-secs 0 --dry-run
-dry run: 1 objects (734 bytes) and 0 temporary files (0 bytes) would be swept; 6 objects are reachable from pins
+dry run: 1 objects (1003 bytes) and 0 temporary files (0 bytes) would be swept; 6 objects are reachable from pins
 ```
 
 `verirun unpin --cas cas <digest>` removes the pin when you no longer need the run retained. The store example in `crates/verirun-store/examples` shows the same lifecycle from Rust.
