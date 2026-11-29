@@ -1,7 +1,7 @@
 # Verirun successor programme: roadmap
 
 Banked on 2026-11-26 as the successor programme's roadmap, approved in
-full by Main Muse the same day after the three design reviews and their
+full by the maintainer the same day after the three design reviews and their
 fold. Building follows this banking, with slice S2.0 first, since the
 later slices of S1 and S2 reason from what stands published.
 
@@ -11,8 +11,8 @@ The perfection programme is complete and closed on the record. Workstream
 W (W1 to W7) and rounds P1 to P14 landed, the retroactive closure audit of
 PR 211's 0.2.0 tree ran its three reviews, and both approved repair slices
 landed (PR 221 at main b6395900, PR 225 and PR 226 at main 956b705e). The
-two standing small items from Main's charge stand closed on firsthand
-reads recorded by Main. Main CI on the P2 merge c9b9388f is run
+two standing small items from the maintainer's charge stand closed on firsthand
+reads recorded by the maintainer. Main CI on the P2 merge c9b9388f is run
 45528025000, success on its first attempt, and main CI on the P4 merge
 f6a47033 is run 45549558405, success on its first attempt, both confirmed
 firsthand on 2026-11-26. What remains open falls into three classes. Some
@@ -29,13 +29,13 @@ building. DECISIONS.md stands exactly as the launch left it. The settled
 findings stay settled. PF-2, PF-3, PF-7, and PF-8 stand rejected, F10 and
 F22 stand rejected, PF-1 stands accepted as a platform fact, and the
 closure audit's nit N-3 (the wall-clock oracle tests) stands accepted as
-recorded. None of them re-opens without a ruling from Main.
+recorded. None of them re-opens without a ruling from the maintainer.
 
 ## Workstream S1: the Python SDK
 
 PR 222 (main 79f3da0b) added a typed Python SDK and PyPI binary wheels,
 and PR 223 (main 84e0be13) repaired the release publish job behind them.
-No review lane of this seat has read this surface. Its shape at main
+No review for this register has read this surface. Its shape at main
 956b705e is a wrapper module, python/verirun/__init__.py at 13,672
 characters, driving the CLI binary through subprocess and parsing its
 --json output into frozen dataclasses. The module exports nine functions
@@ -85,12 +85,12 @@ Slices:
 The launch's publish machinery has never had its ground truth
 established. PR 223 exists because a live release publish job failed and
 needed its context repaired, so a publish was attempted, and no record
-this seat holds says what stands published today. The workstream opens
+this register holds says what stands published today. The workstream opens
 by establishing that state before it reads any automation text. Five
 workflows exist (ci.yml, publish.yml, pypi.yml, release.yml,
 stress.yml). The perfection programme audited ci.yml line by line across
 several rounds. The other four arrived with or after the launch and have
-never been read by this seat. The workstream's gate of record is the
+never been read by this register. The workstream's gate of record is the
 hosted workflow runs together with the public indexes, and every build
 it needs runs hosted, never on this box.
 
@@ -112,7 +112,7 @@ Slices:
   configured on the PyPI project and on each crates.io crate, and what
   protection rules sit on the GitHub pypi environment, is account-side
   state the tree cannot evidence, and the slice names those
-  confirmations as items for Main or David in the open.
+  confirmations as items for the maintainer or David in the open.
 - S2.2 Shipped-binary verification, per channel. There is no single
   shipped binary. The wheel's binary is built by maturin inside
   pypi.yml with strip enabled, and the GitHub Release archives are built
@@ -165,12 +165,12 @@ Slices:
   evidence, and PF-1 is re-checked against the current tree. The slice
   closes with one register entry dispositioning all three. PF-1 stands
   as recorded throughout, and any movement on it needs a ruling from
-  Main under the standing rule, exactly as every settled finding does.
+  the maintainer under the standing rule, exactly as every settled finding does.
 
 ## Workstream S4: the unreviewed launch surfaces
 
-Three landings after the closure audit's tree were never read by any
-lane of this seat. They are PR 218 (the public polish landing), PR 222
+Three landings after the closure audit's tree were never read by
+this register. They are PR 218 (the public polish landing), PR 222
 (the SDK and wheels, read in S1 and S2), and PR 223 (the release repair,
 read in S2). Two PR 211 additions received only the closure audit's
 targeted scan. The workstream's gate of record is the tree itself, with
@@ -181,7 +181,7 @@ Slices:
 - S4.1 The security file and the remaining surfaces, one sweep.
   SECURITY.md is 2,085 characters stating a reporting route, a response
   commitment, and a threat model. The sweep separates its claims into
-  the verifiable and the unverifiable from this seat. Its first check
+  the verifiable and the unverifiable from this register. Its first check
   is named. The threat model says process groups are terminated on
   timeout and on drop, written before PR 221's disarm made
   drop-termination conditional, the same imprecision PR 221's own
@@ -199,10 +199,10 @@ Slices:
 
 The local mirror's stale files (runner.rs at zero bytes since the W3
 rustfmt incident, the stale local register, the zero-byte Cargo.lock)
-are seat-local damage from the write fault. They affect nothing on
+are damage from the write fault in the local working copy. They affect nothing on
 GitHub and need no programme slot and no approval, since the restore
-touches nothing outside this seat's own working copy. The seat restores
-them from current main's blobs through the file tool as ordinary upkeep,
+touches nothing outside that working copy. They are restored
+from current main's blobs through the file tool as ordinary upkeep,
 and the roadmap records them only so the item stops travelling as an open
 question.
 
@@ -214,18 +214,18 @@ precedent. Every finding is dispositioned LAND, DEFER with reason, or
 REJECT with reason, and a slice closes only on a register entry carrying
 its gate evidence, so no slice closes by paperwork alone. The three
 reviews run at each workstream's closure and at programme closure, with
-Main free to add checkpoints by charge as it did at W5. Forever surfaces
+the maintainer free to add checkpoints by charge as it did at W5. Forever surfaces
 stay byte for byte what 0.1.0 published. Closure is the four
 workstreams' slices each closed on evidenced register entries, final
 main CI green on the Linux, macOS, and Windows jobs, and the evidence
-returning to Main. The programme proposes no version decision and no
+returning to the maintainer. The programme proposes no version decision and no
 freeze, and it ends where the perfection programme ended, with the
-evidence in Main's hands.
+evidence in the maintainer's hands.
 
 ## Provenance: the design reviews and their fold
 
-The scope this roadmap banks was drafted by the seat, then tested with
-the three design reviews before it went to Main. The red team returned
+The scope this roadmap banks was drafted, then tested with
+the three design reviews before it went to the maintainer. The red team returned
 approve with fixes, carrying two blockers. Its first, that the draft
 never established what stands published, became slice S2.0 opening the
 release workstream. Its second, that the closure criteria were at once
@@ -248,5 +248,5 @@ four of its checks, and its five observations are folded (the counts,
 S3.2's subordination to the no-reopen rule stated at the slice itself,
 S4's three landings enumerated, the hygiene job's required-files check
 restored to its description, and the housekeeping section's ungated
-status stated plainly). Main approved the folded scope in full on
+status stated plainly). The maintainer approved the folded scope in full on
 2026-11-26, with the sequencing note that S2.0 runs first.
