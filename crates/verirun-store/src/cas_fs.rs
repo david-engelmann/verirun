@@ -115,29 +115,13 @@ fn io_error(path: &Path, step: StoreStep, source: std::io::Error) -> StoreError 
     }
 }
 
-/// Opens a directory read-only and syncs it, the POSIX durability
-/// primitive for directory entries.
-#[cfg(unix)]
+/// Syncs a directory through the platform seam, so the entries
+/// the put protocol created or renamed are offered to durable
+/// storage on both platforms: a directory fsync on Unix, and a
+/// flush of a directory handle opened with backup semantics on
+/// Windows.
 pub(crate) fn sync_directory(path: &Path, step: StoreStep) -> Result<(), StoreError> {
-    let dir = File::open(path).map_err(|err| io_error(path, step, err))?;
-    dir.sync_all().map_err(|err| io_error(path, step, err))
-}
-
-/// Directory sync has no Windows equivalent. A directory
-/// cannot be opened for flushing the way Unix allows. The
-/// put protocol's rename therefore carries the write
-/// through flag on Windows, the ordering tool the platform
-/// offers for the entry itself, and the residual difference
-/// is written down in the durability mapping in
-/// ARCHITECTURE.md section 6.2. The step stays as a no-op
-/// call so the protocol keeps one shape on both platforms.
-#[cfg(windows)]
-#[allow(
-    clippy::unnecessary_wraps,
-    reason = "the signature matches the Unix variant so the put protocol keeps one shape on both platforms"
-)]
-pub(crate) const fn sync_directory(_path: &Path, _step: StoreStep) -> Result<(), StoreError> {
-    Ok(())
+    verirun_platform::sync_directory(path).map_err(|err| io_error(path, step, err))
 }
 
 /// Removes a file that may carry the read only attribute

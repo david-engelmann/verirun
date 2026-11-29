@@ -2309,3 +2309,68 @@ book content stood in this release.
 
 Disposition: v0.2.3 stands released and
 verified on every charged channel.
+
+## Residual Windows workstream, second pass
+
+Opened 2026-11-29 on the maintainer's
+charge. The three items that rode as carried
+items through the release, PF-1's directory
+entry durability gap, the case fold's NTFS
+upcase divergence, and the missing Windows
+ARM64 coverage, run in that order as Slices
+RW3, RW4, and RW5, each in the established
+form and each staged for the maintainer to
+land. The four account-side confirmations of
+workstream S2.1 stay with the maintainer and
+gate none of it.
+
+## Slice RW3: directory sync runs on Windows
+
+Finding PF-1 of the perfection register
+recorded that directory entry durability is
+weaker on Windows. The store's put protocol
+syncs the destination directory after the
+rename, which is what makes the new entry
+itself durable and not only the object's
+bytes. On Unix that sync is a directory
+fsync. On Windows the step was a no-op call
+returning success, on the recorded reasoning
+that a directory cannot be opened for
+flushing the way Unix allows, and the loss
+it risked read as a missing object rather
+than corrupt data because every read
+rehashes. The reasoning was wrong in its
+premise. A directory can be opened as a
+handle with the backup semantics flag, and
+FlushFileBuffers on that handle flushes the
+directory's entries on filesystems that
+honour the flush, which is the documented
+behaviour of NTFS and the same evidence
+standard the Unix fsync claim rests on. The
+platform seam now exports sync_directory on
+both platforms, an fsync of an opened
+directory on Unix and the handle flush on
+Windows, and the store's step delegates to
+it with its error mapping unchanged, so the
+protocol keeps one shape and one durability
+claim. The step fails closed on Windows: a
+filesystem with no directory flush, such as
+a network redirector, fails the operation
+at this step rather than reporting a
+durability success nothing performed, and
+that scope is named in the architecture
+document and the seam's own documentation
+rather than classified away. The
+architecture document's mapping table and
+the second CAS invariant now state the step
+as running on both platforms, and the
+platform crate carries pins that an
+existing directory syncs and a missing one
+fails. Hosted evidence is this slice's pull
+request CI, whose Windows job runs the new
+pins on the platform itself.
+
+Disposition: PF-1 stands resolved on this
+slice's landing. The residual difference
+its entry recorded no longer stands on a
+filesystem that honours the flush.

@@ -6,7 +6,9 @@
 //! each component opened relative to its parent's handle and
 //! reparse points rejected from the opened handle's own
 //! attributes. It also holds [`rename_replace`], the atomic
-//! write-through rename the store's put and cache protocols use.
+//! write-through rename the store's put and cache protocols use,
+//! and [`sync_directory`], the directory entry flush behind the
+//! same protocols' durability step.
 
 use std::ffi::c_void;
 use std::fs::File;
@@ -23,15 +25,16 @@ use windows_sys::Wdk::Storage::FileSystem::{
     FILE_OPEN_REPARSE_POINT as NT_OPEN_REPARSE_POINT, FILE_SYNCHRONOUS_IO_NONALERT, NtCreateFile,
 };
 use windows_sys::Win32::Foundation::{
-    CloseHandle, GENERIC_READ, HANDLE, INVALID_HANDLE_VALUE, OBJ_CASE_INSENSITIVE,
+    CloseHandle, GENERIC_READ, GENERIC_WRITE, HANDLE, INVALID_HANDLE_VALUE, OBJ_CASE_INSENSITIVE,
     STATUS_FILE_IS_A_DIRECTORY, STATUS_OBJECT_NAME_NOT_FOUND, STATUS_OBJECT_PATH_NOT_FOUND,
     UNICODE_STRING,
 };
 use windows_sys::Win32::Storage::FileSystem::{
     BY_HANDLE_FILE_INFORMATION, CreateFileW, FILE_ATTRIBUTE_DIRECTORY,
     FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
-    FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, GetFileInformationByHandle,
-    MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW, OPEN_EXISTING,
+    FILE_SHARE_DELETE, FILE_SHARE_READ, FILE_SHARE_WRITE, FlushFileBuffers,
+    GetFileInformationByHandle, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH, MoveFileExW,
+    OPEN_EXISTING,
 };
 use windows_sys::Win32::System::IO::IO_STATUS_BLOCK;
 use windows_sys::Win32::System::JobObjects::{
@@ -477,14 +480,14 @@ fn map_nt_status(status: i32) -> TraversalError {
 ///
 /// On Windows this calls `MoveFileExW` with
 /// `MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH` so the
-/// platform flushes the rename's metadata before returning, the
-/// strongest ordering Windows offers in the absence of directory
-/// sync. Unlike `std::fs::rename`, a read-only destination is not
-/// retried by clearing attributes; the store's put protocol
-/// completes concurrent identical-digest races through its discard
-/// path instead. On Unix the counterpart performs an atomic
-/// `rename`, with durability completed by the caller's directory
-/// `sync_all`.
+/// platform flushes the rename's metadata before returning, with
+/// directory-entry durability completed by the caller's
+/// [`sync_directory`]. Unlike `std::fs::rename`, a read-only
+/// destination is not retried by clearing attributes; the
+/// store's put protocol completes concurrent identical-digest
+/// races through its discard path instead. On Unix the
+/// counterpart performs an atomic `rename`, with durability
+/// completed by the caller's directory `sync_all`.
 ///
 /// # Errors
 ///
@@ -510,4 +513,59 @@ pub fn rename_replace(from: &Path, to: &Path) -> io::Result<()> {
     } else {
         Err(io::Error::last_os_error())
     }
+}
+
+/// Flushes the entries of the directory at `path` to durable
+/// storage.
+///
+/// On Windows the directory is opened as a handle through
+/// `CreateFileW` with `FILE_FLAG_BACKUP_SEMANTICS`, the flag a
+/// directory open requires, and `FlushFileBuffers` is called on
+/// that handle, which flushes the directory's entries on
+/// filesystems that honour it. The handle asks for write access
+/// because the flush requires it. The step fails closed: a
+/// filesystem with no directory flush, such as a network
+/// redirector, fails the open or the flush, and the caller
+/// reports that failure rather than a durability success
+/// nothing performed. On Unix the counterpart opens the
+/// directory read-only and calls `sync_all` on it.
+///
+/// # Errors
+///
+/// Returns the open or flush failure from the operating system.
+pub fn sync_directory(path: &Path) -> io::Result<()> {
+    let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    // SAFETY: the path is a valid nul terminated UTF-16 string
+    // that outlives the call, no security attributes or template
+    // handle are passed, and the returned handle is owned by
+    // this function and closed on every path out of it.
+    let handle = unsafe {
+        CreateFileW(
+            wide.as_ptr(),
+            GENERIC_WRITE,
+            FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+            std::ptr::null(),
+            OPEN_EXISTING,
+            FILE_FLAG_BACKUP_SEMANTICS,
+            std::ptr::null_mut(),
+        )
+    };
+    if handle == INVALID_HANDLE_VALUE {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: the handle is the live directory handle this
+    // function just opened, and it is closed exactly once,
+    // after the flush reads its result.
+    let flushed = unsafe { FlushFileBuffers(handle) };
+    let flush_error = if flushed == 0 {
+        Some(io::Error::last_os_error())
+    } else {
+        None
+    };
+    // SAFETY: the handle is still the live handle from the open
+    // above; closing it here ends its only ownership.
+    unsafe {
+        CloseHandle(handle);
+    }
+    flush_error.map_or(Ok(()), Err)
 }

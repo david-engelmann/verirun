@@ -2,6 +2,10 @@
 
 Every notable change to verirun is recorded here. Versions follow the semantic versioning policy in `CONTRIBUTING.md`.
 
+## Unreleased
+
+- Directory entries are now synced on Windows. The store's directory sync step, which makes a newly written object's directory entry durable alongside its bytes, was a no-op on Windows and is now a real flush of a directory handle opened with backup semantics, through the platform seam, so the put protocol's durability claim is the same on both platforms.
+
 ## 0.2.3
 
 Correctness repairs to cache filing and spec validation, a PowerShell release installer for Windows, gated version and toolchain literals, and documentation audited claim by claim.
