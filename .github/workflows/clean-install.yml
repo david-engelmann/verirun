@@ -3,8 +3,8 @@ name: clean-install
 # Clean-machine release installer gate on fresh Linux and macOS runners:
 # no repository checkout, no Rust toolchain, and no source build. Fetches
 # `install.sh` from main, downloads and SHA-256 verifies the prebuilt
-# release archive against SHA256SUMS, and checks `--version` and shell
-# completions.
+# release archive against SHA256SUMS, asserts the installed `--version`
+# reports the release under test, and checks shell completions.
 
 on:
   release:
@@ -34,5 +34,10 @@ jobs:
         run: |
           set -euo pipefail
           curl -fsSL https://raw.githubusercontent.com/david-engelmann/verirun/main/install.sh | sh
-          ~/.local/bin/verirun --version
+          expected="${{ github.event.release.tag_name }}"
+          if [ -z "$expected" ]; then
+            expected="$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/david-engelmann/verirun/releases/latest)"
+            expected="${expected##*/}"
+          fi
+          test "$(~/.local/bin/verirun --version)" = "verirun ${expected#v}"
           ~/.local/bin/verirun completions bash >/dev/null

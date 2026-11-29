@@ -96,6 +96,44 @@ jobs:
         run: |
           grep -E '^channel = "[0-9]+\.[0-9]+\.[0-9]+"' rust-toolchain.toml
           test "$(grep -c '^channel' rust-toolchain.toml)" = "1"
+      - name: Toolchain literals match the pin
+        run: |
+          python3 - <<'PY'
+          import pathlib, re, sys
+          channel = re.search(
+              r'^channel = "([^"]+)"',
+              pathlib.Path("rust-toolchain.toml").read_text(encoding="utf-8"),
+              re.MULTILINE,
+          ).group(1)
+          expectations = [
+              (
+                  pathlib.Path(".github/workflows/pypi.yml"),
+                  [(re.compile(r'rust-toolchain: "?([0-9][^"\s]*)"?'), 2)],
+              ),
+              (
+                  pathlib.Path(".github/workflows/verify-published.yml"),
+                  [
+                      (re.compile(r'RUSTUP_TOOLCHAIN: "?([0-9][^"\s]*)"?'), 2),
+                      (re.compile(r'rustup toolchain install "?([0-9][^"\s]*)'), 2),
+                  ],
+              ),
+          ]
+          for workflow, shapes in expectations:
+              text = workflow.read_text(encoding="utf-8")
+              for shape, expected_count in shapes:
+                  found = shape.findall(text)
+                  if len(found) != expected_count:
+                      sys.exit(
+                          f"{workflow} carries {len(found)} toolchain literals "
+                          f"for one shape, expected {expected_count}"
+                      )
+                  for literal in found:
+                      if literal != channel:
+                          sys.exit(
+                              f"{workflow} toolchain literal {literal!r} != pinned {channel!r}"
+                          )
+          print(f"toolchain literals ok at {channel}")
+          PY
       - name: Version parity across all homes
         run: |
           python3 - <<'PY'
@@ -113,6 +151,19 @@ jobs:
               sys.exit("CITATION.cff carries no version")
           if cff_match.group(1) != expected:
               sys.exit(f"CITATION.cff version {cff_match.group(1)!r} != {expected!r}")
+          literal_homes = [
+              ("crates/verirun-cli/README.md", r"--version v([0-9][^\s]*)"),
+              ("install.ps1", r"-Version v([0-9][^\s]*)"),
+              (".github/workflows/verify-published.yml", r'default: "([0-9.]+)"'),
+              (".github/workflows/verify-published.yml", r"\|\| '([0-9.]+)'"),
+          ]
+          for home, shape in literal_homes:
+              found = re.findall(shape, pathlib.Path(home).read_text(encoding="utf-8"))
+              if not found:
+                  sys.exit(f"{home} carries no version literal matching {shape}")
+              for literal in found:
+                  if literal != expected:
+                      sys.exit(f"{home} version literal {literal!r} != {expected!r}")
           for manifest in [
               "crates/verirun-platform/Cargo.toml",
               "crates/verirun-core/Cargo.toml",
