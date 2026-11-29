@@ -25,8 +25,8 @@
 ## Domain-Separated Merkle Tamper Conviction
 
 <p>
-  <img class="theme-light-only" src="docs/media/merkle-domain-tree-light.svg" alt="Exact domain-separated SHA-256 framing tree in verirun-core from raw blob streams up to the canonical RFC 8785 manifest and exit-2 tamper conviction" width="880">
-  <img class="theme-dark-only" src="docs/media/merkle-domain-tree-dark.svg" alt="Exact domain-separated SHA-256 framing tree in verirun-core from raw blob streams up to the canonical RFC 8785 manifest and exit-2 tamper conviction" width="880">
+  <img class="theme-light-only" src="docs/media/merkle-domain-tree-light.svg" alt="Domain-separated SHA-256 framing tree in verirun-core from raw blob streams up to the canonical RFC 8785 manifest and exit-2 tamper conviction" width="880">
+  <img class="theme-dark-only" src="docs/media/merkle-domain-tree-dark.svg" alt="Domain-separated SHA-256 framing tree in verirun-core from raw blob streams up to the canonical RFC 8785 manifest and exit-2 tamper conviction" width="880">
 </p>
 
 Every hash prefixes its exact `verirun/v1/{blob,input,env,exec,artifact,task,node,empty}` tag plus `0x00`. `verirun verify` checks the manifest digest, canonical RFC 8785 encoding, Merkle root, and every referenced blob and byte count, convicting single-byte corruption with exit code `2` (`INV-MAN-3..5`).
