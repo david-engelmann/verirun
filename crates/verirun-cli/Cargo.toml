@@ -56,3 +56,8 @@ bin-dir = "verirun-v{ version }-macos-aarch64/{ bin }"
 pkg-fmt = "zip"
 pkg-url = "{ repo }/releases/download/v{ version }/verirun-v{ version }-windows-x86_64.zip"
 bin-dir = "verirun-v{ version }-windows-x86_64/{ bin }{ binary-ext }"
+
+[package.metadata.binstall.overrides.aarch64-pc-windows-msvc]
+pkg-fmt = "zip"
+pkg-url = "{ repo }/releases/download/v{ version }/verirun-v{ version }-windows-aarch64.zip"
+bin-dir = "verirun-v{ version }-windows-aarch64/{ bin }{ binary-ext }"

@@ -221,13 +221,39 @@ fn dropping_process_group_terminates_background_members() {
     let status = child.wait().expect("leader exits");
     assert!(status.success());
     drop(group);
-    std::thread::sleep(std::time::Duration::from_millis(1500));
+    // Termination is proven by the marker never appearing,
+    // so watch for it across the whole window in which a
+    // surviving member could write it, failing the moment
+    // it appears. The window is the shared marker window
+    // below: a fixed short wait would pass on ARM64 without
+    // the member ever having had the chance to write, since
+    // its interpreter alone takes longer than that to start.
+    let deadline =
+        std::time::Instant::now() + std::time::Duration::from_secs(MEMBER_MARKER_WINDOW_SECS);
+    while !marker.exists() && std::time::Instant::now() < deadline {
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
     assert!(
         !marker.exists(),
         "background job member must be terminated when ProcessGroup drops"
     );
     let _ = fs::remove_dir_all(&root);
 }
+
+/// The marker observation window for the Windows process
+/// group cases, in seconds. Fifteen where the interpreter
+/// starts natively, which already covers a member's start,
+/// its one second sleep, and its write with room to spare.
+/// On ARM64 Windows the interpreter is an emulated binary
+/// whose cold start alone has been measured past forty
+/// seconds on a hosted runner, so the window there is two
+/// hundred forty seconds, sized to the same coverage.
+#[cfg(windows)]
+const MEMBER_MARKER_WINDOW_SECS: u64 = if cfg!(target_arch = "aarch64") {
+    240
+} else {
+    15
+};
 
 #[cfg(unix)]
 #[test]
@@ -297,8 +323,13 @@ fn disarmed_process_group_drop_leaves_background_members() {
     // for it against a deadline: the member starts through a
     // two process chain whose latency varies with the
     // runner's load, and a fixed wait would judge the
-    // machine, not the disarm.
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
+    // machine, not the disarm. The deadline is the shared
+    // marker window: the leader's own start is already
+    // absorbed before this clock starts, so the window only
+    // has to cover the member's start, its one second sleep,
+    // and its write.
+    let deadline =
+        std::time::Instant::now() + std::time::Duration::from_secs(MEMBER_MARKER_WINDOW_SECS);
     while !marker.exists() && std::time::Instant::now() < deadline {
         std::thread::sleep(std::time::Duration::from_millis(100));
     }

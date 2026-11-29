@@ -159,6 +159,12 @@ jobs:
             archive_ext: zip
             bin_name: verirun.exe
             native: true
+          - label: windows-aarch64
+            os: windows-11-arm
+            target: aarch64-pc-windows-msvc
+            archive_ext: zip
+            bin_name: verirun.exe
+            native: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install pinned toolchain and target
@@ -235,7 +241,8 @@ jobs:
             "verirun-v${VERSION}-linux-aarch64.tar.gz" \
             "verirun-v${VERSION}-macos-x86_64.tar.gz" \
             "verirun-v${VERSION}-macos-aarch64.tar.gz" \
-            "verirun-v${VERSION}-windows-x86_64.zip"; do
+            "verirun-v${VERSION}-windows-x86_64.zip" \
+            "verirun-v${VERSION}-windows-aarch64.zip"; do
             test -f "$expected"
           done
           LC_ALL=C sha256sum \
@@ -243,6 +250,7 @@ jobs:
             "verirun-v${VERSION}-linux-x86_64.tar.gz" \
             "verirun-v${VERSION}-macos-aarch64.tar.gz" \
             "verirun-v${VERSION}-macos-x86_64.tar.gz" \
+            "verirun-v${VERSION}-windows-aarch64.zip" \
             "verirun-v${VERSION}-windows-x86_64.zip" > SHA256SUMS
           cat SHA256SUMS
           gh release upload "$TAG" SHA256SUMS --clobber
@@ -255,6 +263,7 @@ jobs:
             dist/verirun-v${{ needs.prepare.outputs.version }}-linux-x86_64.tar.gz
             dist/verirun-v${{ needs.prepare.outputs.version }}-macos-aarch64.tar.gz
             dist/verirun-v${{ needs.prepare.outputs.version }}-macos-x86_64.tar.gz
+            dist/verirun-v${{ needs.prepare.outputs.version }}-windows-aarch64.zip
             dist/verirun-v${{ needs.prepare.outputs.version }}-windows-x86_64.zip
             dist/SHA256SUMS
       - name: Publish GitHub release

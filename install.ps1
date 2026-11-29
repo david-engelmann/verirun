@@ -149,11 +149,17 @@ $arch = $env:PROCESSOR_ARCHITECTURE
 if ($arch -eq 'x86' -and $env:PROCESSOR_ARCHITEW6432) {
     $arch = $env:PROCESSOR_ARCHITEW6432
 }
-if ($arch -ne 'AMD64') {
-    Fail "unsupported CPU architecture '$arch' (supported: AMD64)"
+$archName = $null
+if ($arch -eq 'AMD64') {
+    $archName = 'x86_64'
+} elseif ($arch -eq 'ARM64') {
+    $archName = 'aarch64'
+}
+if ($null -eq $archName) {
+    Fail "unsupported CPU architecture '$arch' (supported: AMD64, ARM64)"
 }
 
-$stage = "verirun-v$versionNum-windows-x86_64"
+$stage = "verirun-v$versionNum-windows-$archName"
 $archive = "$stage.zip"
 
 $trimmedBase = $BaseUrl.TrimEnd('/')

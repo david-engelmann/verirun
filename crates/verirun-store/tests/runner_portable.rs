@@ -149,7 +149,13 @@ fn environment_is_hermetic() {
         // the Unix side run `env` directly rather than a
         // shell. They are not the runner's doing, so they
         // leave the map before the exact comparison below.
-        for key in ["COMSPEC", "PATHEXT", "PROMPT"] {
+        // PROCESSOR_ARCHITECTURE leaves with them: on ARM64
+        // Windows the operating system writes it into the
+        // environment block of every process it creates,
+        // native and emulated alike, so a child there reports
+        // it even though the block the runner passed never
+        // held it. On x86_64 Windows it does not appear.
+        for key in ["COMSPEC", "PATHEXT", "PROMPT", "PROCESSOR_ARCHITECTURE"] {
             seen.remove(key);
         }
     }
@@ -341,7 +347,14 @@ fn timeout_capture_is_an_exact_prefix() {
     // milliseconds: the Windows child's interpreter needs a
     // moment to start before it can write its prefix, and the
     // deadline must land after the write, inside the sleep.
-    let (root, cas, execution, elapsed) = run_task("prefix", executable, args, &pairs, Some(3000));
+    // On ARM64 Windows the interpreter is an emulated binary
+    // whose cold start alone has been measured past forty
+    // seconds on a hosted runner, so the deadline there is
+    // one hundred fifty seconds and the child's sleep and
+    // the elapsed bound stretch with it, by the same
+    // reasoning.
+    let (root, cas, execution, elapsed) =
+        run_task("prefix", executable, args, &pairs, Some(PREFIX_TIMEOUT_MS));
     assert!(execution.timed_out, "the deadline fired: {execution:?}");
     let stdout = cas
         .read_to_vec(&execution.stdout_digest)
@@ -352,11 +365,28 @@ fn timeout_capture_is_an_exact_prefix() {
         .expect("stderr blob reads");
     assert!(stderr.is_empty(), "stderr stayed empty: {stderr:?}");
     assert!(
-        elapsed < Duration::from_secs(8),
+        elapsed < Duration::from_secs(PREFIX_ELAPSED_BOUND_SECS),
         "execution returned well inside the drain grace: {elapsed:?}"
     );
     remove_tree(&root);
 }
+
+/// The prefix child's deadline in milliseconds, sized by
+/// the interpreter's startup latency on the platform under
+/// test, as the prefix test records.
+const PREFIX_TIMEOUT_MS: u64 = if cfg!(all(windows, target_arch = "aarch64")) {
+    150_000
+} else {
+    3_000
+};
+
+/// The bound on the whole prefix execution's elapsed time
+/// in seconds: the deadline, the drain grace, and slack.
+const PREFIX_ELAPSED_BOUND_SECS: u64 = if cfg!(all(windows, target_arch = "aarch64")) {
+    180
+} else {
+    8
+};
 
 /// The invocation that writes the prefix and then sleeps for
 /// thirty seconds holding the pipes.
@@ -389,23 +419,32 @@ const fn interpreter_env() -> Vec<(String, String)> {
     Vec::new()
 }
 
-/// The invocation that writes the prefix and then sleeps for
-/// thirty seconds holding the pipes. A `cmd` for loop's
-/// variable does not survive the runner's command line, so
-/// the prefix is written through the standard stream from
-/// PowerShell, again with no double quotes in the script.
+/// How long the Windows prefix child sleeps after writing
+/// its prefix. The sleep only has to outlast the deadline
+/// by enough that the kill lands inside it, so it tracks
+/// [`PREFIX_TIMEOUT_MS`].
+#[cfg(windows)]
+const PREFIX_SLEEP_SECS: u64 = if cfg!(target_arch = "aarch64") {
+    300
+} else {
+    30
+};
+
+/// The invocation that writes the prefix and then sleeps
+/// holding the pipes. A `cmd` for loop's variable does not
+/// survive the runner's command line, so the prefix is
+/// written through the standard stream from PowerShell,
+/// again with no double quotes in the script.
 #[cfg(windows)]
 fn prefix_invocation() -> (String, Vec<String>) {
-    let script = "$o=[Console]::OpenStandardOutput(); \
-                  $b=[Text.Encoding]::ASCII.GetBytes(('verirun-prefix-line' + [string][char]13 + [string][char]10) * 32); \
-                  $o.Write($b, 0, $b.Length); $o.Flush(); Start-Sleep -Seconds 30";
+    let script = format!(
+        "$o=[Console]::OpenStandardOutput(); \
+         $b=[Text.Encoding]::ASCII.GetBytes(('verirun-prefix-line' + [string][char]13 + [string][char]10) * 32); \
+         $o.Write($b, 0, $b.Length); $o.Flush(); Start-Sleep -Seconds {PREFIX_SLEEP_SECS}"
+    );
     (
         "powershell".to_string(),
-        vec![
-            "-NoProfile".to_string(),
-            "-Command".to_string(),
-            script.to_string(),
-        ],
+        vec!["-NoProfile".to_string(), "-Command".to_string(), script],
     )
 }
 

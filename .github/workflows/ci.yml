@@ -365,6 +365,60 @@ jobs:
           cargo build --locked -p verirun-cli --bin verirun
           python3 -m unittest discover -s python/tests -v || python -m unittest discover -s python/tests -v
 
+  windows-arm64:
+    name: windows-arm64
+    runs-on: windows-11-arm
+    env:
+      # Pull requests run the same 1,000 property cases as the
+      # Linux rust job. Pushes and merge groups run 100 cases to
+      # bound Windows process-spawn wall time while the Linux rust
+      # job enforces the 10,000-case main branch volume.
+      PROPTEST_CASES: ${{ github.event_name == 'pull_request' && '1000' || '100' }}
+      RUSTDOCFLAGS: "-D warnings"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install the pinned toolchain
+        shell: bash
+        run: |
+          rustup toolchain install "$(grep '^channel' rust-toolchain.toml | sed 's/.*"\(.*\)".*/\1/')" --profile minimal
+          rustup show active-toolchain
+          rustup component add rustfmt clippy
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: ${{ runner.os }}-cargo-windowsarm64-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-windowsarm64-
+      - name: Format
+        shell: bash
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        shell: bash
+        run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - name: Test
+        shell: bash
+        run: cargo test --workspace --all-features --locked --no-fail-fast
+      - name: Doc
+        shell: bash
+        run: cargo doc --workspace --all-features --no-deps --locked
+      - name: Run the examples
+        shell: bash
+        run: |
+          cargo run --locked -p verirun-core --example canonical_and_digests
+          cargo run --locked -p verirun-store --example store_roundtrip
+      - name: Bench compile and smoke run
+        shell: bash
+        run: cargo bench --workspace --locked -- --test
+      - name: Python SDK test suite
+        shell: bash
+        run: |
+          cargo build --locked -p verirun-cli --bin verirun
+          python3 -m unittest discover -s python/tests -v || python -m unittest discover -s python/tests -v
+
   audit:
     name: audit
     runs-on: ubuntu-latest
