@@ -4,8 +4,8 @@ This document charters a fifty round audit programme for verirun. The
 programme was ordered by the project owner on 2026-11-17, after the
 0.1.0 release was published to crates.io and verified from the outside.
 It follows the pattern the owner set for the other completed
-repositories in the fleet. The programme runs back to back under the
-verirun seat, with full decision power inside the seat, until Round 50
+repositories in the fleet. The programme runs back to back as one
+programme, with full decision power inside it, until Round 50
 closes it.
 
 ## Why this programme exists

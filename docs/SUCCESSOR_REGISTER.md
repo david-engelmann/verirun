@@ -1,7 +1,7 @@
 # Verirun successor programme: register
 
 The register of the successor programme chartered in
-docs/SUCCESSOR_ROADMAP.md, approved in full by Main Muse on 2026-11-26.
+docs/SUCCESSOR_ROADMAP.md, approved in full by the maintainer on 2026-11-26.
 Every finding is dispositioned LAND, DEFER with reason, or REJECT with
 reason. A slice closes only on an entry here carrying its gate evidence,
 so no slice closes by paperwork alone. Hosted evidence is the gate of
@@ -11,7 +11,7 @@ record throughout.
 
 These items stand settled from the audit and perfection programmes and
 are carried here as record, not as work. None of them re-opens without a
-ruling from Main. PF-1 stands accepted as a platform fact (directory
+ruling from the maintainer. PF-1 stands accepted as a platform fact (directory
 entry durability is weaker on Windows, and every read rehashes, so a
 lost entry reads as missing and never as corrupt). PF-2, PF-3, PF-7, and
 PF-8 stand rejected with their reasons in docs/PERFECTION_REGISTER.md.
@@ -25,8 +25,8 @@ the perfection register as their deliverable.
 ## Slice ledger
 
 - S2.0 Published-state ground truth. CLOSED 2026-11-26, no finding,
-  on the evidence recorded in its section below. Seated first, on
-  Main's sequencing
+  on the evidence recorded in its section below. Opened first, on
+  the maintainer's sequencing
   note, since the later slices of S1 and S2 reason from what stands
   published.
 - S1.1 The contract read. CLOSED 2026-11-26, no finding, on the
@@ -40,7 +40,7 @@ the perfection register as their deliverable.
   fault suite and the floor leg landed and S1.2's deferred remedy with
   them, on the evidence recorded in its section below.
 - S2.1 The publish chain read. CLOSED 2026-11-27, no finding, the
-  account-side confirmations named in its section below for Main or
+  account-side confirmations named in its section below for the maintainer or
   David.
 - S2.2 Shipped-binary verification, per channel. CLOSED 2026-11-27,
   no finding, on the hosted proof recorded in its section below.
@@ -61,20 +61,20 @@ the perfection register as their deliverable.
   unverifiable claims named, on the evidence recorded in its
   section below.
 - S4.2 Case-colliding declared paths refused. CLOSED
-  2026-11-27, charged by Main's ruling on the follow-on
+  2026-11-27, charged by the recorded ruling on the follow-on
   decision S3.1 scoped, on the evidence recorded in its
   section below.
 - S4.3 Trailing-colliding declared paths refused. CLOSED
-  2026-11-27, charged by Main's ruling at S4 closure as a
+  2026-11-27, charged by the recorded ruling at S4 closure as a
   follow-on slice, on the evidence recorded in its section
   below.
 - S4.4 Case-colliding task ids refused. CLOSED 2026-11-27,
-  charged by Main's ruling at S4 closure as a follow-on
+  charged by the recorded ruling at S4 closure as a follow-on
   slice, on the evidence recorded in its section below.
 
 ## S2.0: Published-state ground truth
 
-Seated 2026-11-26 on the banking of the roadmap and this register. The
+Opened 2026-11-26 on the banking of the roadmap and this register. The
 slice establishes, per channel, what stands published under the name
 verirun. On crates.io, on PyPI, and as GitHub Release assets it records
 published or not, the version, the asset inventory, and an install-and-run
@@ -148,7 +148,7 @@ successful re-dispatch the same evening, and the scheduled run of
 2026-11-23, successful.
 
 The account-side confirmations the tree and the run records
-cannot give are named here for Main or David, unresolved by this
+cannot give are named here for the maintainer or David, unresolved by this
 slice: whether the pypi and crates-io environments carry
 protection rules, whether trusted publishing is registered for
 the project on PyPI's side, whether trusted publishing stands
@@ -468,7 +468,7 @@ and every lookup uses a constructed path, never a name taken
 from the filesystem, so case-insensitive resolution has no
 name of the store's to misresolve.
 
-The follow-on list this slice was charged to scope, for Main
+The follow-on list this slice was charged to scope, for the maintainer
 to weigh: one item. A portability guard, either spec validation
 rejecting declared input and output paths that differ only by
 case, or a documented warning in the same place the docs record
@@ -585,8 +585,8 @@ no-operation variant of the split function, rename remains
 MoveFileExW with replace and write-through, and every read
 still rehashes. PF-1's terms describe the current tree
 exactly. The re-check verifies the recorded fact. It does not
-re-open, re-measure, or move it, and any movement needs Main's
-ruling under the standing rule.
+re-open, re-measure, or move it, and any movement needs a
+ruling from the maintainer under the standing rule.
 
 With the three charged items dispositioned, this slice's
 disposition stands as written above.
@@ -622,12 +622,12 @@ durability seam in the current tree firsthand.
 
 ## S4.1: The security file and the remaining surfaces
 
-Closed 2026-11-27. One sweep over the launch surfaces no lane
-of this seat had read since they landed, each read against the
+Closed 2026-11-27. One sweep over the launch surfaces unread
+since they landed, each read against the
 current tree with the surfaces' blobs verified unchanged on
 main.
 
-SECURITY.md separates into claims this seat can verify and
+SECURITY.md separates into claims this register can verify and
 claims it cannot. Verified against the tree: verify and show
 re-hash every referenced object and check recorded artifact
 byte lengths and Merkle roots before trusting stored data.
@@ -639,7 +639,7 @@ NT name. The child environment is the declared pairs, the
 three fixed defaults, and the sandbox TMPDIR, and the
 frozen-format claim beneath the supported-versions section is
 the forever surface this programme has verified in both
-directions. Not verifiable from this seat, named as such: the
+directions. Not verifiable from this register, named as such: the
 reporting route, which depends on GitHub private
 vulnerability reporting standing enabled on the repository, an
 account-side state, and the seven-day initial response, which
@@ -706,7 +706,7 @@ stand complete with it.
 
 ## S4.2: Case-colliding declared paths refused
 
-Closed 2026-11-27. This slice was charged by Main's ruling of
+Closed 2026-11-27. This slice was charged by the recorded ruling of
 2026-11-27 on the follow-on decision S3.1 scoped. The ruling
 is reject at validation, on the ground that a spec valid on a
 case-sensitive filesystem but colliding on a case-insensitive
@@ -761,7 +761,7 @@ before the push (clippy across the workspace with warnings
 denied, fmt, and the dag_faults and cli_exit_codes suites),
 with hosted CI as the gate of record.
 
-Disposition: Main's ruling executed as charged. Workstream
+Disposition: the recorded ruling executed as charged. Workstream
 S4 stands complete with this slice.
 
 ## S4 closure
@@ -811,13 +811,13 @@ and dotless i against I are one file under the NTFS upcase
 table and distinct under the fold, and the filesystems'
 tables also disagree with each other, so no single fold
 definition closes every corner. Widening the definition is
-a spec-visible change, proposed to Main with this closure
+a spec-visible change, proposed to the maintainer with this closure
 rather than taken inside it. The ASCII class and the
 common non-ASCII folds are closed as charged.
 
 The red team's other two should-fixes are recorded as
 found adjacent defects, outside both slices' charges and
-proposed to Main as follow-ons to charge or decline. Win32
+proposed to the maintainer as follow-ons to charge or decline. Win32
 strips trailing spaces and dots from each path component,
 so two declared paths differing only that way are one file
 on Windows while validating as distinct. And task ids are
@@ -835,7 +835,7 @@ proposed.
 ## S4.3: Trailing-colliding declared paths refused
 
 Closed 2026-11-27. This follow-on slice was charged by
-Main's ruling at S4 closure, from the S4 red team's second
+the recorded ruling at S4 closure, from the S4 red team's second
 should-fix: Win32 strips trailing spaces and dots from each
 path component when it opens a file, so two declared paths
 differing only that way are one file on Windows while
@@ -875,7 +875,7 @@ same test.
 ## S4.4: Case-colliding task ids refused
 
 Closed 2026-11-27. This follow-on slice was charged by
-Main's ruling at S4 closure, from the S4 red team's third
+the recorded ruling at S4 closure, from the S4 red team's third
 should-fix: task ids were checked exactly only, so two ids
 differing only in letter case share one sandbox directory
 on a case-insensitive filesystem, because each task's
@@ -902,7 +902,7 @@ and hosted CI are the gate of record.
 Disposition: the charged refusal stands landed, and with
 it the S4 red team's three should-fixes stand fully
 dispositioned: the fold limitation recorded and its
-widening declined by Main's ruling, and both adjacent
+widening declined by the recorded ruling, and both adjacent
 defects charged and landed as S4.3 and this slice.
 
 ## Programme closure
@@ -926,7 +926,7 @@ evidence, and S3.2's completion sentence rested on one
 named run. Both are qualified and supported below rather
 than rewritten in place. PR 258's surfaces stood unnamed
 in the register, and they are named below as standing
-unread by this seat.
+unread by this register.
 
 Standards returned no blockers, two should-fixes of form,
 and eight nits. The should-fixes are answered here:
@@ -982,7 +982,7 @@ include 45907080976, 45914144036, 45919878279,
 45986711148, 45996105545, 46006133972, 46017333171,
 46030187337, 46048141832 and 46057284203.
 
-Main's rulings at S4 closure stand recorded here as the
+The rulings at S4 closure stand recorded here as the
 programme's final dispositions. The fold widening is
 declined: INV-DAG-7's Unicode lowercase mapping stands,
 and the NTFS upcase divergence (long s, final sigma,
@@ -995,8 +995,8 @@ S4.3 as PR 266 on main 18c01bb4, and S4.4 as PR 268 on
 main 08a9ca34.
 
 Two landings from David's side stand outside the
-programme's slices and unread by this seat, named here
-for Main's direction. PR 228 added the Python
+programme's slices and unread by this register, named here
+for the maintainer's direction. PR 228 added the Python
 PipelineBuilder to the SDK and the verify-published
 workflow. PR 258 added the CLI completions subcommand
 and the SDK completions surface, the SHA256SUMS
@@ -1005,11 +1005,11 @@ gate with its deny.toml and CI job, edits to the ci and
 stress workflows, and repo furniture (CITATION.cff,
 CODE_OF_CONDUCT.md, issue and pull request templates,
 Makefile, .editorconfig). Neither landing's substance
-has been read by this seat beyond its changelog and file
+has been read by this register beyond its changelog and file
 list.
 
 The open items the programme carries out are S2.1's four
-account-side confirmations, which stand for Main or
+account-side confirmations, which stand for the maintainer or
 David: the environment protection rules on the pypi and
 crates-io environments, the PyPI trusted-publishing
 registration on PyPI's side, the crates.io trusted
@@ -1029,9 +1029,9 @@ jobs. The successor programme is complete.
 
 Opened 2026-11-27. The closure section named two
 landings from David's side that stood unread by this
-seat, PR 228 and PR 258. Main charged a read-only audit
-of their surfaces, this seat reported findings with
-proposed repairs, and Main approved the four repair
+register, PR 228 and PR 258. The maintainer charged a read-only audit
+of their surfaces, findings were reported with
+proposed repairs, and the maintainer approved the four repair
 slices as packaged, charged the trailing-colliding
 task id refusal below as slice S4.5, and ruled the
 audit's env key divergence be closed by tightening the
@@ -1042,7 +1042,7 @@ its entry here as it lands.
 
 ## S4.5: Trailing-colliding task ids refused
 
-Closed 2026-11-28. This slice was charged by Main's
+Closed 2026-11-28. This slice was charged by the recorded
 ruling on the PR 228 and PR 258 audit, from the audit
 red team's adjacent observation: task ids were checked
 exactly and by case fold only, so two ids differing
@@ -1085,7 +1085,7 @@ the audit's one adjacent observation stands closed.
 
 ## S4.6: Declared PATH and HOME refused
 
-Closed 2026-11-28. This slice carries Main's ruling on
+Closed 2026-11-28. This slice carries the recorded ruling on
 the audit's finding A3, direction tighten: the SDK
 refused six env keys and AGENTS.md stated six, but the
 core enforced only the four runner-managed keys, so a
@@ -1138,7 +1138,7 @@ shapes the CLI refuses under INV-DAG-7, 8, and 9
 (finding A1), it rejected path spellings the CLI
 accepts and normalizes (finding A2), and a cluster of
 smaller divergences stood beside them (finding A4).
-Main approved the alignment as slice 1 of this
+The maintainer approved the alignment as slice 1 of this
 programme.
 
 The build: validate() now runs the folded and
@@ -1193,7 +1193,7 @@ at 1,000 property cases, while the msrv job runs the
 suite at 100 (finding G1). The Makefile and AGENTS.md
 gate claims overstated what make ci covers, and the
 pull request template omitted two checks the gate runs
-(finding G2). Main approved the repairs as slice 2 of
+(finding G2). The maintainer approved the repairs as slice 2 of
 this programme.
 
 The build: section 12.1 gains the completions line in
@@ -1248,7 +1248,7 @@ one OS and one interpreter (finding C2). Action pinning
 was inconsistent, with SHA pins in some workflows and
 mutable tags in others, including a moving branch on
 the action that holds the PyPI publish permission
-(finding F). Main approved the repairs as slice 3 of
+(finding F). The maintainer approved the repairs as slice 3 of
 this programme.
 
 The build: verify-published.yml takes a version input
@@ -1350,13 +1350,13 @@ the difference is cosmetic beside an untestable-here
 script rewrite.
 
 Disposition: findings D1, D2, E1, H, I, and J stand
-closed. With this slice the repair programme Main
+closed. With this slice the repair programme the maintainer
 approved on 2026-11-27 is complete, all six slices
 landed under the three reviews.
 
 ## Residual Windows workstream
 
-Main charged two residuals from the seat's scoping
+The maintainer charged two residuals from this register's scoping
 pass over the landed W workstream on 2026-11-28, and
 approved the design record the same day. PF-1 stands
 as an accepted platform fact, the INV-DAG-7 fold
@@ -1501,12 +1501,12 @@ the three reviews.
 
 ## Audit 2 repair programme
 
-A second whole-surface audit, charged by Main after
+A second whole-surface audit, charged by the maintainer after
 the residual Windows workstream closed, read the
 surfaces that landed since the PR 228/258 audit and
 made a fresh pass over the standing surface. Its
 headline finding was the most serious the programme
-has produced since S4. Main approved six slices on
+has produced since S4. The maintainer approved six slices on
 2026-11-28 in the order A, then B and F in either
 order, then C, D, and E, each landing under the
 three reviews. The audit's record items (the
@@ -1646,7 +1646,7 @@ code was 7 beside a succeeded status, a pairing no
 execution files, because the scheduler builds a
 succeeded record only when the observed exit code
 is 0 and publishes entries only for succeeded
-records. Main's disposition took the cheap half of
+records. The recorded disposition took the cheap half of
 the observation and named the other half a standing
 limitation, recorded below.
 
@@ -1685,8 +1685,8 @@ observation stands closed in its checkable half on
 this slice's landing, and its uncheckable half
 stands recorded as a standing limitation.
 
-Recorded after Slice G's landing, on Main's
-disposition of 2026-11-28: a companion idea from
+Recorded after Slice G's landing, on the
+disposition recorded on 2026-11-28: a companion idea from
 the same red team was considered and declined, so
 it does not resurface as an open question.
 Verification could in principle also refuse a
@@ -1710,7 +1710,7 @@ field existed only for verification failures. An
 integrity failure raised by gc, by a run, or by a
 store read exited 2 with no kind, although the
 agent-facing documentation teaches agents to key
-on kind names. Main's disposition was to extend
+on kind names. The recorded disposition was to extend
 the coverage, not narrow the teaching.
 
 error_json now names every exit 2 class. A
@@ -1830,7 +1830,7 @@ the SDK with small divergences from the CLI it
 drives, P8 charged the two surfaces with placing
 a blank executable in different failure classes,
 and the Slice B red team's informational, taken
-up by Main, charged validate() with not
+up by the maintainer, charged validate() with not
 path-checking an executable string that contains
 a separator. The repairs land together here.
 
@@ -1974,7 +1974,7 @@ invocations carry it now, matching every other
 build and test call against the workspace
 lockfile.
 
-Main's disposition sent the A5 cosmetics to the
+The recorded disposition sent the A5 cosmetics to the
 next install.ps1 touch, and the parity gate made
 this that touch. The closing PATH note compared
 entries exactly, so an entry spelled with a
@@ -2010,7 +2010,7 @@ line by line, the diagrams' Merkle and cache
 mechanics are right, and every captured output
 in the tutorial reproduces byte for byte against
 the current binary. The findings stand grouped
-into three slices on Main's disposition. Slice H
+into three slices on the recorded disposition. Slice H
 is the README throughput table, whose figures
 had no source. Slice I is the diagram text
 repairs, four errors in the pipeline diagram and
@@ -2150,3 +2150,59 @@ Disposition: the PR 271 surface audit's docs
 and book findings stand closed on this slice's
 landing. The audit's findings are fully
 dispositioned, in Slices H, I, and J.
+
+## Slice K: the register scrub
+
+The handover that charged Slices H, I, and J
+also charged a scrub of the public facing
+registers and roadmaps for internal working
+phrasing. Two classes stood. The first named
+the approving and charging arrangement
+directly, as Main Muse and in the shorter
+form Main, across the perfection register, this
+register, and the successor roadmap. The
+second was the vocabulary of the seat, this
+seat, the seat, the seat's, seated, and
+seat-local, spread across the audit register,
+this register, the successor roadmap, and the
+perfection roadmap's cycle rule. One further
+instance stood outside the charged files, in
+the audit programme's charter, and it is
+rewritten there as well, since a verified
+twin of a scrubbed form does not stay in
+place. The old terms survive only as
+specimens in this entry's narration of what
+was scrubbed. Both classes are
+rewritten in place. The approver is now the
+maintainer where the text approves, charges,
+or is proposed to, and rulings and
+dispositions stand as the recorded ruling and
+the recorded disposition, in the files' own
+standing idiom of matters answered on the
+record. The seat's voice is now this register
+where the register speaks or reads, and a
+plain passive where it acted, and a cycle
+opens rather than seats. The scrub as built
+covers every form of both classes, a wider
+sweep than the inventory that proposed it
+enumerated, since the shorter forms named the
+same arrangement the inventory charged. Three
+boundaries stand. David's name stands
+everywhere it stood, as the public owner.
+Lane stands where it names the programme's
+own work units, a term the founding roadmap
+defines in its How lanes work section, and
+the review axes' lane references stand with
+it, since they name the method rather than
+the arrangement. Main CI stands where it
+names the main branch's CI, as its lowercase
+form in the same sentences shows. No fact,
+date, count, or disposition changed anywhere
+in the six files, and the diff is wording
+only, verified line by line against the
+pre-scrub tree.
+
+Disposition: the register scrub stands closed
+on this slice's landing. With it, the audits
+stand closed, and the v0.2.3 staging proceeds
+in the standing order.

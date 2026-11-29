@@ -48,7 +48,7 @@ P3, the first performance round, decides F16 on measurement. The membership set 
 
 P5, the first error handling round, retires the known naming wart in the store's stream put path, where one step variant's name says write while it carries source read errors. The rename is free before 1.0 and lands with an honest variant name.
 
-The docs rounds P7 and P14 close each cycle. They include the tutorial and the architecture document's platform sections rewritten for the two platform reality once workstream W has landed. If a cycle closes with a Major finding still open, a further cycle seats automatically. Rounds interleave with W slices as the build slot allows, and neither workstream waits on the other except where a round's subject is a W surface.
+The docs rounds P7 and P14 close each cycle. They include the tutorial and the architecture document's platform sections rewritten for the two platform reality once workstream W has landed. If a cycle closes with a Major finding still open, a further cycle opens automatically. Rounds interleave with W slices as the build slot allows, and neither workstream waits on the other except where a round's subject is a W surface.
 
 ## Closure criteria
 
