@@ -1994,3 +1994,60 @@ Disposition: audit 2 findings W1, W2, W3, W4,
 and W5 stand closed on this slice's landing, and
 the A5 cosmetics stand repaired with them. The
 audit 2 repair programme is complete.
+
+## PR 271 surface audit repairs
+
+After the audit 2 programme closed, a whole
+surface audit read the surfaces PR 271 landed,
+the rewritten README, the book, and the diagram
+set, against the invariants and the governing
+specs, claim by claim. Most of the surface held.
+The README's environment keys, exit code table,
+domain tag table, both runnable snippets, crate
+table, links, and invariant citations all check
+out, the book's chapters are accurate almost
+line by line, the diagrams' Merkle and cache
+mechanics are right, and every captured output
+in the tutorial reproduces byte for byte against
+the current binary. The findings stand grouped
+into three slices on Main's disposition. Slice H
+is the README throughput table, whose figures
+had no source. Slice I is the diagram text
+repairs, four errors in the pipeline diagram and
+the exact framing alt text. Slice J is the docs
+and book smalls, the invariant family list, two
+citation ranges, the tutorial's garbage
+collection line, and their neighbours.
+
+## Slice H: the throughput table reports recorded figures
+
+The README's throughput table arrived with
+PR 271 carrying four figures that appear nowhere
+else in the repository. Its bench paths named
+files that do not exist, canonical.rs and
+store.rs where the real files are
+canonical_bench.rs and cas_bench.rs, and two of
+its workload names, put_known and read_verified,
+appear nowhere in the tree. Its rustc 1.88.0
+attribution was likewise unsourced, 1.88.0 being
+the minimum supported version while the pinned
+toolchain is 1.100.0. The repository's own
+recorded benchmarks stand in the perfection
+register, measured on hosted Linux runners,
+round P3 establishing the band and round P10
+confirming it at or above that band with the
+figures the table now prints, canonical
+encoding at 340.5 MiB/s,
+hashing and storing distinct 4 MiB blobs at
+143.5 MiB/s, crash-safe puts of 64 KiB blobs at
+1191.4 puts per second, and verified reads of a
+4 MiB blob at 1471.8 MiB/s. The table now
+reports those figures under the real bench
+files and the real workload names, the encode,
+hash, put, and verify benches, with the
+provenance sentence naming the register and
+the rounds.
+
+Disposition: the PR 271 surface audit's
+throughput finding stands closed on this
+slice's landing.

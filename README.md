@@ -141,14 +141,14 @@ Every SHA-256 digest in `verirun` writes an ASCII domain tag followed by `0x00` 
 
 ## Throughput Baselines & Workspace Layout
 
-Recorded on release builds (`rustc 1.88.0`, Linux x86_64 CI runner; reproduce via `cargo bench --workspace`):
+Measured on hosted Linux runners and recorded in round P10 of `docs/PERFECTION_REGISTER.md`, confirming the band round P3 established. Reproduce via `cargo bench --workspace`:
 
 | Workload | Benchmark | Throughput |
 | --- | --- | --- |
-| RFC 8785 canonical JSON encoding | `crates/verirun-core/benches/canonical.rs` | ~112 MiB/s |
-| Framed SHA-256 streaming (`64 KiB` chunks) | `crates/verirun-store/benches/store.rs` | ~2,320 MiB/s |
-| Atomic CAS `put_known` (write + `fsync` + rename + dir sync) | `crates/verirun-store/benches/store.rs` | ~216 MiB/s |
-| Verified CAS `read_verified` (stream + re-hash) | `crates/verirun-store/benches/store.rs` | ~672 MiB/s |
+| RFC 8785 canonical JSON encoding | `crates/verirun-core/benches/canonical_bench.rs` (`bench_encode_throughput`) | 340.5 MiB/s |
+| Hashing and storing distinct 4 MiB blobs | `crates/verirun-store/benches/cas_bench.rs` (`bench_hash_throughput`) | 143.5 MiB/s |
+| Crash-safe puts of 64 KiB blobs (write, fsync, rename, directory sync) | `crates/verirun-store/benches/cas_bench.rs` (`bench_put_throughput`) | 1,191.4 puts/s |
+| Verified reads of a 4 MiB blob (stream and re-hash) | `crates/verirun-store/benches/cas_bench.rs` (`bench_verify_throughput`) | 1,471.8 MiB/s |
 
 | Crate | External runtime deps | Responsibility |
 | --- | --- | --- |
