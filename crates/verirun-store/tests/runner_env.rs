@@ -113,10 +113,17 @@ fn fault_sentinel_variable_absent() {
     // The MSYS2 runtime synthesizes HOME and TERM for its
     // own processes on Windows. They are not the runner's
     // doing, so the exactness assertions discount them.
+    // PROCESSOR_ARCHITECTURE is discounted on the same
+    // ground: on ARM64 Windows the operating system writes
+    // it into the environment block of every process it
+    // creates, and the emulated shell reports the emulated
+    // architecture, so the child observes it even though
+    // the block the runner passed never held it. On x86_64
+    // Windows it does not appear.
     #[cfg(windows)]
     let seen: BTreeMap<String, String> = seen
         .into_iter()
-        .filter(|(key, _)| key != "HOME" && key != "TERM")
+        .filter(|(key, _)| key != "HOME" && key != "TERM" && key != "PROCESSOR_ARCHITECTURE")
         .collect();
     assert!(
         !seen.contains_key("VR_SENTINEL_XYZ"),

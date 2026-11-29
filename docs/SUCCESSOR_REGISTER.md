@@ -2496,6 +2496,39 @@ That interim state is the honest reading
 of a version whose assets predate the
 architecture.
 
+The new CI job's first run found four test
+failures on the architecture, all in the
+environment the tests judge rather than in
+the runner or the platform seam, and the
+slice repairs them here. Two exactness
+tests met PROCESSOR_ARCHITECTURE in the
+child's environment, which on ARM64
+Windows the operating system writes into
+every process block it creates, native and
+emulated alike, though the block the
+runner passed never held it. Both tests
+now discount it beside the shell
+bookkeeping they already discount. Two
+timing tests met the emulated
+interpreter's cold start, measured past
+forty seconds on a hosted runner against
+budgets of three and fifteen seconds. The
+prefix child's deadline, sleep, and
+elapsed bound and the disarm test's marker
+deadline stretch on that architecture
+alone, by the reasoning those budgets
+already record, with every assertion
+unchanged. The armed counterpart of the
+disarm test watched for its marker across
+a fixed fifteen hundred milliseconds,
+which on that architecture expires before
+a surviving member could write, so both
+Windows process group cases now observe
+across one shared marker window, fifteen
+seconds natively and two hundred forty on
+ARM64, and the termination case fails the
+moment the marker appears inside it.
+
 Disposition: Windows stands on both
 architectures on this slice's landing, and
 the release that follows it is the first
