@@ -2265,3 +2265,47 @@ staged on this entry's landing. The release
 is a patch release under the standing
 versioning policy, and the no-1.0 ruling
 stands untouched.
+
+## Release v0.2.3: verified
+
+Landed and verified 2026-11-29. The staging
+pull request merged as a squash at main
+46a2c5e5, its tree exactly the staged tree,
+and the annotated tag v0.2.3 stands on the
+merge. The citation file's date-released
+moved to 2026-11-29 on the branch before the
+merge, as the staging entry named. The three
+publish workflows completed successfully on
+the tag, release 46234739288, publish
+46234739295, and pypi 46234739298, and main
+CI on the merged head is green. The stranger
+proof then ran from the outside against the
+published artifacts. PyPI serves 0.2.3, and
+in a clean environment the installed package
+ran the handbook quickstart verbatim to the
+portable manifest digest the earlier proofs
+recorded across all three platforms, verified
+clean, with the second run served from cache.
+crates.io serves all four crates at 0.2.3 and
+docs.rs serves their 0.2.3 documentation. The
+GitHub release carries its six assets, and
+the installer fetched from the tag installed
+v0.2.3 with the archive digest verified
+against the release sums. verify-published
+dispatched at 0.2.3, run 46237203812, is green
+on all eight jobs, including the Windows
+installer job. The pipeline diagram rendered
+in a browser shows the repaired environment
+formula line inside its panel with about a
+twentieth of the panel width to spare. One
+adjacent incident stands recorded. The docs
+workflow's Pages deploy failed on the release
+push, and two rerun attempts compounded it by
+uploading the run's Pages artifact again into
+the same run, which the deploy step refuses.
+A fresh dispatched run, 46237842544, deployed
+cleanly, and the handbook site is current. No
+book content stood in this release.
+
+Disposition: v0.2.3 stands released and
+verified on every charged channel.
