@@ -2597,3 +2597,88 @@ stands closed as a class on this slice's
 landing. With RW3, RW4, and RW5 landed
 ahead of it, the residual Windows
 workstream stands complete.
+
+## Release v0.2.4: staging
+
+The maintainer charged a release
+readiness pass for a v0.2.4 cut, staged
+for the maintainer to land and tag. This
+entry records the pass. Nothing is tagged
+or published by the staging itself.
+
+Every claim of the v0.2.3 stranger proof
+was re-verified against main 7b425d9d.
+PyPI's latest release is still 0.2.3 and
+crates.io's max stable is still 0.2.3 for
+all four crates. docs.rs still serves the
+0.2.3 documentation for all four crates.
+The GitHub release v0.2.3 stands
+published with its six assets. The tree's
+version homes all read 0.2.3 ahead of
+this bump. The handbook quickstart, run
+against a binary built from current main,
+reproduces the portable manifest digest
+c1cd0a900765094f08534d5edb4676a24770c225ca53848de7173a44b2e0815c
+with a clean verify and a fully cached
+second run, so the forever surfaces stand
+unchanged through RW3 to RW6.
+
+One claim no longer holds, by design.
+The 0.2.3 proof's verify-published
+dispatch ran all jobs green, and a fresh
+dispatch at 0.2.3 against the current
+workflow shape (run 46333099342) cannot
+repeat it: nine of ten jobs succeed, and
+install-script-windows on windows-11-arm
+fails because the windows-aarch64 archive
+it installs does not exist for 0.2.3. The
+install-pypi ARM64 leg succeeds. This is
+RW5's recorded disposition arriving on
+schedule, and the verify-published
+default bump in this staging is its cure
+at the cut, since 0.2.4 is the first
+release that ships the archive.
+
+The release carries the residual Windows
+workstream: real directory sync on
+Windows, the recorded NTFS upcase
+divergences refused, Windows on ARM64 end
+to end, and the case fold redefined
+through the upcase form. The four
+Unreleased bullets stand as the 0.2.4
+section of the changelog, unchanged.
+
+The version bump seats in seventeen
+homes, all moved together: the workspace
+manifests and their inter-crate
+dependencies, both lockfiles, pyproject,
+the SDK version, CITATION.cff, the CLI
+readme and install.ps1 literals, the
+verify-published dispatch default and its
+env fallback, the SDK version tripwire,
+the two governing status lines, and the
+changelog. Of these the parity gate
+watches the version homes proper, the
+manifests, pyproject, the SDK version,
+CITATION.cff, and the gated literals. The
+lockfiles are held by the locked builds,
+the tripwire by the SDK suite, and the
+status lines, the changelog, and this
+entry by the staging's own discipline.
+The remaining 0.2.3 strings in the tree
+are the changelog's 0.2.3 section and
+historical narration, and they stand.
+The SDK's malformed-output fixture keeps
+its old version string, since any
+version-shaped text serves there and the
+fixture is not a version home.
+CITATION.cff's date-released stands at
+2026-11-29 in this staging and moves to
+the release date as a landing-day step,
+as it did at 0.2.3.
+
+Disposition: v0.2.4 stands staged for the
+maintainer to land and tag. The readiness
+pass holds on every re-verified claim
+but the one named above, whose cure is
+the release itself.
