@@ -241,15 +241,17 @@ impl Cas {
     /// The checks both opens share once the layout stands: on
     /// Unix, `tmp/` and `objects/` must resolve to one device.
     fn open_checked(root: PathBuf) -> Result<Self, StoreError> {
+        let tmp_dir = root.join("tmp");
+        let objects_dir = root.join("objects");
+        let tmp_meta = std::fs::metadata(&tmp_dir)
+            .map_err(|err| io_error(&tmp_dir, StoreStep::CreateLayout, err))?;
+        let objects_meta = std::fs::metadata(&objects_dir)
+            .map_err(|err| io_error(&objects_dir, StoreStep::CreateLayout, err))?;
+        #[cfg(not(unix))]
+        let _ = (&tmp_meta, &objects_meta);
         #[cfg(unix)]
         {
             use std::os::unix::fs::MetadataExt;
-            let tmp_dir = root.join("tmp");
-            let objects_dir = root.join("objects");
-            let tmp_meta = std::fs::metadata(&tmp_dir)
-                .map_err(|err| io_error(&tmp_dir, StoreStep::CreateLayout, err))?;
-            let objects_meta = std::fs::metadata(&objects_dir)
-                .map_err(|err| io_error(&objects_dir, StoreStep::CreateLayout, err))?;
             if tmp_meta.dev() != objects_meta.dev() {
                 return Err(StoreError::CrossDevice {
                     root,
