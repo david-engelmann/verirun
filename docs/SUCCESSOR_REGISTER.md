@@ -2682,3 +2682,49 @@ maintainer to land and tag. The readiness
 pass holds on every re-verified claim
 but the one named above, whose cure is
 the release itself.
+
+## Release v0.2.4: verified
+
+Landed and verified 2026-11-29. The staging
+pull request merged as a squash at main
+4e93ad79, its tree exactly the staged tree,
+and the tag v0.2.4 stands on the merge. The
+citation file's date-released moved to
+2026-11-29 on the branch before the merge,
+as the staging entry named. The three
+publish workflows completed successfully on
+the tag, release 46340281033, publish
+46340281181, and pypi 46340281002, and main
+CI on the merged head is green. The stranger
+proof then ran from the outside against the
+published artifacts. PyPI serves 0.2.4,
+including the first win_arm64 wheel, and in
+a clean environment the installed package
+ran the handbook quickstart to the portable
+manifest digest
+c1cd0a900765094f08534d5edb4676a24770c225ca53848de7173a44b2e0815c
+verified clean, with the second run served
+from cache. crates.io serves all four
+crates at 0.2.4 and docs.rs serves their
+0.2.4 documentation. The GitHub release
+carries seven assets, the six archives and
+the sums file, and among them the
+windows-aarch64 archive this release exists
+to ship. verify-published dispatched at the
+new defaults, run 46340755205, ran both
+ARM64 legs green on its first attempt, the
+installer leg that could not pass at 0.2.3
+among them. One leg failed on that attempt,
+install-pypi on Python 3.10, on its install
+step, and a rerun of the failed job closed
+the run green on all ten legs with no code
+change between the attempts, the signature
+of the package index still settling minutes
+after the publish. The docs workflow
+deployed the handbook on the release push
+without incident.
+
+Disposition: v0.2.4 stands released and
+verified on every charged channel, and the
+verify-published disposition RW5 recorded
+stands discharged.
