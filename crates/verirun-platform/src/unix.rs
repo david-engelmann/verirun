@@ -132,7 +132,10 @@ impl DirHandle {
             )
         };
         if fd < 0 {
-            return Err(map_open_error(io::Error::last_os_error()));
+            return Err(map_open_error(io::Error::last_os_error(), || {
+                std::fs::symlink_metadata(path)
+                    .is_ok_and(|metadata| metadata.file_type().is_symlink())
+            }));
         }
         // SAFETY: `fd` is a fresh descriptor this call created
         // and nothing else owns it.
@@ -210,7 +213,22 @@ impl DirHandle {
         // is checked before use.
         let fd = unsafe { libc::openat(self.dir.as_raw_fd(), c_name.as_ptr(), flags) };
         if fd < 0 {
-            return Err(map_open_error(io::Error::last_os_error()));
+            return Err(map_open_error(io::Error::last_os_error(), || {
+                // SAFETY: `c_name` is a valid nul terminated
+                // string that outlives the call, the descriptor
+                // is this handle's live directory, and `st` is
+                // a fresh struct the call fills or fails.
+                unsafe {
+                    let mut st: libc::stat = std::mem::zeroed();
+                    libc::fstatat(
+                        self.dir.as_raw_fd(),
+                        c_name.as_ptr(),
+                        &raw mut st,
+                        libc::AT_SYMLINK_NOFOLLOW,
+                    ) == 0
+                        && (st.st_mode & libc::S_IFMT) == libc::S_IFLNK
+                }
+            }));
         }
         // SAFETY: `fd` is a fresh descriptor this call created
         // and nothing else owns it.
@@ -241,11 +259,25 @@ fn component(name: &str) -> Result<CString, TraversalError> {
 ///
 /// POSIX and Linux report `ELOOP` when `O_NOFOLLOW` meets a
 /// symbolic link, FreeBSD reports `EMLINK`, and NetBSD reports
-/// `EFTYPE`.
-fn map_open_error(source: io::Error) -> TraversalError {
+/// `EFTYPE`. `EMLINK` is ambiguous on its own, because it also
+/// reports a hard link count limit on an ordinary file, so
+/// the caller supplies `is_link`, a check of the component
+/// itself that runs only when the code is `EMLINK`: the
+/// failure is a link failure when the component is a symbolic
+/// link, and the operating system failure otherwise. Either
+/// way the traversal refuses, so a misclassification could
+/// only misname the refusal, never permit the traversal.
+fn map_open_error(source: io::Error, is_link: impl FnOnce() -> bool) -> TraversalError {
     match source.raw_os_error() {
         Some(code) if code == libc::ENOENT => TraversalError::NotFound,
-        Some(code) if code == libc::ELOOP || code == libc::EMLINK => TraversalError::Link,
+        Some(code) if code == libc::ELOOP => TraversalError::Link,
+        Some(code) if code == libc::EMLINK => {
+            if is_link() {
+                TraversalError::Link
+            } else {
+                TraversalError::Io(source)
+            }
+        }
         #[cfg(target_os = "netbsd")]
         Some(code) if code == libc::EFTYPE => TraversalError::Link,
         _ => TraversalError::Io(source),
@@ -282,4 +314,49 @@ pub fn rename_replace(from: &Path, to: &Path) -> io::Result<()> {
 /// Returns the open or flush failure from the operating system.
 pub fn sync_directory(path: &Path) -> io::Result<()> {
     File::open(path)?.sync_all()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::map_open_error;
+    use crate::TraversalError;
+    use std::io;
+
+    fn os_error(code: i32) -> io::Error {
+        io::Error::from_raw_os_error(code)
+    }
+
+    /// `EMLINK` names a link failure only when the component
+    /// is a symbolic link. The same code reports a hard link
+    /// count limit on an ordinary file, and that failure keeps
+    /// its operating system form.
+    #[test]
+    fn emlink_classifies_by_the_component() {
+        assert!(matches!(
+            map_open_error(os_error(libc::EMLINK), || true),
+            TraversalError::Link
+        ));
+        assert!(matches!(
+            map_open_error(os_error(libc::EMLINK), || false),
+            TraversalError::Io(_)
+        ));
+    }
+
+    /// The unambiguous codes never consult the component
+    /// check: a check that panics proves it did not run.
+    #[test]
+    fn unambiguous_codes_skip_the_component_check() {
+        assert!(matches!(
+            map_open_error(os_error(libc::ELOOP), || panic!("consulted")),
+            TraversalError::Link
+        ));
+        assert!(matches!(
+            map_open_error(os_error(libc::ENOENT), || panic!("consulted")),
+            TraversalError::NotFound
+        ));
+        assert!(matches!(
+            map_open_error(os_error(libc::EACCES), || panic!("consulted")),
+            TraversalError::Io(_)
+        ));
+    }
 }
