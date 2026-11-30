@@ -2,7 +2,9 @@
 
 Every notable change to verirun is recorded here. Versions follow the semantic versioning policy in `CONTRIBUTING.md`.
 
-## Unreleased
+## 0.2.4
+
+Windows durability and platform completeness, and spec validation that refuses case collisions through the upcase form.
 
 - Case-collision validation now folds through the upcase form. The case fold behind the collision checks maps each character to the lowercase form of its upcase form, so declared paths, task ids, and env keys that the NTFS upcase table maps to one capital are refused by construction, including the micro sign against mu and the Greek symbol variants the recorded list missed (breaking, under the pre-1.0 versioning policy).
 - Windows now ships for ARM64 as well as x86_64. Releases carry a windows-aarch64 archive beside the x86_64 one, PyPI carries an ARM64 Windows wheel, install.ps1 selects the archive for the machine's architecture (AMD64 or ARM64), and CI runs the full Windows job natively on ARM64.
