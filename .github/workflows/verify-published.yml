@@ -179,7 +179,7 @@ jobs:
           SMOKE_DIR="$(mktemp -d "${RUNNER_TEMP:-/tmp}/verirun-pypi-smoke-XXXXXX")"
           cd "$SMOKE_DIR"
           python -m pip install --upgrade pip
-          pip install "verirun==$VERIRUN_VERSION"
+          pip install "verirun==$VERIRUN_VERSION" || { echo "install attempt failed, retrying once after 30s (index settling)"; sleep 30; pip install "verirun==$VERIRUN_VERSION"; }
           python - <<'PY'
           from pathlib import Path
           import os
