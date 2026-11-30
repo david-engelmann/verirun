@@ -138,7 +138,9 @@ impl CliError {
                 | RunError::WorkLocked { .. } => 3,
             },
             Self::Store { source } => match source {
-                StoreError::Integrity { .. } | StoreError::Missing { .. } => 2,
+                StoreError::Integrity { .. }
+                | StoreError::Missing { .. }
+                | StoreError::MissingStore { .. } => 2,
                 _ => 3,
             },
             Self::Verify { .. } => 2,
@@ -236,9 +238,11 @@ impl From<GcError> for CliError {
 /// will use. Every integrity failure (exit 2) also carries a
 /// `kind` naming its class, so an agent can key on the class
 /// without parsing the text: verification failures name their
-/// check, a collection refusal names the pinned manifest, and
-/// a store object failure under any command is `object_missing`
-/// or `object_mismatch`. Verification failures also carry the
+/// check, a collection refusal names the pinned manifest, a
+/// store object failure under any command is `object_missing`
+/// or `object_mismatch`, and a store named by a read-only
+/// command but not there is `store_missing`. Verification
+/// failures also carry the
 /// same digests and referencing task and path the text form
 /// names, as structured fields. The JSON form is therefore
 /// never the only place a failure is explained, and never
@@ -296,10 +300,11 @@ fn insert_gc_kind(object: &mut serde_json::Map<String, serde_json::Value>, sourc
     }
 }
 
-/// Names a store object failure's class in the error object:
-/// `object_missing` or `object_mismatch`, whichever command
-/// raised it. I/O and layout failures are exit 3 and carry no
-/// kind.
+/// Names a store failure's class in the error object:
+/// `object_missing` or `object_mismatch` for an object
+/// failure, whichever command raised it, and `store_missing`
+/// when a read-only command named a store that is not there.
+/// I/O and layout failures are exit 3 and carry no kind.
 fn insert_store_kind(object: &mut serde_json::Map<String, serde_json::Value>, source: &StoreError) {
     match source {
         StoreError::Missing { digest, path } => {
@@ -316,6 +321,10 @@ fn insert_store_kind(object: &mut serde_json::Map<String, serde_json::Value>, so
             object.insert("expected".to_string(), expected.to_hex().into());
             object.insert("actual".to_string(), actual.to_hex().into());
             object.insert("path".to_string(), path.display().to_string().into());
+        }
+        StoreError::MissingStore { root } => {
+            object.insert("kind".to_string(), "store_missing".into());
+            object.insert("path".to_string(), root.display().to_string().into());
         }
         StoreError::Io { .. } | StoreError::CrossDevice { .. } => {}
     }

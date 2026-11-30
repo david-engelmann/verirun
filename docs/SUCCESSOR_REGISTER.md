@@ -2932,3 +2932,61 @@ Disposition: items C1 and C2 stand
 landed on this slice. Item C3 stands
 as the programme left it, record-only
 on its trigger.
+
+## Slice PP2-4: the existing-store open
+
+Item A1 of the programme, the last of
+the whole-surface audit's standing
+record items to close. Verification
+opened the store through the same
+creating open every command uses, so
+verify against a mistyped or absent
+store path conjured an empty layout
+on disk and then reported the
+manifest missing from a store the
+user never made.
+
+The store now offers an
+existing-store open beside the
+creating one. It creates nothing:
+the root and every layout directory
+must already stand, and the checks
+the two opens share, the same-device
+rule above all, run unchanged behind
+both. A root or layout that is not
+there fails as a missing store, a
+named error of its own carrying the
+root, which the command line renders
+at exit 2 with the kind
+store_missing. A root that stands
+but cannot be examined fails as the
+I/O failure it is, never as an
+absence. Verify opens through
+it, and show, which is verify with a
+rendering, follows. The writing
+commands keep the creating open:
+run, diff, gc, pin, and unpin may
+each legitimately meet a store that
+a run first creates. Diff's place on
+the creating side is the slice's one
+judgment call, taken because the
+charge named verify and show. A
+later slice can move it on the same
+machinery if the maintainer directs.
+
+Pins hold the refusal at both
+levels: the store refuses a missing
+root and a partial layout by the
+named error and creates nothing, and
+the compiled binary refuses verify
+and show against a missing store at
+exit 2, with the kind in the JSON
+form and no store on disk
+afterwards.
+
+Disposition: item A1 stands landed
+on this slice, and with it the
+audit's standing record items stand
+closed. The programme's remaining
+work is its verification pass and
+the calendar item.

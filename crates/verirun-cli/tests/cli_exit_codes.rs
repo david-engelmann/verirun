@@ -871,3 +871,30 @@ fn fault_json_parity_on_argument_and_seed_errors() {
 
     remove_tree(&dir);
 }
+
+#[test]
+fn fault_verify_and_show_refuse_a_missing_store() {
+    let dir = fresh_dir("missing-store");
+    let cas = dir.join("no-such-store");
+    let cas_arg = cas.to_str().expect("utf8 path");
+    let digest = "0".repeat(64);
+    let output = invoke(&["verify", &digest, "--cas", cas_arg, "--json"]);
+    assert_eq!(
+        code(&output),
+        2,
+        "missing store verify: {}",
+        stderr(&output)
+    );
+    let parsed: serde_json::Value =
+        serde_json::from_str(&stdout(&output)).expect("stdout is one JSON object");
+    assert_eq!(parsed["kind"], "store_missing", "kind named: {parsed}");
+    assert!(
+        stderr(&output).contains("no store exists at"),
+        "text names the failure: {}",
+        stderr(&output)
+    );
+    let output = invoke(&["show", &digest, "--cas", cas_arg]);
+    assert_eq!(code(&output), 2, "missing store show: {}", stderr(&output));
+    assert!(!cas.exists(), "the refused commands created no store");
+    remove_tree(&dir);
+}

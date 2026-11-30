@@ -135,6 +135,12 @@ pub enum StoreError {
         /// The object path that was expected to hold it.
         path: PathBuf,
     },
+    /// No store exists at the root an existing-store open
+    /// named: the root is absent, or its layout is incomplete.
+    MissingStore {
+        /// The store root that was expected to hold a store.
+        root: PathBuf,
+    },
 }
 
 impl fmt::Display for StoreError {
@@ -168,6 +174,9 @@ impl fmt::Display for StoreError {
             ),
             Self::Missing { digest, path } => {
                 write!(f, "missing object {digest} at {}", path.display())
+            }
+            Self::MissingStore { root } => {
+                write!(f, "no store exists at {}", root.display())
             }
         }
     }

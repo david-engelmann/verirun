@@ -191,15 +191,67 @@ impl Cas {
             std::fs::create_dir_all(&dir)
                 .map_err(|err| io_error(&dir, StoreStep::CreateLayout, err))?;
         }
+        Self::open_checked(root)
+    }
+
+    /// Opens the store at `root` without creating anything: the
+    /// root and every layout directory must already exist.
+    /// Read-only commands open through here, so naming a store
+    /// that is not there fails cleanly instead of conjuring an
+    /// empty store at a mistyped path. On Unix, the same-device
+    /// check of [`Cas::open`] applies unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`StoreError::MissingStore`] when the root or
+    /// any layout directory is absent,
+    /// [`StoreError::CrossDevice`] when the same-device check
+    /// fails, and [`StoreError::Io`] when a path that stands
+    /// cannot be examined.
+    pub fn open_existing(root: impl AsRef<Path>) -> Result<Self, StoreError> {
+        let root = root.as_ref().to_path_buf();
+        Self::require_dir(&root, &root)?;
+        for layout in ["objects", "tmp", "pins", "by-exec"] {
+            Self::require_dir(&root, &root.join(layout))?;
+        }
+        Self::open_checked(root)
+    }
+
+    /// One existence check of the existing-store open: `path`
+    /// must stand as a directory. Absence, including a path
+    /// that stands as something else, is a missing store at
+    /// `root`. A path that cannot be examined at all, a parent
+    /// without search permission or a symlink loop, is the
+    /// I/O failure it is, never an absence.
+    fn require_dir(root: &Path, path: &Path) -> Result<(), StoreError> {
+        match std::fs::metadata(path) {
+            Ok(meta) if meta.is_dir() => Ok(()),
+            Ok(_) => Err(StoreError::MissingStore {
+                root: root.to_path_buf(),
+            }),
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                Err(StoreError::MissingStore {
+                    root: root.to_path_buf(),
+                })
+            }
+            Err(err) => Err(io_error(path, StoreStep::CreateLayout, err)),
+        }
+    }
+
+    /// The checks both opens share once the layout stands: on
+    /// Unix, `tmp/` and `objects/` must resolve to one device.
+    fn open_checked(root: PathBuf) -> Result<Self, StoreError> {
+        let tmp_dir = root.join("tmp");
+        let objects_dir = root.join("objects");
+        let tmp_meta = std::fs::metadata(&tmp_dir)
+            .map_err(|err| io_error(&tmp_dir, StoreStep::CreateLayout, err))?;
+        let objects_meta = std::fs::metadata(&objects_dir)
+            .map_err(|err| io_error(&objects_dir, StoreStep::CreateLayout, err))?;
+        #[cfg(not(unix))]
+        let _ = (&tmp_meta, &objects_meta);
         #[cfg(unix)]
         {
             use std::os::unix::fs::MetadataExt;
-            let tmp_dir = root.join("tmp");
-            let objects_dir = root.join("objects");
-            let tmp_meta = std::fs::metadata(&tmp_dir)
-                .map_err(|err| io_error(&tmp_dir, StoreStep::CreateLayout, err))?;
-            let objects_meta = std::fs::metadata(&objects_dir)
-                .map_err(|err| io_error(&objects_dir, StoreStep::CreateLayout, err))?;
             if tmp_meta.dev() != objects_meta.dev() {
                 return Err(StoreError::CrossDevice {
                     root,
