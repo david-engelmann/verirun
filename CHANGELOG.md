@@ -6,6 +6,8 @@ Every notable change to verirun is recorded here. Versions follow the semantic v
 
 - The version parity gate now scans the dev, build, and target dependency tables and the root workspace table as well as [dependencies], and reads string-form and renamed dependency specs, closing the blind spot its narrow read left open.
 - verify-published's PyPI install step now retries once after a short wait, so a package index still settling in the minutes after a publish no longer fails a leg that a rerun would pass.
+- Releases now prove themselves on clean machines inside the release run. A clean-install job downstream of publish installs the just-published release on fresh Linux and macOS runners and asserts the installed version, replacing a standalone trigger that a release cut under the default token could never fire.
+- A release dispatched from a non-tag ref now refuses to publish without SLSA attestation unless the dispatcher sets the new allow_unattested_publish input deliberately.
 
 ## 0.2.4
 

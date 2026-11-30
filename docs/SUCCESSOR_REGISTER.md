@@ -2832,3 +2832,55 @@ carries.
 Disposition: items B3, B4, and B5 stand
 landed on this slice, and item A2 stands
 closed as accepted.
+
+## Slice PP2-2: release machinery
+
+Items B1 and A3 of the programme.
+
+Item B1 folds the clean-install proof
+into the release run that creates the
+release. clean-install.yml's release
+trigger never fired in the workflow's
+life, because a release created by
+release.yml under the default token
+emits no event other workflows can
+hear, and the gate's whole history was
+one manual dispatch. release.yml now
+carries a clean-install job downstream
+of publish, on the same two runners,
+pinning the tag the run just published
+and asserting the installed version
+reports it. clean-install.yml keeps
+its schedule and dispatch forms as the
+standing watch on the latest published
+release, its dead trigger removed and
+the reason written into its header.
+
+Item A3 closes the unattested dispatch
+cut. release.yml's attestation step
+runs only on tag refs, so a dispatch
+cut shipped without SLSA provenance,
+indistinguishable from a tag cut. The
+workflow now takes an
+allow_unattested_publish dispatch
+input, defaulting to refusal, and the
+prepare job opens with a guard step
+that fails the run from any non-tag
+ref unless the input was set
+deliberately, before the tag, the
+draft release, or the build exists,
+so a refusal leaves nothing behind.
+A tag cut is untouched.
+An unattested cut is still possible,
+but only as a recorded deliberate act,
+never as a silent default.
+
+Disposition: items B1 and A3 stand
+landed on this slice. The guard's
+hosted exercise, a dispatch from a
+throwaway branch carrying a staged
+0.2.5 tree, is charged as the slice's
+verification follow-up. It banks by
+its own entry when it runs, and it
+must show the refusal left no tag and
+no draft release behind.

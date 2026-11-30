@@ -1,14 +1,19 @@
 name: clean-install
 
-# Clean-machine release installer gate on fresh Linux and macOS runners:
+# Clean-machine release installer watch on fresh Linux and macOS runners:
 # no repository checkout, no Rust toolchain, and no source build. Fetches
 # `install.sh` from main, downloads and SHA-256 verifies the prebuilt
 # release archive against SHA256SUMS, asserts the installed `--version`
 # reports the release under test, and checks shell completions.
+#
+# The release-time proof runs inside release.yml as its clean-install
+# job, downstream of publish. This workflow's release trigger never
+# fired, because releases created by release.yml under the default
+# token do not emit events other workflows can hear, so the trigger
+# was removed. What stands here is the standing watch on the latest
+# published release, on a weekly schedule and by manual dispatch.
 
 on:
-  release:
-    types: [published]
   schedule:
     - cron: "41 5 * * 1"
   workflow_dispatch:
@@ -17,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: clean-install-${{ github.event.release.tag_name || 'latest' }}
+  group: clean-install-latest
   cancel-in-progress: false
 
 jobs:
@@ -34,10 +39,7 @@ jobs:
         run: |
           set -euo pipefail
           curl -fsSL https://raw.githubusercontent.com/david-engelmann/verirun/main/install.sh | sh
-          expected="${{ github.event.release.tag_name }}"
-          if [ -z "$expected" ]; then
-            expected="$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/david-engelmann/verirun/releases/latest)"
-            expected="${expected##*/}"
-          fi
+          expected="$(curl -fsSL -o /dev/null -w '%{url_effective}' https://github.com/david-engelmann/verirun/releases/latest)"
+          expected="${expected##*/}"
           test "$(~/.local/bin/verirun --version)" = "verirun ${expected#v}"
           ~/.local/bin/verirun completions bash >/dev/null
