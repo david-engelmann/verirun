@@ -164,6 +164,22 @@ jobs:
               for literal in found:
                   if literal != expected:
                       sys.exit(f"{home} version literal {literal!r} != {expected!r}")
+          root_data = tomllib.loads(pathlib.Path("Cargo.toml").read_text(encoding="utf-8"))
+          ws_deps = root_data.get("workspace", {}).get("dependencies", {})
+          def dep_version(dep_name, dep_spec):
+              if isinstance(dep_spec, str):
+                  return dep_name, dep_spec
+              if isinstance(dep_spec, dict):
+                  effective = dep_spec.get("package", dep_name)
+                  if "version" in dep_spec:
+                      return effective, dep_spec["version"]
+                  if dep_spec.get("workspace") is True:
+                      root_spec = ws_deps.get(effective)
+                      if isinstance(root_spec, str):
+                          return effective, root_spec
+                      if isinstance(root_spec, dict):
+                          return effective, root_spec.get("version")
+              return dep_name, None
           for manifest in [
               "crates/verirun-platform/Cargo.toml",
               "crates/verirun-core/Cargo.toml",
@@ -174,10 +190,17 @@ jobs:
               ver = data["package"]["version"]
               if ver != expected:
                   sys.exit(f"{manifest} version {ver!r} != {expected!r}")
-              for dep_name, dep_spec in data.get("dependencies", {}).items():
-                  if dep_name.startswith("verirun-") and isinstance(dep_spec, dict):
-                      if dep_spec.get("version") != expected:
-                          sys.exit(f"{manifest} dep {dep_name} version {dep_spec.get('version')!r} != {expected!r}")
+              dep_tables = [data.get(name, {}) for name in ("dependencies", "dev-dependencies", "build-dependencies")]
+              dep_tables += [t.get(name, {}) for t in data.get("target", {}).values() for name in ("dependencies", "dev-dependencies", "build-dependencies")]
+              for dep_table in dep_tables:
+                  for dep_name, dep_spec in dep_table.items():
+                      effective, dep_ver = dep_version(dep_name, dep_spec)
+                      if effective.startswith("verirun-") and dep_ver != expected:
+                          sys.exit(f"{manifest} dep {effective} version {dep_ver!r} != {expected!r}")
+          for dep_name, dep_spec in ws_deps.items():
+              effective, dep_ver = dep_version(dep_name, dep_spec)
+              if effective.startswith("verirun-") and dep_ver != expected:
+                  sys.exit(f"Cargo.toml workspace dep {effective} version {dep_ver!r} != {expected!r}")
           print(f"version parity ok at {expected}")
           PY
 

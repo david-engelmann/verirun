@@ -2728,3 +2728,107 @@ Disposition: v0.2.4 stands released and
 verified on every charged channel, and the
 verify-published disposition RW5 recorded
 stands discharged.
+
+## Perfection programme, second round
+
+Opened 2026-11-30 on the maintainer's
+approval of the draft grounded in the
+standing record. The programme takes the
+three record items of the second audit
+to decision, hardens the release
+machinery on the lessons of the 0.2.3
+and 0.2.4 cuts, aligns two named
+residuals in the code, and widens the
+stranger proof to the surfaces it has
+not exercised. The standing rulings bind
+it throughout. There is no 1.0 freeze in
+view, DECISIONS.md stands as the launch
+left it, the settled findings stay
+settled, and workstream S2.1's four
+account-side confirmations stay with the
+maintainer, outside the programme's
+critical path.
+
+## Slice PP2-1: workflows and records
+
+Items B3, B4, and B5 of the programme,
+with item A2 closed beside them.
+
+The version parity gate read inter-crate
+dependency versions from the
+[dependencies] table only, a blind spot
+recorded as an informational at both
+release stagings, where nothing hid in
+it. All four implementations now scan
+the dev-dependencies, build-dependencies,
+and target dependency tables as well,
+and the root workspace table beside
+them: the hygiene step in ci.yml, its
+mirror in the Makefile, and the prepare
+checks in release.yml and publish.yml.
+The scan reads every spec form. A
+string spec counts as its version, a
+renamed dependency counts under its
+package name, and a workspace-inherited
+dependency resolves through the root
+table, so the repo's own inheritance
+idiom passes when the root version is
+right and fails when it is wrong. The
+widening is mutation-proven on seven
+plants. A wrong version in a
+dev-dependencies or target table fails
+all four implementations and passed all
+four before the change, a wrong version
+under a renamed or string-form spec
+fails all four, a wrong root version
+fails all four whether or not a member
+inherits it, and an inherited dependency
+on a right root version passes all four.
+
+verify-published's install-pypi step now
+retries its pip install once after a
+thirty second wait. The 0.2.4 defaults
+run failed one leg on that step four
+minutes after the publish completed and
+passed on rerun with no code change, the
+signature of the package index still
+settling. The retry wraps the install
+only, never the verification the step
+carries, so a genuinely broken release
+still fails the leg on the second
+attempt.
+
+Item A2 closes as accepted. make ci
+mirrors the hosted checks at the
+pull-request property volume while
+hosted main runs 10,000 cases on the
+rust job and 100 on the windows,
+windows-arm64, macos, and msrv jobs,
+and the Makefile now names
+the divergence at the ci target as a
+deliberate local resource bound, so the
+record and the tool agree.
+
+Item B5 writes the release staging
+checklist into this register, so the
+staging discipline stops depending on
+the seat's memory. A release staging
+moves every version home together and
+proves the lockfile diff is exactly the
+verirun lines. It verifies the pushed
+branch's blob hashes and modes against
+the local tree before the pull request
+opens, because the push route stores
+executables at 100644 and four stagings
+needed a mode-only repair commit for
+one. It lands only on hosted CI green
+on the exact head. It sets the citation
+file's date-released on the landing day.
+And it dispatches verify-published at
+the new defaults after the tag, watching
+both architecture legs the release
+carries.
+
+Disposition: items B3, B4, and B5 stand
+landed on this slice, and item A2 stands
+closed as accepted.

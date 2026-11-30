@@ -57,18 +57,41 @@ jobs:
               "crates/verirun-store/Cargo.toml",
               "crates/verirun-cli/Cargo.toml",
           ]
+          root_data = tomllib.loads(pathlib.Path("Cargo.toml").read_text(encoding="utf-8"))
+          ws_deps = root_data.get("workspace", {}).get("dependencies", {})
+          def dep_version(dep_name, dep_spec):
+              if isinstance(dep_spec, str):
+                  return dep_name, dep_spec
+              if isinstance(dep_spec, dict):
+                  effective = dep_spec.get("package", dep_name)
+                  if "version" in dep_spec:
+                      return effective, dep_spec["version"]
+                  if dep_spec.get("workspace") is True:
+                      root_spec = ws_deps.get(effective)
+                      if isinstance(root_spec, str):
+                          return effective, root_spec
+                      if isinstance(root_spec, dict):
+                          return effective, root_spec.get("version")
+              return dep_name, None
           for manifest_path in crate_manifests:
               data = tomllib.loads(pathlib.Path(manifest_path).read_text(encoding="utf-8"))
               pkg_version = data["package"]["version"]
               if pkg_version != version:
                   print(f"version mismatch in {manifest_path}: package version is {pkg_version!r}, release is {version!r}")
                   sys.exit(1)
-              for dep_name, dep_spec in data.get("dependencies", {}).items():
-                  if dep_name.startswith("verirun-") and isinstance(dep_spec, dict):
-                      dep_version = dep_spec.get("version")
-                      if dep_version != version:
-                          print(f"inter-crate version mismatch in {manifest_path} for {dep_name}: {dep_version!r} != {version!r}")
+              dep_tables = [data.get(name, {}) for name in ("dependencies", "dev-dependencies", "build-dependencies")]
+              dep_tables += [t.get(name, {}) for t in data.get("target", {}).values() for name in ("dependencies", "dev-dependencies", "build-dependencies")]
+              for dep_table in dep_tables:
+                  for dep_name, dep_spec in dep_table.items():
+                      effective, resolved = dep_version(dep_name, dep_spec)
+                      if effective.startswith("verirun-") and resolved != version:
+                          print(f"inter-crate version mismatch in {manifest_path} for {effective}: {resolved!r} != {version!r}")
                           sys.exit(1)
+          for dep_name, dep_spec in ws_deps.items():
+              effective, resolved = dep_version(dep_name, dep_spec)
+              if effective.startswith("verirun-") and resolved != version:
+                  print(f"inter-crate version mismatch in Cargo.toml for {effective}: {resolved!r} != {version!r}")
+                  sys.exit(1)
 
           pyproject_version = tomllib.loads(pathlib.Path("pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
           if pyproject_version != version:

@@ -2,6 +2,11 @@
 
 Every notable change to verirun is recorded here. Versions follow the semantic versioning policy in `CONTRIBUTING.md`.
 
+## Unreleased
+
+- The version parity gate now scans the dev, build, and target dependency tables and the root workspace table as well as [dependencies], and reads string-form and renamed dependency specs, closing the blind spot its narrow read left open.
+- verify-published's PyPI install step now retries once after a short wait, so a package index still settling in the minutes after a publish no longer fails a leg that a rerun would pass.
+
 ## 0.2.4
 
 Windows durability and platform completeness, and spec validation that refuses case collisions through the upcase form.
