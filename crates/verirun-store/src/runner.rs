@@ -1082,7 +1082,7 @@ mod tests {
         assert_eq!(parse_path_exts(".EXE;.Bat;.cmd"), ["exe", "bat", "cmd"]);
         assert_eq!(parse_path_exts(".İXE"), ["İxe"]);
         assert_eq!(parse_path_exts(" .PS1 ; ; .MDB "), ["ps1", "mdb"]);
-        assert!(parse_path_exts("").is_empty());
-        assert!(parse_path_exts(";;").is_empty());
+        assert_eq!(parse_path_exts(""), Vec::<String>::new());
+        assert_eq!(parse_path_exts(";;"), Vec::<String>::new());
     }
 }
