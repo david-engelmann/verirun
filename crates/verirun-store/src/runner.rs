@@ -780,20 +780,29 @@ fn has_executable_extension(path: &Path) -> bool {
         })
 }
 
-/// Snapshots the `PATHEXT` extensions for bare name resolution:
-/// the variable's entries in order, without their dots,
-/// lowercased. An absent or empty variable falls back to the
-/// host's default set.
+/// Parses a `PATHEXT` value into its extensions: the entries
+/// in order, without their dots, folded with the ASCII fold
+/// only. The fold matches the one `has_executable_extension`
+/// compares with, so the two extension surfaces fold a name
+/// the same way. A Unicode fold would rewrite entries the
+/// host never wrote, the dotted capital I above all, whose
+/// lowercase form is two characters.
+#[cfg(windows)]
+fn parse_path_exts(value: &str) -> Vec<String> {
+    value
+        .split(';')
+        .map(|entry| entry.trim().trim_start_matches('.').to_ascii_lowercase())
+        .filter(|entry| !entry.is_empty())
+        .collect()
+}
+
+/// Snapshots the `PATHEXT` extensions for bare name resolution.
+/// An absent or empty variable falls back to the host's
+/// default set.
 #[cfg(windows)]
 fn snapshot_path_exts() -> Vec<String> {
     let parsed: Vec<String> = std::env::var("PATHEXT")
-        .map(|value| {
-            value
-                .split(';')
-                .map(|entry| entry.trim().trim_start_matches('.').to_lowercase())
-                .filter(|entry| !entry.is_empty())
-                .collect()
-        })
+        .map(|value| parse_path_exts(&value))
         .unwrap_or_default();
     if parsed.is_empty() {
         vec![
@@ -1056,4 +1065,24 @@ fn exit_detail(status: std::process::ExitStatus) -> Option<String> {
 #[cfg(windows)]
 const fn exit_detail(_status: std::process::ExitStatus) -> Option<String> {
     None
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::parse_path_exts;
+
+    /// The PATHEXT snapshot folds ASCII only, the fold the
+    /// executable extension comparison uses, so an entry the
+    /// host wrote with a non-ASCII letter survives with that
+    /// letter intact instead of being rewritten by a Unicode
+    /// fold (the dotted capital I's lowercase form is two
+    /// characters, which no host ever wrote as an extension).
+    #[test]
+    fn pathext_parse_folds_ascii_only() {
+        assert_eq!(parse_path_exts(".EXE;.Bat;.cmd"), ["exe", "bat", "cmd"]);
+        assert_eq!(parse_path_exts(".İXE"), ["İxe"]);
+        assert_eq!(parse_path_exts(" .PS1 ; ; .MDB "), ["ps1", "mdb"]);
+        assert!(parse_path_exts("").is_empty());
+        assert!(parse_path_exts(";;").is_empty());
+    }
 }

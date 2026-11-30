@@ -2884,3 +2884,51 @@ verification follow-up. It banks by
 its own entry when it runs, and it
 must show the refusal left no tag and
 no draft release behind.
+
+## Slice PP2-3: code residuals
+
+Items C1 and C2 of the programme, the
+two residuals the residual Windows
+workstream's reviews left named.
+
+Item C1 aligns the PATHEXT fold. The
+snapshot that bare name resolution
+builds its candidates from folded
+entries with the full Unicode
+lowercase, while the executable
+extension check compares with the
+ASCII fold, so the two extension
+surfaces folded a name differently,
+and a Unicode fold could rewrite an
+entry the host never wrote, the
+dotted capital I above all, whose
+lowercase form is two characters.
+The parse now folds ASCII only,
+factored into a pure function the
+snapshot calls, and a unit pin holds
+the fold on the ASCII case and the
+non-ASCII survival case alike.
+
+Item C2 narrows the traversal error
+classification. The platform seam
+mapped EMLINK to a link failure
+unconditionally, but EMLINK also
+reports a hard link count limit on
+an ordinary file. The mapping now
+takes a check of the component
+itself, consulted only for that
+code, at both open sites: the
+component is a link failure when it
+is a symbolic link and keeps its
+operating system form otherwise.
+The refusal either way is unchanged,
+so the narrowing names the failure
+correctly without weakening the
+traversal. Unit pins hold both
+branches and the unambiguous codes'
+bypass of the check.
+
+Disposition: items C1 and C2 stand
+landed on this slice. Item C3 stands
+as the programme left it, record-only
+on its trigger.
