@@ -1,8 +1,9 @@
 //! The `verify` command (docs/ARCHITECTURE.md sections 9.3
 //! and 12.1).
 //!
-//! Opens the store and runs the verification algorithm of
-//! section 9.3 over the named manifest: blob re-hash,
+//! Opens the existing store, creating nothing, and runs the
+//! verification algorithm of section 9.3 over the named
+//! manifest: blob re-hash,
 //! canonical re-encode, Merkle root recomputation, and one
 //! re-hash of each distinct named blob.
 
@@ -27,6 +28,6 @@ use crate::{CliError, verify_manifest};
 ///
 /// Never panics in the implementation.
 pub fn verify(cas_root: &Path, digest: &Digest) -> Result<Manifest, CliError> {
-    let cas = Cas::open(cas_root).map_err(|source| CliError::Store { source })?;
+    let cas = Cas::open_existing(cas_root).map_err(|source| CliError::Store { source })?;
     verify_manifest(&cas, digest).map_err(|source| CliError::Verify { source })
 }
