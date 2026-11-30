@@ -410,6 +410,43 @@ fn fault_stream_source_failure_names_the_read_step() {
 }
 
 #[test]
+fn fault_open_existing_refuses_missing_root() {
+    let root = fresh_root("existing-missing");
+    match Cas::open_existing(&root) {
+        Err(StoreError::MissingStore { root: named }) => assert_eq!(named, root),
+        other => panic!("expected MissingStore, got {other:?}"),
+    }
+    assert!(!root.exists(), "the refused open created nothing");
+}
+
+#[test]
+fn fault_open_existing_refuses_partial_layout() {
+    let root = fresh_root("existing-partial");
+    std::fs::create_dir_all(root.join("objects")).expect("one layout dir");
+    match Cas::open_existing(&root) {
+        Err(StoreError::MissingStore { root: named }) => assert_eq!(named, root),
+        other => panic!("expected MissingStore, got {other:?}"),
+    }
+    assert!(!root.join("tmp").exists(), "the refusal created tmp/");
+    assert!(!root.join("pins").exists(), "the refusal created pins/");
+    assert!(
+        !root.join("by-exec").exists(),
+        "the refusal created by-exec/"
+    );
+    remove_store(&root);
+}
+
+#[test]
+fn open_existing_opens_a_real_store() {
+    let root = fresh_root("existing-real");
+    let cas = Cas::open(&root).expect("open creates the store");
+    drop(cas);
+    let cas = Cas::open_existing(&root).expect("existing open succeeds");
+    assert_eq!(cas.root(), root);
+    remove_store(&root);
+}
+
+#[test]
 fn put_stream_sized_returns_exact_byte_count() {
     let root = fresh_root("sized-stream");
     let cas = Cas::open(&root).expect("open cas");

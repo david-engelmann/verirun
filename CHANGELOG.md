@@ -10,6 +10,7 @@ Every notable change to verirun is recorded here. Versions follow the semantic v
 - A release dispatched from a non-tag ref now refuses to publish without SLSA attestation unless the dispatcher sets the new allow_unattested_publish input deliberately.
 - PATHEXT extensions are now folded with the ASCII fold only, the same fold the executable extension check compares with, so a non-ASCII entry is no longer rewritten by a Unicode fold before use.
 - A Unix traversal failure reported as EMLINK is now classified by the component itself, so a hard link count limit on an ordinary file no longer reports as a symbolic link failure.
+- Verify and show now refuse a store that does not exist, failing with a store_missing error at exit 2 instead of creating an empty store layout at the named path. The store gains an existing-store open that creates nothing, and its error type a MissingStore variant (breaking, under the pre-1.0 versioning policy).
 
 ## 0.2.4
 
