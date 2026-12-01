@@ -3106,3 +3106,66 @@ Disposition: the follow-up item
 stands discharged. Nothing else in
 the verification pass entry
 changes.
+
+## Perfection programme, third round: the fold skew built
+
+The second programme held the
+fold's Unicode version skew as a
+trigger item, record-only until
+the toolchain pin or the Python
+floor moved. The third programme
+takes it as its first item, on the
+maintainer's charge to build the
+programme's remaining unbuilt
+item rather than wait for the
+trigger.
+
+The skew is now measured at every
+supported Python. Probing the SDK
+fold against the core fold under
+the pinned toolchain found 115
+divergences on Python 3.10
+(Unicode 13.0), 75 on 3.11, 3.12,
+and 3.13 (Unicode 14.0 through
+15.1, one identical set), and 48
+on 3.14 (Unicode 16.0). The sets
+nest, and every divergence runs
+the recorded one way: the Python
+folds to identity where the core
+folds to the case partner.
+
+The SDK fold now consults a
+correction table holding the
+union, 115 entries, before its
+generic rule, so the mirror folds
+every measured character to the
+core's partner whatever Unicode
+table the running Python carries.
+With the table in place, the SDK
+fold agrees with the core fold on
+every codepoint in the full range
+under both extreme runtimes, the
+3.10 floor and 3.14, verified by
+direct comparison against the
+probed core fold.
+
+Pins stand on both sides over the
+same entries. The SDK suite holds
+the entries as literals and checks
+the shipped table against them,
+then folds every entry to its
+partner, and the core suite runs
+every pair through validation as
+a refused input collision. A toolchain pin
+move or a Python floor change
+that shifts the fold now fails a
+test on one side or the other
+instead of reopening the skew in
+silence, which is the trigger the
+second programme named, made
+mechanical.
+
+Disposition: item C3 stands
+built. The re-check the item
+carried survives as the pins
+themselves.

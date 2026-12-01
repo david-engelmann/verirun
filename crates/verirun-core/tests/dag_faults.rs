@@ -198,6 +198,155 @@ fn fault_colliding_outputs_incl_normalized() {
     );
 }
 
+// The SDK mirror's correction table carries one entry per
+// character where a supported Python's Unicode table folds
+// to identity while this fold resolves the case partner.
+// The pin below runs every entry through validation, so a
+// toolchain move that shifts the fold fails it instead of
+// silently desynchronising the mirror. The SDK suite pins
+// the same entries from its side.
+const CORRECTION_PAIRS: &[(char, char)] = &[
+    ('\u{1c89}', '\u{1c8a}'),
+    ('\u{2c2f}', '\u{2c5f}'),
+    ('\u{a7c0}', '\u{a7c1}'),
+    ('\u{a7cb}', '\u{264}'),
+    ('\u{a7cc}', '\u{a7cd}'),
+    ('\u{a7ce}', '\u{a7cf}'),
+    ('\u{a7d0}', '\u{a7d1}'),
+    ('\u{a7d2}', '\u{a7d3}'),
+    ('\u{a7d4}', '\u{a7d5}'),
+    ('\u{a7d6}', '\u{a7d7}'),
+    ('\u{a7d8}', '\u{a7d9}'),
+    ('\u{a7da}', '\u{a7db}'),
+    ('\u{a7dc}', '\u{19b}'),
+    ('\u{a7dd}', '\u{277}'),
+    ('\u{a7e2}', '\u{27c}'),
+    ('\u{ab6c}', '\u{ab4b}'),
+    ('\u{ab6d}', '\u{ab4c}'),
+    ('\u{10570}', '\u{10597}'),
+    ('\u{10571}', '\u{10598}'),
+    ('\u{10572}', '\u{10599}'),
+    ('\u{10573}', '\u{1059a}'),
+    ('\u{10574}', '\u{1059b}'),
+    ('\u{10575}', '\u{1059c}'),
+    ('\u{10576}', '\u{1059d}'),
+    ('\u{10577}', '\u{1059e}'),
+    ('\u{10578}', '\u{1059f}'),
+    ('\u{10579}', '\u{105a0}'),
+    ('\u{1057a}', '\u{105a1}'),
+    ('\u{1057c}', '\u{105a3}'),
+    ('\u{1057d}', '\u{105a4}'),
+    ('\u{1057e}', '\u{105a5}'),
+    ('\u{1057f}', '\u{105a6}'),
+    ('\u{10580}', '\u{105a7}'),
+    ('\u{10581}', '\u{105a8}'),
+    ('\u{10582}', '\u{105a9}'),
+    ('\u{10583}', '\u{105aa}'),
+    ('\u{10584}', '\u{105ab}'),
+    ('\u{10585}', '\u{105ac}'),
+    ('\u{10586}', '\u{105ad}'),
+    ('\u{10587}', '\u{105ae}'),
+    ('\u{10588}', '\u{105af}'),
+    ('\u{10589}', '\u{105b0}'),
+    ('\u{1058a}', '\u{105b1}'),
+    ('\u{1058c}', '\u{105b3}'),
+    ('\u{1058d}', '\u{105b4}'),
+    ('\u{1058e}', '\u{105b5}'),
+    ('\u{1058f}', '\u{105b6}'),
+    ('\u{10590}', '\u{105b7}'),
+    ('\u{10591}', '\u{105b8}'),
+    ('\u{10592}', '\u{105b9}'),
+    ('\u{10594}', '\u{105bb}'),
+    ('\u{10595}', '\u{105bc}'),
+    ('\u{10d50}', '\u{10d70}'),
+    ('\u{10d51}', '\u{10d71}'),
+    ('\u{10d52}', '\u{10d72}'),
+    ('\u{10d53}', '\u{10d73}'),
+    ('\u{10d54}', '\u{10d74}'),
+    ('\u{10d55}', '\u{10d75}'),
+    ('\u{10d56}', '\u{10d76}'),
+    ('\u{10d57}', '\u{10d77}'),
+    ('\u{10d58}', '\u{10d78}'),
+    ('\u{10d59}', '\u{10d79}'),
+    ('\u{10d5a}', '\u{10d7a}'),
+    ('\u{10d5b}', '\u{10d7b}'),
+    ('\u{10d5c}', '\u{10d7c}'),
+    ('\u{10d5d}', '\u{10d7d}'),
+    ('\u{10d5e}', '\u{10d7e}'),
+    ('\u{10d5f}', '\u{10d7f}'),
+    ('\u{10d60}', '\u{10d80}'),
+    ('\u{10d61}', '\u{10d81}'),
+    ('\u{10d62}', '\u{10d82}'),
+    ('\u{10d63}', '\u{10d83}'),
+    ('\u{10d64}', '\u{10d84}'),
+    ('\u{10d65}', '\u{10d85}'),
+    ('\u{16ea0}', '\u{16ebb}'),
+    ('\u{16ea1}', '\u{16ebc}'),
+    ('\u{16ea2}', '\u{16ebd}'),
+    ('\u{16ea3}', '\u{16ebe}'),
+    ('\u{16ea4}', '\u{16ebf}'),
+    ('\u{16ea5}', '\u{16ec0}'),
+    ('\u{16ea6}', '\u{16ec1}'),
+    ('\u{16ea7}', '\u{16ec2}'),
+    ('\u{16ea8}', '\u{16ec3}'),
+    ('\u{16ea9}', '\u{16ec4}'),
+    ('\u{16eaa}', '\u{16ec5}'),
+    ('\u{16eab}', '\u{16ec6}'),
+    ('\u{16eac}', '\u{16ec7}'),
+    ('\u{16ead}', '\u{16ec8}'),
+    ('\u{16eae}', '\u{16ec9}'),
+    ('\u{16eaf}', '\u{16eca}'),
+    ('\u{16eb0}', '\u{16ecb}'),
+    ('\u{16eb1}', '\u{16ecc}'),
+    ('\u{16eb2}', '\u{16ecd}'),
+    ('\u{16eb3}', '\u{16ece}'),
+    ('\u{16eb4}', '\u{16ecf}'),
+    ('\u{16eb5}', '\u{16ed0}'),
+    ('\u{16eb6}', '\u{16ed1}'),
+    ('\u{16eb7}', '\u{16ed2}'),
+    ('\u{16eb8}', '\u{16ed3}'),
+    ('\u{1df40}', '\u{1df41}'),
+    ('\u{1df48}', '\u{1df49}'),
+    ('\u{1df4a}', '\u{1df4b}'),
+    ('\u{1df4d}', '\u{1df4e}'),
+    ('\u{1df51}', '\u{1df52}'),
+    ('\u{1df68}', '\u{1df69}'),
+    ('\u{1df6a}', '\u{1df6b}'),
+    ('\u{1df6c}', '\u{1df6d}'),
+    ('\u{1df6e}', '\u{1df6f}'),
+    ('\u{1df72}', '\u{1df73}'),
+    ('\u{1df74}', '\u{1df75}'),
+    ('\u{1df76}', '\u{1df77}'),
+    ('\u{1df78}', '\u{1df79}'),
+    ('\u{1df7a}', '\u{1df7b}'),
+    ('\u{1df7c}', '\u{1df7d}'),
+    ('\u{1df7e}', '\u{1df7f}'),
+];
+
+#[test]
+fn fault_case_colliding_correction_pairs() {
+    assert_eq!(CORRECTION_PAIRS.len(), 115);
+    for &(letter, partner) in CORRECTION_PAIRS {
+        let first = format!("{letter}tem.txt");
+        let second = format!("{partner}tem.txt");
+        let spec = task("t").replace(
+            r#""inputs":[]"#,
+            &format!(r#""inputs":["{first}","{second}"]"#),
+        );
+        assert_eq!(
+            validate(&run(&[spec])),
+            Err(DagError::CaseCollidingInput {
+                task_id: "t".to_string(),
+                first_path: first,
+                path: second,
+            }),
+            "pair U+{:04X} / U+{:04X}",
+            letter as u32,
+            partner as u32,
+        );
+    }
+}
+
 #[test]
 fn fault_first_error_stable() {
     // Simultaneously cyclic and duplicated: the duplicate is
