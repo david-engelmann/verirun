@@ -3069,3 +3069,40 @@ Perfection Programme 2 stands
 complete except its calendar item,
 which observes the verify-published
 schedule on its December Mondays.
+
+## Follow-up: the sdist carries the pin
+
+The verification pass entry above
+recorded that the source
+distribution did not carry the
+toolchain pin file, and held the
+finding as a small follow-up item.
+This slice discharges it.
+
+The maturin include list in
+pyproject.toml gains the toolchain
+file in sdist format only. A build
+from the sdist now meets the pin at
+the root of the extracted tree,
+where rustup reads it, and resolves
+the pinned toolchain instead of
+whatever default the builder's
+rustup happens to name. The wheel
+is unchanged: the file rides the
+source distribution alone, since
+only a source build can use it.
+
+A locally built sdist lists the
+toolchain file at its root, and
+the verification pass's sdist
+exercise, repeated in the repo
+codespace with no toolchain named
+in the environment and a rustup
+carrying no default, installs and
+passes its walkthrough against the
+rebuilt distribution.
+
+Disposition: the follow-up item
+stands discharged. Nothing else in
+the verification pass entry
+changes.

@@ -52,4 +52,8 @@ bindings = "bin"
 python-source = "python"
 module-name = "verirun"
 strip = true
-include = ["LICENSE-MIT", "LICENSE-APACHE"]
+include = [
+    "LICENSE-MIT",
+    "LICENSE-APACHE",
+    { path = "rust-toolchain.toml", format = "sdist" },
+]
