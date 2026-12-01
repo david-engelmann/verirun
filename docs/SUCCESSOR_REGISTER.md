@@ -2990,3 +2990,119 @@ audit's standing record items stand
 closed. The programme's remaining
 work is its verification pass and
 the calendar item.
+
+## Verification pass: item D
+
+The programme's verification pass
+exercised three surfaces no release
+had touched from the outside.
+
+D1: the published linux-x86_64
+archive of release 0.2.4 verifies
+against the release SHA256SUMS, and
+its attestation verifies with it.
+The attestations record holds
+exactly one bundle for the asset's
+digest, an SLSA provenance statement
+whose subjects cover all seven
+release assets with matching
+digests and whose signer workflow
+is the release workflow at the
+0.2.4 tag.
+
+D3: the docs.rs pages for the
+platform crate render the seam
+contract in full, the
+sync_directory page among them,
+matching the source docs of the
+release.
+
+D2: the source distribution's
+install path was exercised in a
+clean environment. One finding
+stands: the sdist does not carry
+the toolchain pin file, so a build
+from the sdist uses whatever
+toolchain the builder's rustup
+resolves and fails where none is
+named. With the pinned toolchain
+named, the install completes, the
+built binary and the SDK report
+0.2.4, and the repository's
+end-to-end walkthrough passes
+against the sdist-built binary.
+
+Disposition: the pass stands
+complete. The sdist finding is a
+small follow-up item for a later
+slice, not a release defect: the
+wheel is the primary install path
+and it is proven at this version.
+
+## Exercise: the A3 guard refuses clean
+
+The guard PP2-2 placed at the head
+of the release workflow's prepare
+job was exercised on its own
+ground. A throwaway branch carried
+a full 0.2.5 staging bump, and the
+release workflow was dispatched
+against it with no
+allow_unattested_publish input.
+
+The run failed at the guard step
+itself, the prepare job's first
+real step, and every later job was
+skipped. Afterwards no 0.2.5 tag
+exists, no 0.2.5 release exists in
+any state, and the throwaway
+branch is deleted.
+
+Disposition: the guard refuses
+before the tag, the draft release,
+or the build exists, and a refusal
+leaves nothing behind. Item A3's
+exercise obligation stands
+discharged, and with this entry
+and the verification pass above,
+Perfection Programme 2 stands
+complete except its calendar item,
+which observes the verify-published
+schedule on its December Mondays.
+
+## Follow-up: the sdist carries the pin
+
+The verification pass entry above
+recorded that the source
+distribution did not carry the
+toolchain pin file, and held the
+finding as a small follow-up item.
+This slice discharges it.
+
+The maturin include list in
+pyproject.toml gains the toolchain
+file in sdist format only. A build
+from the sdist now meets the pin at
+the root of the extracted tree,
+where rustup reads it, and resolves
+the pinned toolchain instead of
+whatever default the builder's
+rustup happens to name. The wheel
+is unchanged: the file rides the
+source distribution alone, since
+only a source build can use it.
+
+A locally built sdist lists the
+toolchain file at its root, and
+the verification pass's sdist
+exercise, repeated in the repo
+codespace with no toolchain named
+in the environment and a rustup
+carrying no default, installs and
+passes its walkthrough against the
+rebuilt distribution.
+
+Disposition: the follow-up item
+stands discharged. Nothing else in
+the verification pass entry
+changes.
