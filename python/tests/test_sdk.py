@@ -45,6 +45,130 @@ def _shell_copy_cmd(src_rel: str, dst_rel: str) -> tuple[str, list[str]]:
     return "sh", ["-c", f"cp inputs/{src_rel} outputs/{dst_rel}"]
 
 
+# The fold correction entries as literals, held independently
+# of the module's table so the pin below compares the shipped
+# table against a second writing of the same measurement. The
+# core suite holds the same entries a third time, against the
+# live fold.
+_EXPECTED_FOLD_CORRECTIONS = {
+    "\u1c89": "\u1c8a",
+    "\u2c2f": "\u2c5f",
+    "\ua7c0": "\ua7c1",
+    "\ua7cb": "\u0264",
+    "\ua7cc": "\ua7cd",
+    "\ua7ce": "\ua7cf",
+    "\ua7d0": "\ua7d1",
+    "\ua7d2": "\ua7d3",
+    "\ua7d4": "\ua7d5",
+    "\ua7d6": "\ua7d7",
+    "\ua7d8": "\ua7d9",
+    "\ua7da": "\ua7db",
+    "\ua7dc": "\u019b",
+    "\ua7dd": "\u0277",
+    "\ua7e2": "\u027c",
+    "\uab6c": "\uab4b",
+    "\uab6d": "\uab4c",
+    "\U00010570": "\U00010597",
+    "\U00010571": "\U00010598",
+    "\U00010572": "\U00010599",
+    "\U00010573": "\U0001059a",
+    "\U00010574": "\U0001059b",
+    "\U00010575": "\U0001059c",
+    "\U00010576": "\U0001059d",
+    "\U00010577": "\U0001059e",
+    "\U00010578": "\U0001059f",
+    "\U00010579": "\U000105a0",
+    "\U0001057a": "\U000105a1",
+    "\U0001057c": "\U000105a3",
+    "\U0001057d": "\U000105a4",
+    "\U0001057e": "\U000105a5",
+    "\U0001057f": "\U000105a6",
+    "\U00010580": "\U000105a7",
+    "\U00010581": "\U000105a8",
+    "\U00010582": "\U000105a9",
+    "\U00010583": "\U000105aa",
+    "\U00010584": "\U000105ab",
+    "\U00010585": "\U000105ac",
+    "\U00010586": "\U000105ad",
+    "\U00010587": "\U000105ae",
+    "\U00010588": "\U000105af",
+    "\U00010589": "\U000105b0",
+    "\U0001058a": "\U000105b1",
+    "\U0001058c": "\U000105b3",
+    "\U0001058d": "\U000105b4",
+    "\U0001058e": "\U000105b5",
+    "\U0001058f": "\U000105b6",
+    "\U00010590": "\U000105b7",
+    "\U00010591": "\U000105b8",
+    "\U00010592": "\U000105b9",
+    "\U00010594": "\U000105bb",
+    "\U00010595": "\U000105bc",
+    "\U00010d50": "\U00010d70",
+    "\U00010d51": "\U00010d71",
+    "\U00010d52": "\U00010d72",
+    "\U00010d53": "\U00010d73",
+    "\U00010d54": "\U00010d74",
+    "\U00010d55": "\U00010d75",
+    "\U00010d56": "\U00010d76",
+    "\U00010d57": "\U00010d77",
+    "\U00010d58": "\U00010d78",
+    "\U00010d59": "\U00010d79",
+    "\U00010d5a": "\U00010d7a",
+    "\U00010d5b": "\U00010d7b",
+    "\U00010d5c": "\U00010d7c",
+    "\U00010d5d": "\U00010d7d",
+    "\U00010d5e": "\U00010d7e",
+    "\U00010d5f": "\U00010d7f",
+    "\U00010d60": "\U00010d80",
+    "\U00010d61": "\U00010d81",
+    "\U00010d62": "\U00010d82",
+    "\U00010d63": "\U00010d83",
+    "\U00010d64": "\U00010d84",
+    "\U00010d65": "\U00010d85",
+    "\U00016ea0": "\U00016ebb",
+    "\U00016ea1": "\U00016ebc",
+    "\U00016ea2": "\U00016ebd",
+    "\U00016ea3": "\U00016ebe",
+    "\U00016ea4": "\U00016ebf",
+    "\U00016ea5": "\U00016ec0",
+    "\U00016ea6": "\U00016ec1",
+    "\U00016ea7": "\U00016ec2",
+    "\U00016ea8": "\U00016ec3",
+    "\U00016ea9": "\U00016ec4",
+    "\U00016eaa": "\U00016ec5",
+    "\U00016eab": "\U00016ec6",
+    "\U00016eac": "\U00016ec7",
+    "\U00016ead": "\U00016ec8",
+    "\U00016eae": "\U00016ec9",
+    "\U00016eaf": "\U00016eca",
+    "\U00016eb0": "\U00016ecb",
+    "\U00016eb1": "\U00016ecc",
+    "\U00016eb2": "\U00016ecd",
+    "\U00016eb3": "\U00016ece",
+    "\U00016eb4": "\U00016ecf",
+    "\U00016eb5": "\U00016ed0",
+    "\U00016eb6": "\U00016ed1",
+    "\U00016eb7": "\U00016ed2",
+    "\U00016eb8": "\U00016ed3",
+    "\U0001df40": "\U0001df41",
+    "\U0001df48": "\U0001df49",
+    "\U0001df4a": "\U0001df4b",
+    "\U0001df4d": "\U0001df4e",
+    "\U0001df51": "\U0001df52",
+    "\U0001df68": "\U0001df69",
+    "\U0001df6a": "\U0001df6b",
+    "\U0001df6c": "\U0001df6d",
+    "\U0001df6e": "\U0001df6f",
+    "\U0001df72": "\U0001df73",
+    "\U0001df74": "\U0001df75",
+    "\U0001df76": "\U0001df77",
+    "\U0001df78": "\U0001df79",
+    "\U0001df7a": "\U0001df7b",
+    "\U0001df7c": "\U0001df7d",
+    "\U0001df7e": "\U0001df7f",
+}
+
+
 class VerirunSdkTests(unittest.TestCase):
     def test_gc_missing_pinned_manifest_carries_kind(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -569,6 +693,34 @@ class VerirunSdkTests(unittest.TestCase):
             .add_task(task_id="gamma", executable="sh", depends_on=["beta"])
         )
         self.assertIn("alpha, beta, gamma", str(cycle_err))
+
+    def test_fold_corrections_cover_the_measured_skew(self) -> None:
+        # The shipped table equals the literal measurement
+        # above, so a corrupted or truncated entry fails here
+        # against a second writing, and every literal entry
+        # folds to its core partner through the SDK fold,
+        # whatever Unicode table the running Python carries.
+        # The core suite pins the same entries from its side.
+        self.assertEqual(verirun._FOLD_CORRECTIONS, _EXPECTED_FOLD_CORRECTIONS)
+        self.assertEqual(len(verirun._FOLD_CORRECTIONS), 115)
+        for ch, partner in _EXPECTED_FOLD_CORRECTIONS.items():
+            self.assertEqual(verirun._case_folded(ch), partner)
+            self.assertEqual(verirun._case_folded(partner), partner)
+
+        # The wiring: a corrected pair collides at validation
+        # like any other fold pair, on a runtime whose own
+        # table folds the first spelling to identity.
+        with self.assertRaises(verirun.VerirunError) as ctx:
+            (
+                verirun.PipelineBuilder()
+                .add_task(
+                    task_id="t",
+                    executable="sh",
+                    inputs=["\u1c89tem.txt", "\u1c8atem.txt"],
+                )
+                .validate()
+            )
+        self.assertEqual(ctx.exception.kind, "invalid_spec")
 
     def test_pipeline_builder_normalizes_path_spellings(self) -> None:
         # Spellings the CLI normalizes (dot components, empty

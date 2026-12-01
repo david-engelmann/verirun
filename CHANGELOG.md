@@ -12,6 +12,7 @@ Every notable change to verirun is recorded here. Versions follow the semantic v
 - A Unix traversal failure reported as EMLINK is now classified by the component itself, so a hard link count limit on an ordinary file no longer reports as a symbolic link failure.
 - Verify and show now refuse a store that does not exist, failing with a store_missing error at exit 2 instead of creating an empty store layout at the named path. The store gains an existing-store open that creates nothing, and its error type a MissingStore variant (breaking, under the pre-1.0 versioning policy).
 - The source distribution now carries the toolchain pin file, so a build from the sdist resolves the pinned toolchain through rustup instead of whatever default the builder's rustup happens to name, and no longer fails on a machine whose rustup names no default.
+- The SDK's case fold now carries a measured correction table for the characters whose case mappings a supported Python's Unicode table predates, so its collision checks agree with the CLI's fold on every measured codepoint from Python 3.10 through 3.14 instead of waving through pairs the CLI refuses.
 
 ## 0.2.4
 
