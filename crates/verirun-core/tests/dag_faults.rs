@@ -201,28 +201,31 @@ fn fault_colliding_outputs_incl_normalized() {
 // The SDK mirror's correction table carries one entry per
 // character where a supported Python's Unicode table folds
 // to identity while this fold resolves the case partner.
-// The pin below runs every entry through validation, so a
-// toolchain move that shifts the fold fails it instead of
-// silently desynchronising the mirror. The SDK suite pins
-// the same entries from its side.
-const CORRECTION_PAIRS: &[(char, char)] = &[
+// The pins below run the entries through validation, so a
+// toolchain move that shifts the fold fails them instead
+// of silently desynchronising the mirror. The SDK suite
+// pins the same entries from its side.
+//
+// The fold itself is measured at two toolchains, the
+// pinned 1.100.0 and the 1.88 MSRV floor. Sixty-seven
+// pairs collide under both. The other forty-eight rest on
+// case mappings the older toolchain's tables do not carry,
+// so they collide only at the pin. That set is pinned as
+// all or nothing below, because a toolchain either carries
+// those mappings or does not. A partial count is a fold no
+// measured toolchain explains, and the tables then need
+// regenerating.
+const CORRECTION_PAIRS_EVERYWHERE: &[(char, char)] = &[
     ('\u{1c89}', '\u{1c8a}'),
     ('\u{2c2f}', '\u{2c5f}'),
     ('\u{a7c0}', '\u{a7c1}'),
     ('\u{a7cb}', '\u{264}'),
     ('\u{a7cc}', '\u{a7cd}'),
-    ('\u{a7ce}', '\u{a7cf}'),
     ('\u{a7d0}', '\u{a7d1}'),
-    ('\u{a7d2}', '\u{a7d3}'),
-    ('\u{a7d4}', '\u{a7d5}'),
     ('\u{a7d6}', '\u{a7d7}'),
     ('\u{a7d8}', '\u{a7d9}'),
     ('\u{a7da}', '\u{a7db}'),
     ('\u{a7dc}', '\u{19b}'),
-    ('\u{a7dd}', '\u{277}'),
-    ('\u{a7e2}', '\u{27c}'),
-    ('\u{ab6c}', '\u{ab4b}'),
-    ('\u{ab6d}', '\u{ab4c}'),
     ('\u{10570}', '\u{10597}'),
     ('\u{10571}', '\u{10598}'),
     ('\u{10572}', '\u{10599}'),
@@ -280,6 +283,16 @@ const CORRECTION_PAIRS: &[(char, char)] = &[
     ('\u{10d63}', '\u{10d83}'),
     ('\u{10d64}', '\u{10d84}'),
     ('\u{10d65}', '\u{10d85}'),
+];
+
+const CORRECTION_PAIRS_PIN_ONLY: &[(char, char)] = &[
+    ('\u{a7ce}', '\u{a7cf}'),
+    ('\u{a7d2}', '\u{a7d3}'),
+    ('\u{a7d4}', '\u{a7d5}'),
+    ('\u{a7dd}', '\u{277}'),
+    ('\u{a7e2}', '\u{27c}'),
+    ('\u{ab6c}', '\u{ab4b}'),
+    ('\u{ab6d}', '\u{ab4c}'),
     ('\u{16ea0}', '\u{16ebb}'),
     ('\u{16ea1}', '\u{16ebc}'),
     ('\u{16ea2}', '\u{16ebd}'),
@@ -323,28 +336,41 @@ const CORRECTION_PAIRS: &[(char, char)] = &[
     ('\u{1df7e}', '\u{1df7f}'),
 ];
 
+fn assert_pair_collides(letter: char, partner: char) -> bool {
+    let first = format!("{letter}tem.txt");
+    let second = format!("{partner}tem.txt");
+    let spec = task("t").replace(
+        r#""inputs":[]"#,
+        &format!(r#""inputs":["{first}","{second}"]"#),
+    );
+    validate(&run(&[spec]))
+        == Err(DagError::CaseCollidingInput {
+            task_id: "t".to_string(),
+            first_path: first,
+            path: second,
+        })
+}
+
 #[test]
 fn fault_case_colliding_correction_pairs() {
-    assert_eq!(CORRECTION_PAIRS.len(), 115);
-    for &(letter, partner) in CORRECTION_PAIRS {
-        let first = format!("{letter}tem.txt");
-        let second = format!("{partner}tem.txt");
-        let spec = task("t").replace(
-            r#""inputs":[]"#,
-            &format!(r#""inputs":["{first}","{second}"]"#),
-        );
-        assert_eq!(
-            validate(&run(&[spec])),
-            Err(DagError::CaseCollidingInput {
-                task_id: "t".to_string(),
-                first_path: first,
-                path: second,
-            }),
+    assert_eq!(CORRECTION_PAIRS_EVERYWHERE.len(), 67);
+    for &(letter, partner) in CORRECTION_PAIRS_EVERYWHERE {
+        assert!(
+            assert_pair_collides(letter, partner),
             "pair U+{:04X} / U+{:04X}",
             letter as u32,
             partner as u32,
         );
     }
+    assert_eq!(CORRECTION_PAIRS_PIN_ONLY.len(), 48);
+    let refused = CORRECTION_PAIRS_PIN_ONLY
+        .iter()
+        .filter(|&&(letter, partner)| assert_pair_collides(letter, partner))
+        .count();
+    assert!(
+        refused == 0 || refused == CORRECTION_PAIRS_PIN_ONLY.len(),
+        "the pin-only pairs refused {refused} of 48, a fold no measured toolchain explains",
+    );
 }
 
 #[test]

@@ -3155,15 +3155,31 @@ the entries as literals and checks
 the shipped table against them,
 then folds every entry to its
 partner, and the core suite runs
-every pair through validation as
-a refused input collision. A toolchain pin
-move or a Python floor change
-that shifts the fold now fails a
-test on one side or the other
-instead of reopening the skew in
-silence, which is the trigger the
-second programme named, made
-mechanical.
+the pairs through validation as
+refused input collisions. The
+core pin is measured at two
+toolchains, because the fold
+skews there too. Sixty-seven
+pairs collide under both the
+pinned toolchain and the 1.88
+MSRV floor, and the other
+forty-eight rest on case mappings
+the older tables do not carry, so
+they are pinned as all or
+nothing, the only two states a
+real toolchain presents. The
+mirror targets the pinned
+toolchain's fold, so a CLI built
+at the floor accepts those
+forty-eight pairs the SDK
+refuses, the safe direction. A
+toolchain pin move or a Python
+floor change that shifts the fold
+now fails a test on one side or
+the other instead of reopening
+the skew in silence, which is the
+trigger the second programme
+named, made mechanical.
 
 Disposition: item C3 stands
 built. The re-check the item
