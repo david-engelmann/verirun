@@ -3185,3 +3185,62 @@ Disposition: item C3 stands
 built. The re-check the item
 carried survives as the pins
 themselves.
+
+## Perfection programme, third round: the mirror-skew sweep
+
+The second item sweeps the SDK's
+remaining mirrors of core
+behavior for the fold's disease,
+a result that varies with the
+running runtime's version tables.
+Every mirror was inventoried and
+the plausible surfaces probed.
+
+The whitespace sets behind the
+blank checks were measured on
+both sides. The core's set holds
+25 codepoints, identical at the
+pinned toolchain and the 1.88
+floor. The Python set holds 29,
+identical on 3.10 through 3.14.
+Neither side varies by version.
+The static delta is exact: the
+Python set adds U+001C through
+U+001F, so the SDK's executable
+blank check refuses four
+codepoints the core's trim
+accepts, and the SDK further
+guards task ids and env keys
+with blank checks the core does
+not carry at all. Every
+divergence runs the safe way,
+the SDK stricter than the CLI it
+mirrors, so a spec the SDK
+passes still passes the CLI.
+
+The remaining mirrors are exact
+by construction. The Win32 strip
+works on two ASCII characters on
+both sides, the drive letter
+check is gated to ASCII letters
+before its alpha test, matching
+the core's byte check, and the
+sorts order by codepoint on both
+sides, which UTF-8 preserves.
+The env key comparisons run
+through the corrected fold.
+
+Disposition: item 2 stands
+closed as an audit. No version
+variance stands anywhere outside
+the fold the first item fixed,
+and the blank predicate's static
+delta is accepted and recorded
+here rather than corrected,
+because the SDK's strictness on
+pathological blank inputs is a
+guardrail its users benefit from
+and the mirror's load-bearing
+direction, SDK acceptance
+implying CLI acceptance, stands
+intact.
