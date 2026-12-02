@@ -3244,3 +3244,57 @@ and the mirror's load-bearing
 direction, SDK acceptance
 implying CLI acceptance, stands
 intact.
+
+## Perfection programme, third round: the core table sweep
+
+The third item turns the second
+item's question inward, asking
+where the core's own behavior
+can vary with the toolchain's
+Unicode tables between the 1.88
+MSRV floor and the pinned
+1.100.0. Every table-driven
+surface in the four crates was
+inventoried by searching the
+production sources for case
+conversions, trims, and
+character class predicates.
+
+The accounting closes on the
+earlier items' measurements.
+The only case conversion in
+production code is the fold
+itself, measured across both
+toolchains by the first item and
+pinned on both sides, its 67
+pairs colliding under both
+toolchains and its 48 resting on
+the newer tables. The whitespace
+trims, the executable blank
+check and the digest text trims
+in the store and the PATHEXT
+entry trim in the runner, all
+ride on the whitespace set the
+second item probed identical at
+both toolchains, 25 codepoints.
+The remaining trims are literal
+characters, the Win32 strip's
+space and dot, or ASCII-only
+folds, the PATHEXT comparison
+among them, which are stable by
+definition. No character class
+predicate, alphabetic,
+alphanumeric, control, or
+numeric, appears anywhere in the
+four crates, and the core is
+std-only, so no third-party
+Unicode table rides along.
+
+Disposition: item 3 stands
+closed as an audit. The
+toolchain's tables reach the
+core's behavior through exactly
+two doors, the fold and the
+whitespace set, and both stand
+measured and pinned at the floor
+and at the pin.
