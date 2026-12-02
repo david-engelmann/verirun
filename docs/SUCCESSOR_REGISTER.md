@@ -3414,3 +3414,86 @@ disposition pass. The calendared
 items from the earlier
 programmes keep their dates and
 are not displaced by this round.
+
+## Perfection programme, fourth round: the uncited suites dispositioned
+
+The audit's first finding charged
+eight test modules cited nowhere
+in the invariants document. Each
+suite has now been read against
+the invariant statements, and the
+dispositions stand as follows.
+
+Six suites enforce stated
+invariants and are charged to a
+matrix repair slice that cites
+them under their rows.
+runner_portable, nine tests, is
+the portable enforcement half of
+the runner and sandbox rows: the
+hermetic environment test under
+INV-RUN-1, the byte-exact stream
+tests under INV-RUN-3, the
+timeout prefix and tree-kill
+tests under INV-RUN-4, exit code
+propagation under INV-RUN-6,
+nested output collection under
+INV-SBX-4, and linked component
+rejection under INV-SBX-3.
+gc_plan, five tests, cites under
+INV-GC-1 and INV-GC-2 for
+reachability and grace, INV-GC-3
+for temp staleness, and INV-CLI-4
+for its two diff tests.
+cli_verify_access, two tests,
+cites under INV-CLI-1 with the
+missing-store family, as verify's
+error classification between a
+missing object and an unreadable
+one. directory_sync, two tests,
+cites under INV-CAS-2, the
+durability ordering whose
+directory syncs this seam
+performs. cas_temp_names, one
+test, cites under INV-CAS-1, a
+put neither exposing nor tripping
+on debris minted under a reused
+process id. sha256_vectors, three
+tests, cites under INV-HASH-1 for
+the framed digest against an
+independent hash and INV-HASH-3
+for streaming invariance under
+the real hash.
+
+Two suites claim no stated
+invariant and stand outside the
+matrix as recorded exceptions,
+in the benchmark class the
+matrix's own enforcement key
+already separates.
+scheduler_scale runs one chain of
+a thousand tasks at one worker
+count, a scale harness for the
+scheduler's shape, where
+INV-RUN-5's claim is comparative
+across worker counts and this
+test compares nothing. The
+cli_completions coverage test
+asserts the generated completion
+scripts name every shell,
+subcommand, and flag, a
+completeness harness for a
+generated artifact. Its sibling
+parity test cites under INV-CLI-1
+and INV-CLI-2 in the repair
+slice.
+
+Disposition: finding 1 stands
+dispositioned. The matrix repair
+slice is charged next, carrying
+the citations above into the
+matrix rows, and the two
+exceptions stand named here so
+the matrix's silence about them
+is a decision on the record, not
+an oversight.
