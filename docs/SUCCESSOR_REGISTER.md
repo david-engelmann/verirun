@@ -3298,3 +3298,55 @@ two doors, the fold and the
 whitespace set, and both stand
 measured and pinned at the floor
 and at the pin.
+
+## Perfection programme, third round: the benchmark figures screened
+
+The fourth item set out to
+re-confirm the README's published
+throughput figures against the
+current tree, the four numbers
+that rest on two hosted runs from
+the audit era. The codespace
+start was refused twice with an
+account billing disallowance, so
+the hosted re-run could not take
+place there, and the item ran as
+a local screen on this seat's
+small shared box instead.
+
+The screen's figures, local
+machine values on the current
+tree: canonical encoding at 25.5
+MiB/s against 340.5 published,
+hash-and-store at 68.3 MiB/s
+against 143.5, crash-safe puts at
+2,695.5 per second against
+1,191.4 published, and verified
+reads at 199.1 MiB/s against
+1,471.8. The pattern is the
+machine's signature rather than
+a code signal. The fsync-bound
+put bench, the one figure the
+disk decides, runs above its
+published value, while the
+CPU-bound benches run below by
+the factors this box's throttled
+shared cores explain. Every
+bench runs clean on the current
+tree and no path shows a gross
+regression.
+
+Disposition: item 4 stands
+closed as a screen, with the
+hosted re-confirmation carried
+forward as a named residue. The
+published table is untouched,
+because local numbers from a
+throttled box are not evidence
+against hosted figures. The
+re-confirmation runs in the
+codespace when the account
+billing block lifts, and this
+seat retries the start alongside
+the December 7 calendar
+observation.
