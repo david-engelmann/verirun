@@ -3350,3 +3350,67 @@ billing block lifts, and this
 seat retries the start alongside
 the December 7 calendar
 observation.
+
+## Perfection programme, fourth round: the audit opens
+
+The fourth programme opens as a
+fresh whole-surface audit, on the
+maintainer's charge to pull the
+next buildable work forward
+rather than idle on the
+calendared residue. The programme
+records were read firsthand for
+the opening. The milestone
+roadmap's lanes stand landed, the
+perfection and successor
+programmes stand closed on their
+own records, the second programme
+stands complete except its
+calendared observations, and the
+third programme's four items
+stand landed with one blocked
+residue. No named unbuilt item
+remains in any record, so the
+audit is the next work in the
+programme's own established
+shape, over a tree that has
+changed substantially since the
+second whole-surface audit.
+
+The first surface audited is the
+traceability matrix, the surface
+the second audit closed. It
+stands intact. The document
+defines 67 invariants and the
+matrix carries 67 rows, an exact
+one-to-one mapping, and all 118
+unique test citations in the
+matrix resolve to tests present
+in the current tree.
+
+The reverse direction gives the
+audit its first finding. Eight
+test modules stand cited nowhere
+in the document: cli_completions
+and cli_verify_access in the CLI,
+gc_plan in the core, directory
+sync in the platform, and
+cas_temp_names, runner_portable,
+scheduler_scale, and
+sha256_vectors in the store. The
+document's own rule is that a
+test with no invariant is
+decoration, so each suite now
+owes a disposition on the record:
+citation under an existing row,
+a row of its own, or a stated
+reason it stands outside the
+matrix.
+
+Disposition: the programme
+stands open, its first finding
+charged to a per-suite
+disposition pass. The calendared
+items from the earlier
+programmes keep their dates and
+are not displaced by this round.
