@@ -23,6 +23,23 @@
 //!   for garbage collection ages and per-process temporary file nonces.
 //! - [`error`]: the store and run error types, carrying the CAS path
 //!   and the protocol step in progress on every failure.
+//!
+//! # Example
+//!
+//! ```
+//! use verirun_core::digest::{DomainTag, hash_bytes};
+//! use verirun_store::cas_fs::Cas;
+//! use verirun_store::sha256::Sha256Factory;
+//!
+//! let root = std::env::temp_dir().join(format!("verirun-doctest-{}", std::process::id()));
+//! let cas = Cas::open(&root).unwrap();
+//!
+//! let digest = cas.put_bytes(b"hermetic artifact bytes").unwrap();
+//! assert_eq!(digest, hash_bytes(&Sha256Factory, DomainTag::Blob, b"hermetic artifact bytes"));
+//! assert_eq!(cas.read_to_vec(&digest).unwrap(), b"hermetic artifact bytes");
+//!
+//! std::fs::remove_dir_all(&root).unwrap();
+//! ```
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]

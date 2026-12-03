@@ -24,6 +24,29 @@
 //! - [`manifest`]: task records, manifests, and the Merkle construction
 //!   of section 9.
 //! - [`error`]: all core error types, each carrying diagnostic context.
+//!
+//! # Example
+//!
+//! ```
+//! use verirun_core::{canonical, dag, parse};
+//!
+//! // Keys in any order encode to identical RFC 8785 (JCS) canonical bytes.
+//! let first = parse::parse(br#"{"b":[true,null],"a":1}"#).unwrap();
+//! let second = parse::parse(br#"{"a":1,"b":[true,null]}"#).unwrap();
+//! let encoded = canonical::to_vec(&first).unwrap();
+//! assert_eq!(encoded, canonical::to_vec(&second).unwrap());
+//! assert_eq!(encoded, br#"{"a":1,"b":[true,null]}"#);
+//!
+//! // Validate a two-stage task DAG upfront before any I/O or subprocess work.
+//! let spec = parse::parse(br#"{
+//!   "tasks": [
+//!     {"task_id": "shout", "executable": "tr", "args": ["a-z", "A-Z"], "env": {}, "inputs": ["raw.txt"], "outputs": ["loud.txt"], "depends_on": ["greet"], "timeout_ms": 5000},
+//!     {"task_id": "greet", "executable": "printf", "args": ["hi"], "env": {}, "inputs": [], "outputs": ["raw.txt"], "depends_on": [], "timeout_ms": 5000}
+//!   ]
+//! }"#).unwrap();
+//! let validated = dag::validate_run_spec(&spec).unwrap();
+//! assert_eq!(validated.order, vec!["greet", "shout"]);
+//! ```
 
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]

@@ -1,6 +1,6 @@
 # verirun Architecture
 
-Status. Normative design for verirun, current through version 0.2.4 across Milestones 1 to 4, roadmap lanes R1 to R7, the 50-round audit programme, the 14-round perfection programme, the successor programme, the audit 2 repair programme, the PR 271 surface audit repairs, and the residual Windows workstream. Where implementation experience forces a design change, the change lands in this document in the same pull request as the code, with the reason recorded.
+Status. Normative design for verirun, current through version 0.2.5 across Milestones 1 to 4, roadmap lanes R1 to R7, the 50-round audit programme, the 14-round perfection programme, the successor programme, the audit 2 repair programme, the PR 271 surface audit repairs, the residual Windows workstream, and Perfection Programmes 2 through 4. Where implementation experience forces a design change, the change lands in this document in the same pull request as the code, with the reason recorded.
 
 Normative words: MUST and MUST NOT state rules an implementation has to follow to claim conformance. SHOULD states a strong default that needs a recorded reason to deviate from.
 
