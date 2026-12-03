@@ -16,6 +16,7 @@ cargo build --locked -p verirun-cli --bin verirun
 | --- | --- | --- |
 | `reproducible_eval_pipeline.py` | Python SDK (`verirun.PipelineBuilder`) | Builds a 3-task evaluation DAG (`prepare_dataset` -> `score_candidates` -> `summarize_report`), proves cold worker-count determinism (`jobs=1` vs `jobs=4`), exercises verified warm `by-exec` caching, runs a threshold-modified graph with `verirun.diff(...)`, and convicts a 1-byte blob corruption on an unpinned store copy with `VerirunError` (`exit_code == 2`). |
 | `run_and_verify.sh` | CLI (`verirun --json`) | Stages a host input file and a 2-task JSON specification in a `mktemp -d` sandbox, then runs `verirun run --pin --json`, `verirun show --json`, `verirun verify --json`, and `verirun gc --dry-run --json`. |
+| `repeat_digest.sh` | CLI (`verirun --json`) | Runs the same 2-task graph twice in separate stores, confirms the manifest digests match, verifies both stores, and diffs the two digests. |
 
 ## Running locally
 
@@ -50,6 +51,22 @@ seed: 0
 seed: 0
 [4/4] gc --dry-run --json: {"dry_run":true,"object_bytes":0,"objects":0,"reachable":6,"tmp_bytes":0,"tmp_files":0}
 ```
+
+```sh
+sh examples/repeat_digest.sh
+```
+
+Captured output:
+
+```text
+[1/4] run A manifest:      423f867f88c0d32cb9c5add81f60ae579b7c93186c249f66469a4fb397b4a0ee
+[2/4] run B manifest:      423f867f88c0d32cb9c5add81f60ae579b7c93186c249f66469a4fb397b4a0ee
+[3/4] manifests match:     yes
+[4/4] verify A and B:      verified=true, verified=true
+      diff A vs B:         {"differences":[],"equivalent":true,"first":"423f867f88c0d32cb9c5add81f60ae579b7c93186c249f66469a4fb397b4a0ee","second":"423f867f88c0d32cb9c5add81f60ae579b7c93186c249f66469a4fb397b4a0ee"}
+```
+
+The script is documented here so it can be run from a clone. It is not yet invoked by hosted CI, because wiring it in would require a workflow edit that this change does not include.
 
 Or run both together alongside the crate-level Rust examples via `Makefile`:
 

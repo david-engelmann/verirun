@@ -11,6 +11,7 @@ Normative specifications, step-by-step walkthroughs, and crate references for `v
 | [INVARIANTS.md](INVARIANTS.md) | Formal invariant catalog (`INV-CAN-*`, `INV-HASH-*`, `INV-CAS-*`, `INV-DAG-*`, `INV-RUN-*`, `INV-SBX-*`, `INV-MAN-*`, `INV-GC-*`, `INV-CLI-*`, `INV-LAT-*`, `INV-PLAT-*`) mapped 1-to-1 to tests and fault oracles. |
 | [COMPARISON.md](COMPARISON.md) | Trade-offs against `make`/`just`, `Bazel`/`Buck2`/`Nix`, container workflow runners, and ad-hoc Python eval scripts. |
 | [FAQ.md](FAQ.md) | Operational answers on cold vs warm manifests (`INV-RUN-7`), IEEE-754 safe-integer bounds, concurrent `--cas` sharing, and garbage collection. |
+| [WHY.md](WHY.md) | Short briefing on the problem, why it matters now, the mechanism, and measured results with captured output. |
 
 ## Crate & SDK References
 
