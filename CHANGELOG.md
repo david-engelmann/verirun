@@ -2,8 +2,11 @@
 
 Every notable change to verirun is recorded here. Versions follow the semantic versioning policy in `CONTRIBUTING.md`.
 
-## Unreleased
+## 0.2.5
 
+Cross-version Unicode fold parity in the Python SDK, existing-store verification guards, release self-proofs, complete test-to-invariant traceability, and public documentation polish.
+
+- Traceability matrix, README walkthrough, crate-page examples, and supply-chain pins. Cited the six dispositioned test suites (`runner_portable`, `gc_plan`, `cli_verify_access`, `directory_sync`, `cas_temp_names`, `sha256_vectors`) and the shell-completion parity test under their governing rows in `docs/INVARIANTS.md`, added a `Run it from a clone` walkthrough with real output, a `Scope` table, a `Documentation` table, and `Related projects` to `README.md`, added captured outputs to `examples/README.md`, added runnable crate-root doctests to `verirun-core` and `verirun-store`, updated `Cargo.lock` (`sha2 0.11.3`) to clear the yanked `0.11.2` advisory, and updated SHA-pinned GitHub Actions (`taiki-e/install-action` `v2.90.11`, `actions/attest-build-provenance` `v4.2.2`).
 - The version parity gate now scans the dev, build, and target dependency tables and the root workspace table as well as [dependencies], and reads string-form and renamed dependency specs, closing the blind spot its narrow read left open.
 - verify-published's PyPI install step now retries once after a short wait, so a package index still settling in the minutes after a publish no longer fails a leg that a rerun would pass.
 - Releases now prove themselves on clean machines inside the release run. A clean-install job downstream of publish installs the just-published release on fresh Linux and macOS runners and asserts the installed version, replacing a standalone trigger that a release cut under the default token could never fire.

@@ -6,7 +6,7 @@ abstract: "Content-addressed deterministic task DAG runner and Merkle manifest v
 authors:
   - family-names: Engelmann
     given-names: David
-version: 0.2.4
+version: 0.2.5
 date-released: "2026-11-29"
 license:
   - MIT

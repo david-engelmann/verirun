@@ -28,6 +28,42 @@
 
 `verirun` executes finite directed acyclic graphs (DAGs) of subprocess tasks and produces a portable cryptographic record of what ran and what bytes came out. Given the same JSON spec, input bytes, and deterministic task behavior, `verirun` produces the exact same RFC 8785 (JCS) canonical manifest digest from any host path and at any `--jobs` worker count (`INV-MAN-1`).
 
+## Run it from a clone
+
+Build the CLI and run the three-stage reproducible evaluation pipeline inside a self-cleaning temporary directory:
+
+```sh
+git clone https://github.com/david-engelmann/verirun
+cd verirun
+cargo build -q --locked -p verirun-cli --bin verirun
+python3 examples/reproducible_eval_pipeline.py
+```
+
+Captured output from a clean clone:
+
+```text
+[1/4] cold pinned manifest:      476bae254443e9356d69050aed255b0fee9eb10727abb1b76112257546c061f2
+      merkle root:               18e90f5d845dc67bfbb0e0bb183a28ff9302e681e8ee4452b0e4d97b28d9fb00
+[2/4] parallel cold (jobs=4):    476bae254443e9356d69050aed255b0fee9eb10727abb1b76112257546c061f2 (matches cold)
+      warm cached (jobs=4):      a2b122c1539856226f583ba20d4954ce360d6661eb9106c45d333672568bf505 (all 3 tasks cached)
+[3/4] threshold diff (80 vs 90): exit_code=1, prepare_dataset cached, downstream artifacts updated
+[4/4] 1-byte tamper convicted:   exit_code=2, kind=blob_mismatch
+```
+
+Step `[2/4]` runs the same three-task graph across four workers in a separate store and produces the identical `476bae25...` manifest digest, then serves a warm `by-exec` cache hit where every task status flips from `"succeeded"` to `"cached"`. Step `[4/4]` flips one byte in a stored artifact on an unpinned copy and confirms `verirun verify` convicts it at exit code `2` (`blob_mismatch`).
+
+## Scope
+
+The workspace solves local hermetic DAG execution, content-addressed artifact storage, and offline cryptographic manifest verification. Full boundary rules live in [`docs/ARCHITECTURE.md`](https://github.com/david-engelmann/verirun/blob/main/docs/ARCHITECTURE.md) section 1 and [`docs/COMPARISON.md`](https://github.com/david-engelmann/verirun/blob/main/docs/COMPARISON.md).
+
+| In scope | Out of scope |
+| --- | --- |
+| Finite task DAG validation with Kahn ordering and upfront collision refusal (`INV-LAT-4`) | Multi-host cluster scheduling or distributed worker queues |
+| Scrubbed task environments, process-group / Job Object timeouts, and no-follow output collection (`INV-RUN-1..4`, `INV-SBX-3`) | Kernel syscall sandboxing, containers, or network namespaces |
+| 4-step crash-safe local SHA-256 content-addressed storage with verified `by-exec` caching (`INV-CAS-1..9`, `INV-RUN-7`) | Remote HTTP/gRPC cache servers or multi-tenant object stores |
+| Strict JSON parsing, RFC 8785 canonical encoding, and domain-separated Merkle manifests (`INV-CAN-1..7`, `INV-MAN-1..6`) | Floating-point JSON numbers outside IEEE-754 safe integers or cyclic graphs |
+| Pin-aware garbage collection with grace windows and `verirun` CLI + Python 3.10+ SDK (`INV-GC-1..6`, `INV-CLI-1..5`) | Implicit file-watcher rebuilds or ambient host environment inheritance |
+
 ---
 
 ## Define, Run, and Verify a Pipeline
@@ -157,8 +193,27 @@ Measured on hosted Linux runners and recorded in round P10 of `docs/PERFECTION_R
 | [`verirun-store`](https://github.com/david-engelmann/verirun/blob/main/crates/verirun-store/README.md) | `sha2` | Sharded filesystem CAS, hermetic subprocess runner, deterministic Kahn worker pool, `by-exec` cache, and `gc`. |
 | [`verirun-cli`](https://github.com/david-engelmann/verirun/blob/main/crates/verirun-cli/README.md) | `clap`, `serde_json` | `verirun` binary and pipeline API (`run`, `verify`, `show`, `diff`, `pin`, `unpin`, `gc`, `completions`). |
 
-- **Specifications & Walkthroughs:** [Published Documentation Book](https://david-engelmann.github.io/verirun/) · [`docs/TUTORIAL.md`](https://github.com/david-engelmann/verirun/blob/main/docs/TUTORIAL.md) · [`docs/ARCHITECTURE.md`](https://github.com/david-engelmann/verirun/blob/main/docs/ARCHITECTURE.md) · [`docs/INVARIANTS.md`](https://github.com/david-engelmann/verirun/blob/main/docs/INVARIANTS.md)
-- **Comparisons, Examples & Governance:** [`docs/COMPARISON.md`](https://github.com/david-engelmann/verirun/blob/main/docs/COMPARISON.md) · [`docs/FAQ.md`](https://github.com/david-engelmann/verirun/blob/main/docs/FAQ.md) · [`examples/`](https://github.com/david-engelmann/verirun/tree/main/examples) · [`fuzz/`](https://github.com/david-engelmann/verirun/tree/main/fuzz) · [`AGENTS.md`](https://github.com/david-engelmann/verirun/blob/main/AGENTS.md) · [`SECURITY.md`](https://github.com/david-engelmann/verirun/blob/main/SECURITY.md)
+## Documentation
+
+| Document | What it covers |
+| --- | --- |
+| [Documentation book](https://david-engelmann.github.io/verirun/) | End-to-end handbook, CLI reference, and Python SDK guide rendered from `book/` |
+| [`docs/TUTORIAL.md`](https://github.com/david-engelmann/verirun/blob/main/docs/TUTORIAL.md) | Step-by-step CLI walkthrough of `run`, `verify`, `show`, `diff`, `pin`, and `gc` |
+| [`docs/ARCHITECTURE.md`](https://github.com/david-engelmann/verirun/blob/main/docs/ARCHITECTURE.md) | Crate boundaries, RFC 8785 canonical JSON, Pattern S/T hashing, 4-step CAS puts, and Merkle manifests |
+| [`docs/INVARIANTS.md`](https://github.com/david-engelmann/verirun/blob/main/docs/INVARIANTS.md) | Formal invariant catalog (`INV-*`) and 1-to-1 test traceability matrix |
+| [`docs/COMPARISON.md`](https://github.com/david-engelmann/verirun/blob/main/docs/COMPARISON.md) | Architectural trade-offs against build systems, workflow orchestrators, and container runners |
+| [`docs/FAQ.md`](https://github.com/david-engelmann/verirun/blob/main/docs/FAQ.md) | Hermeticity, cold vs warm manifest digests, concurrent CAS sharing, and operational edge cases |
+| [`docs/README.md`](https://github.com/david-engelmann/verirun/blob/main/docs/README.md) | Full documentation and crate index |
+| [`examples/`](https://github.com/david-engelmann/verirun/tree/main/examples) · [`fuzz/`](https://github.com/david-engelmann/verirun/tree/main/fuzz) | Runnable Python SDK and POSIX CLI pipelines plus standalone `cargo-fuzz` targets |
+| [`AGENTS.md`](https://github.com/david-engelmann/verirun/blob/main/AGENTS.md) · [`SECURITY.md`](https://github.com/david-engelmann/verirun/blob/main/SECURITY.md) | AI agent integration guide and vulnerability disclosure policy |
+
+## Related projects
+
+Other open source repositories by the same author:
+
+- [chronicle-lob](https://github.com/david-engelmann/chronicle-lob) is a zero-allocation deterministic limit order book with a CRC32C write-ahead log and bounded-memory crash recovery.
+- [simraft-kv](https://github.com/david-engelmann/simraft-kv) is a sans-I/O Raft consensus engine, single-seed chaos simulator, and durable TCP key-value store.
+- [perishables](https://github.com/david-engelmann/perishables) is a zero-dependency point-in-time trust auditor for Open Knowledge Format bundles and seven analytics semantic layers.
 
 ## License
 

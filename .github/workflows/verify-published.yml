@@ -15,7 +15,7 @@ on:
       version:
         description: "Published release version to verify"
         required: true
-        default: "0.2.4"
+        default: "0.2.5"
   schedule:
     - cron: "23 6 * * 1"
 
@@ -26,7 +26,7 @@ env:
   CARGO_TERM_COLOR: always
   # The fallback restates the workflow_dispatch input default above, since
   # scheduled runs carry no inputs. Keep the two in step at a release bump.
-  VERIRUN_VERSION: ${{ inputs.version || '0.2.4' }}
+  VERIRUN_VERSION: ${{ inputs.version || '0.2.5' }}
 
 jobs:
   scratch-project:
