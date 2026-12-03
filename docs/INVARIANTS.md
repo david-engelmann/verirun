@@ -329,15 +329,15 @@ Enforcement key: P property test, F fault oracle, V unit or vector test, B bench
 | INV-CAN-5 | V, P | `canonical_vectors::vec_escaping_table`, `canonical_prop::prop_no_unlisted_escapes` | M1 |
 | INV-CAN-6 | F, P | `canonical_faults::fault_parser_rejection_table`, `canonical_prop::prop_parser_never_panics_on_truncation` | M1 |
 | INV-CAN-7 | F | `canonical_faults::fault_duplicate_key_rejected_at_construction` (core, M1), `cli_exit_codes::fault_duplicate_env_key_in_run_file` in `crates/verirun-cli/tests/` (exit 3) | M1, M3 |
-| INV-HASH-1 | V | `digest_vectors::vec_domain_separation_prefixes` | M1 |
+| INV-HASH-1 | V | `digest_vectors::vec_domain_separation_prefixes`, `sha256_vectors::framed_blob_digest_matches_independent_hash` in `crates/verirun-store/tests/` | M1, Perfection 4 |
 | INV-HASH-2 | P | `digest_prop::prop_tuple_framing_injective` | M1 |
-| INV-HASH-3 | P | `digest_prop::prop_streaming_chunking_invariant` | M1 |
+| INV-HASH-3 | P, V | `digest_prop::prop_streaming_chunking_invariant`, `sha256_vectors::streaming_chunking_invariance_real_hash` in `crates/verirun-store/tests/` | M1, Perfection 4 |
 | INV-HASH-4 | P, V | `digest_prop::prop_exec_tuple_sensitivity`, `digest_vectors::vec_exec_tuple_fixed` | M1 |
 | INV-CAS-1 | F | `cas_faults::fault_crash_at_each_put_step` in `crates/verirun-store/tests/`, plus the recovery half `crash_recovery::fault_crash_recovery_store_stays_consistent` and `crash_recovery::fault_crash_recovery_pinned_manifest_survives` in `crates/verirun-store/tests/` | M1, M4 |
-| INV-CAS-2 | F | `cas_faults::fault_put_call_order_recorded` | M1 |
+| INV-CAS-2 | F, V | `cas_faults::fault_put_call_order_recorded`, `directory_sync::sync_directory_accepts_an_existing_directory` and `directory_sync::sync_directory_rejects_a_missing_directory` in `crates/verirun-platform/tests/` | M1, Perfection 4 |
 | INV-CAS-3 | F | `cas_faults::fault_stored_object_write_attempt` | M1 |
 | INV-CAS-4 | P, F | `cas_prop::prop_put_get_identity`, `cas_faults::put_stream_sized_returns_exact_byte_count` in `crates/verirun-store/tests/` | M1, 0.2.0 |
-| INV-CAS-5 | F, P | `cas_concurrent::stress_parallel_identical_and_distinct_puts` | M1 |
+| INV-CAS-5 | F, P | `cas_concurrent::stress_parallel_identical_and_distinct_puts`, `cas_temp_names::puts_survive_debris_minted_under_a_reused_pid` in `crates/verirun-store/tests/` | M1, Perfection 4 |
 | INV-CAS-6 | F | `cas_faults::fault_cross_device_tmp_refused` | M1 |
 | INV-CAS-7 | F | `cas_faults::fault_source_mutation_after_put` | M1 |
 | INV-CAS-8 | F, B | `cas_faults::fault_counting_sink_chunk_bound`, benchmark `cas_bench::bench_put_throughput` | M1, M4 |
@@ -353,18 +353,18 @@ Enforcement key: P property test, F fault oracle, V unit or vector test, B bench
 | INV-DAG-9 | F | `dag_faults::fault_case_colliding_task_ids` in `crates/verirun-core/tests/`, `cli_exit_codes::fault_case_colliding_task_ids_exit_3` in `crates/verirun-cli/tests/`, `test_sdk::VerirunSdkTests::test_pipeline_builder_rejects_invalid_specs_upfront` in `python/tests/` | Successor |
 | INV-DAG-10 | F | `dag_faults::fault_trailing_colliding_task_ids` in `crates/verirun-core/tests/`, `cli_exit_codes::fault_trailing_colliding_task_ids_exit_3` in `crates/verirun-cli/tests/`, `test_sdk::VerirunSdkTests::test_pipeline_builder_rejects_invalid_specs_upfront` in `python/tests/` | Successor |
 | INV-DAG-11 | F | `paths_faults::fault_stripped_to_empty_component_table` in `crates/verirun-core/tests/`, `dag_faults::fault_stripped_to_empty_path_components`, `cli_exit_codes::fault_stripped_to_empty_path_component_exit_3` in `crates/verirun-cli/tests/`, `test_sdk::VerirunSdkTests::test_pipeline_builder_rejects_invalid_specs_upfront` in `python/tests/` | Audit 2 |
-| INV-RUN-1 | F | `runner_env::fault_sentinel_variable_absent` in `crates/verirun-store/tests/` | M2 |
+| INV-RUN-1 | F | `runner_env::fault_sentinel_variable_absent` and `runner_portable::environment_is_hermetic` in `crates/verirun-store/tests/` | M2, Perfection 4 |
 | INV-RUN-2 | F | `runner_env::fault_fixed_defaults_under_hostile_host_env` | M2 |
-| INV-RUN-3 | F | `runner_pipes::stress_both_pipes_past_capacity` | M2, M4 |
-| INV-RUN-4 | F | `runner_timeout::fault_timeout_kills_and_reaps`, `runner_timeout::fault_timeout_under_pipe_flood`, `runner_timeout::fault_max_safe_integer_timeout_does_not_overflow` in `crates/verirun-store/tests/`, `traversal::dropping_process_group_terminates_background_members` in `crates/verirun-platform/tests/` | M2, M4, 0.2.0 |
+| INV-RUN-3 | F | `runner_pipes::stress_both_pipes_past_capacity`, `runner_portable::streams_are_captured_byte_exactly` and `runner_portable::streams_at_volume_are_byte_exact` in `crates/verirun-store/tests/` | M2, M4, Perfection 4 |
+| INV-RUN-4 | F | `runner_timeout::fault_timeout_kills_and_reaps`, `runner_timeout::fault_timeout_under_pipe_flood`, `runner_timeout::fault_max_safe_integer_timeout_does_not_overflow` in `crates/verirun-store/tests/`, `traversal::dropping_process_group_terminates_background_members` in `crates/verirun-platform/tests/`, `runner_portable::timeout_capture_is_an_exact_prefix`, `runner_portable::cut_stream_is_an_exact_prefix` (Unix only) and `runner_portable::timeout_kills_the_whole_tree` in `crates/verirun-store/tests/` | M2, M4, 0.2.0, Perfection 4 |
 | INV-RUN-5 | P | `scheduler_prop::prop_worker_count_independence` | M2 |
 | INV-RUN-6 | F | `scheduler_faults::fault_failure_propagation_sets`, `manifest_faults::fault_skipped_records_verify_clean` | M2 |
 | INV-RUN-7 | F | `scheduler_faults::fault_cache_missing_blob_reexecutes`, `scheduler_faults::fault_cache_record_with_wrong_artifact_paths_reexecutes`, `scheduler_faults::fault_cache_record_with_wrong_artifact_bytes_reexecutes`, `scheduler_faults::fault_cache_record_with_disagreeing_exit_code_reexecutes`, `scheduler_faults::fault_cache_record_without_exit_code_reexecutes`, `scheduler_faults::fault_cache_hit_files_the_asking_tasks_id`, `scheduler_faults::fault_cache_hit_dependent_twin_files_its_own_id`, `scheduler_faults::fault_cache_hit_across_runs_names_the_asking_task` in `crates/verirun-store/tests/`, `cli_pin_and_inputs::run_with_inputs_and_pin_flag`, `cli_exit_codes::run_identical_twin_tasks_exit_0_and_name_both` in `crates/verirun-cli/tests/`, `test_sdk::VerirunSdkTests::test_cache_hit_across_runs_names_the_asking_task` in `python/tests/` | M2, Audit R2, 0.2.0, Audit 2 |
 | INV-RUN-8 | F | `scheduler_faults::fault_work_root_lock_blocks_second_run` | Audit R2 |
 | INV-SBX-1 | F | `paths_faults::fault_parent_traversal_table` in `crates/verirun-core/tests/` | M2 |
 | INV-SBX-2 | F | `paths_faults::fault_absolute_path_table` | M2 |
-| INV-SBX-3 | F | `runner_collect::fault_symlink_output_rejected` in `crates/verirun-store/tests/`, `traversal::linked_component_is_rejected` and `traversal::traversal_never_collects_the_decoy_during_a_swap` in `crates/verirun-platform/tests/` | M2, Perfection W3 |
-| INV-SBX-4 | F | `runner_collect::fault_collection_exactness_and_metadata` | M2 |
+| INV-SBX-3 | F | `runner_collect::fault_symlink_output_rejected` in `crates/verirun-store/tests/`, `traversal::linked_component_is_rejected` and `traversal::traversal_never_collects_the_decoy_during_a_swap` in `crates/verirun-platform/tests/`, `runner_portable::linked_output_component_is_rejected` in `crates/verirun-store/tests/` | M2, Perfection W3, Perfection 4 |
+| INV-SBX-4 | F | `runner_collect::fault_collection_exactness_and_metadata`, `runner_portable::nested_outputs_are_collected` in `crates/verirun-store/tests/` | M2, Perfection 4 |
 | INV-SBX-5 | F | `runner_collect::fault_corrupt_input_aborts_before_spawn` | M2 |
 | INV-SBX-6 | F | `runner_collect::fault_stale_output_from_earlier_run_not_collected` in `crates/verirun-store/tests/` | Audit R2 |
 | INV-MAN-1 | P | `manifest_prop::prop_manifest_determinism_across_workers_and_workspaces` in `crates/verirun-cli/tests/` | M2 |
@@ -373,16 +373,16 @@ Enforcement key: P property test, F fault oracle, V unit or vector test, B bench
 | INV-MAN-4 | F | `tamper_suite::fault_bitflip_manifest_exhaustive_small` | M4 |
 | INV-MAN-5 | F | `tamper_suite::fault_digest_pointer_swaps`, `tamper_suite::fault_artifact_size_tampered_with_recomputed_root` in `crates/verirun-cli/tests/` | M4, 0.2.0 |
 | INV-MAN-6 | V, F | `manifest_vectors::vec_merkle_shapes_0_1_2_3_5`, `tamper_suite::fault_root_field_edited` | M2, M4 |
-| INV-GC-1 | F | `gc_faults::fault_gc_preserves_pinned_reachability`, `gc_faults::fault_gc_corrupt_pinned_manifest_root_aborts` in `crates/verirun-store/tests/`, `cli_pin_and_inputs::pin_and_unpin_govern_garbage_collection` in `crates/verirun-cli/tests/` | M3, 0.2.0 |
-| INV-GC-2 | F | `gc_faults::fault_gc_grace_boundary` | M3 |
-| INV-GC-3 | F | `gc_faults::fault_gc_reclaims_stale_tmp_only` | M3 |
+| INV-GC-1 | F, V | `gc_faults::fault_gc_preserves_pinned_reachability`, `gc_faults::fault_gc_corrupt_pinned_manifest_root_aborts` in `crates/verirun-store/tests/`, `cli_pin_and_inputs::pin_and_unpin_govern_garbage_collection` in `crates/verirun-cli/tests/`, `gc_plan::reachable_set_composition` and `gc_plan::sweep_candidates_respect_reachability_and_strict_grace` in `crates/verirun-core/tests/` | M3, 0.2.0, Perfection 4 |
+| INV-GC-2 | F, V | `gc_faults::fault_gc_grace_boundary`, `gc_plan::sweep_candidates_respect_reachability_and_strict_grace` in `crates/verirun-core/tests/` | M3, Perfection 4 |
+| INV-GC-3 | F, V | `gc_faults::fault_gc_reclaims_stale_tmp_only`, `gc_plan::temp_staleness_uses_the_same_strict_comparison` in `crates/verirun-core/tests/` | M3, Perfection 4 |
 | INV-GC-4 | F | `gc_faults::fault_gc_dry_run_deletes_nothing` | M3 |
 | INV-GC-5 | F | `gc_faults::fault_gc_interrupted_sweep_rerun_completes` | R3 |
 | INV-GC-6 | F | `gc_faults::fault_gc_breaks_a_stale_lock_and_sweeps`, `gc_faults::fault_gc_fresh_lock_refuses_and_names_the_remedy` | Audit R16 |
-| INV-CLI-1 | F | `cli_exit_codes::fault_exit_code_table`, `cli_exit_codes::fault_verify_and_show_refuse_a_missing_store` in `crates/verirun-cli/tests/`, `cas_faults::fault_open_existing_refuses_missing_root`, `cas_faults::fault_open_existing_refuses_partial_layout`, `cas_faults::open_existing_opens_a_real_store` in `crates/verirun-store/tests/` | M3, Perfection 2 |
-| INV-CLI-2 | F | `cli_exit_codes::fault_json_parity_on_failure`, `cli_exit_codes::fault_json_parity_on_argument_and_seed_errors`, `cli_exit_codes::fault_gc_missing_pinned_manifest_exit_2_with_kind`, `cli_exit_codes::fault_gc_invalid_pinned_manifest_exit_2_with_kind`, `cli_exit_codes::fault_run_missing_input_object_exit_2_with_kind`, `cli_exit_codes::fault_run_mismatched_input_object_exit_2_with_kind`, `cli_exit_codes::fault_verify_and_show_refuse_a_missing_store` in `crates/verirun-cli/tests/`, `test_sdk::VerirunSdkTests::test_gc_missing_pinned_manifest_carries_kind` in `python/tests/` | M3, 0.2.0, Audit 2, Perfection 2 |
+| INV-CLI-1 | F | `cli_exit_codes::fault_exit_code_table`, `cli_exit_codes::fault_verify_and_show_refuse_a_missing_store` in `crates/verirun-cli/tests/`, `cas_faults::fault_open_existing_refuses_missing_root`, `cas_faults::fault_open_existing_refuses_partial_layout`, `cas_faults::open_existing_opens_a_real_store` in `crates/verirun-store/tests/`, `cli_verify_access::fault_verify_reports_unreadable_manifest_not_missing` and `cli_verify_access::fault_verify_reports_unreadable_blob_not_missing` in `crates/verirun-cli/tests/`, `cli_completions::invalid_and_missing_shell_exit_3_with_json_parity` in `crates/verirun-cli/tests/` | M3, Perfection 2, Perfection 4 |
+| INV-CLI-2 | F | `cli_exit_codes::fault_json_parity_on_failure`, `cli_exit_codes::fault_json_parity_on_argument_and_seed_errors`, `cli_exit_codes::fault_gc_missing_pinned_manifest_exit_2_with_kind`, `cli_exit_codes::fault_gc_invalid_pinned_manifest_exit_2_with_kind`, `cli_exit_codes::fault_run_missing_input_object_exit_2_with_kind`, `cli_exit_codes::fault_run_mismatched_input_object_exit_2_with_kind`, `cli_exit_codes::fault_verify_and_show_refuse_a_missing_store` in `crates/verirun-cli/tests/`, `test_sdk::VerirunSdkTests::test_gc_missing_pinned_manifest_carries_kind` in `python/tests/`, `cli_completions::invalid_and_missing_shell_exit_3_with_json_parity` in `crates/verirun-cli/tests/`, `cli_verify_access::fault_verify_reports_unreadable_manifest_not_missing` and `cli_verify_access::fault_verify_reports_unreadable_blob_not_missing` in `crates/verirun-cli/tests/` | M3, 0.2.0, Audit 2, Perfection 2, Perfection 4 |
 | INV-CLI-3 | P | `cli_seed::prop_seed_trace_reproducibility` | M3 |
-| INV-CLI-4 | F | `cli_diff::fault_diff_semantics_table` | M3 |
+| INV-CLI-4 | F, V | `cli_diff::fault_diff_semantics_table`, `gc_plan::diff_reports_presence_status_and_digest_changes_in_id_order` and `gc_plan::diff_of_identical_manifests_is_empty_and_exec_only_changes_do_not_count` in `crates/verirun-core/tests/` | M3, Perfection 4 |
 | INV-CLI-5 | F | `cli_show::fault_show_verifies_before_display` | R5 |
 | INV-LAT-1 | B | `canonical_bench::bench_encode_throughput`, `cas_bench::bench_hash_throughput` in the owning crates' `benches/` | M4 |
 | INV-LAT-2 | F | `runner_pipes::stress_unbounded_output_under_deadline`, `runner_pipes::stress_never_closes_pipes_at_full_size` | M4, R3 |
