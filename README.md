@@ -28,9 +28,9 @@
 
 `verirun` executes finite directed acyclic graphs (DAGs) of subprocess tasks and produces a portable cryptographic record of what ran and what bytes came out. Given the same JSON spec, input bytes, and deterministic task behavior, `verirun` produces the exact same RFC 8785 (JCS) canonical manifest digest from any host path and at any `--jobs` worker count (`INV-MAN-1`).
 
-## Run it from a clone
+## 30-second run from a clone
 
-Build the CLI and run the three-stage reproducible evaluation pipeline inside a self-cleaning temporary directory:
+Build the CLI and run the three-stage reproducible evaluation pipeline inside a self-cleaning temporary directory. It takes about 30 seconds on a laptop once the build is done.
 
 ```sh
 git clone https://github.com/david-engelmann/verirun
