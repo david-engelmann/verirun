@@ -30,7 +30,7 @@
 
 ## 30-second run from a clone
 
-Build the CLI and run the three-stage reproducible evaluation pipeline inside a self-cleaning temporary directory.
+Build the CLI and run the three-stage reproducible evaluation pipeline inside a self-cleaning temporary directory:
 
 ```sh
 git clone https://github.com/david-engelmann/verirun
