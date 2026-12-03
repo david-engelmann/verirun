@@ -30,7 +30,7 @@
 
 ## 30-second run from a clone
 
-Build the CLI and run the three-stage reproducible evaluation pipeline inside a self-cleaning temporary directory. It takes about 30 seconds on a laptop once the build is done.
+Build the CLI and run the three-stage reproducible evaluation pipeline inside a self-cleaning temporary directory.
 
 ```sh
 git clone https://github.com/david-engelmann/verirun
