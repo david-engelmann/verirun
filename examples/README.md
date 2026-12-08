@@ -1,6 +1,6 @@
 # Runnable verirun examples
 
-Self-contained examples demonstrating `verirun` from both the typed Python 3.10+ SDK and the POSIX command line interface. Both scripts run inside temporary directories, clean up after themselves on exit, and execute on every pull request in `.github/workflows/ci.yml`.
+Self-contained examples demonstrating `verirun` from both the typed Python 3.10+ SDK and the POSIX command line interface. All three scripts run inside temporary directories, clean up after themselves on exit, and execute on every pull request in `.github/workflows/ci.yml`.
 
 ## Prerequisites
 
@@ -66,9 +66,7 @@ Captured output:
       diff A vs B:         {"differences":[],"equivalent":true,"first":"423f867f88c0d32cb9c5add81f60ae579b7c93186c249f66469a4fb397b4a0ee","second":"423f867f88c0d32cb9c5add81f60ae579b7c93186c249f66469a4fb397b4a0ee"}
 ```
 
-The script is documented here so it can be run from a clone. It is not yet invoked by hosted CI, because wiring it in would require a workflow edit that this change does not include.
-
-Or run both together alongside the crate-level Rust examples via `Makefile`:
+Or run all three together alongside the crate-level Rust examples via `Makefile`:
 
 ```sh
 make examples

@@ -16,6 +16,7 @@ rm -rf "$src_docs"
 mkdir -p "$src_docs/media"
 
 published_pages=(
+  "WHY"
   "TUTORIAL"
   "ARCHITECTURE"
   "INVARIANTS"

@@ -5,6 +5,10 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    ignore:
+      # Keep single windows-sys 0.61 across rustix/tempfile/anstream under deny.toml multiple-versions = "deny".
+      - dependency-name: "windows-sys"
+        versions: [">= 0.62.0"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

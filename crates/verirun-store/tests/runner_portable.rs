@@ -1,17 +1,11 @@
-//! Portable runner oracles (perfection programme, workstream
-//! W1).
+//! Cross-platform portable runner oracles.
 //!
 //! The runner's contract, proven with the same test text on
 //! Unix and on Windows: exit codes propagate, the environment
-//! is hermetic, both streams are captured byte exactly, and a
+//! is hermetic, both streams are captured byte-exactly, and a
 //! deadline terminates the whole process tree rather than only
 //! the direct child. The child programs differ by platform
-//! (a shell here, `cmd` there); the assertions do not.
-//!
-//! Before workstream W1 these tests did not compile on Windows,
-//! because the runner module was fenced to Unix. That compile
-//! failure was the slice's red state; the backend is what turns
-//! them green.
+//! (a shell on Unix, `cmd` on Windows); the assertions do not.
 
 #![forbid(unsafe_code)]
 

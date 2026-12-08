@@ -3497,3 +3497,123 @@ exceptions stand named here so
 the matrix's silence about them
 is a decision on the record, not
 an oversight.
+
+## Perfection programme, fourth round: the matrix repaired
+
+The repair slice charged by finding
+1 has landed its citations in the
+traceability matrix. Sixteen rows
+gain citations and the matrix now
+carries 139 unique citations
+against the 118 it held, with no
+pre-existing citation lost,
+reordered, or reworded. The
+runner_portable, gc_plan,
+directory_sync, sha256_vectors,
+and cli_verify_access suites and
+the completions parity test now
+stand cited under the rows the
+disposition entry named, with two
+corrections the red team review
+earned and one it sharpened.
+
+The corrections, on the record.
+The debris test now cites under
+INV-CAS-5, whose statement carries
+the temporary file collision
+clause verbatim, not INV-CAS-1 as
+first charged. The two
+cli_verify_access tests cite under
+INV-CLI-2 as well as INV-CLI-1,
+because the missing against
+unreadable distinction they exist
+to pin changes no exit code and
+lives in the kind values
+INV-CLI-2 governs. The Unix-only
+gate on the cut-stream citation
+now stands noted in the INV-RUN-4
+row.
+
+Two removals expose the audit's
+second finding. The exit code
+propagation test cites under no
+row, because the property it pins,
+that a task's exit code is
+recorded faithfully in its
+execution record, is stated by no
+invariant in the document. That is
+finding 2: a real claim, relied on
+by every record the manifest
+carries, with a test and no
+invariant. It is charged forward
+to be stated as an invariant or
+dispositioned on the record, not
+papered over with a citation that
+cannot touch it. The NIST vector
+test likewise cites under no row:
+it pins that the primitive is
+SHA-256, a precondition of the
+hash invariants rather than one of
+them, and stands as a third
+recorded exception beside the two
+the disposition entry named.
+
+Two divisions of enforcement
+stand recorded so the rows are not
+read for more than they hold. The
+directory sync citations pin the
+durability seam's own behavior,
+that an existing directory syncs
+and a missing one errors. The
+ordering claim of INV-CAS-2 rests
+as before on the call-order fault
+oracle. The gc_plan diff citations
+pin the diff semantics at the core
+function the CLI wraps. The
+exit-code clauses of INV-CLI-4
+rest as before on the CLI diff
+table.
+
+Disposition: finding 1 stands
+closed by this repair, and
+finding 2 stands charged. The
+three reviews ran on the slice:
+spec fidelity and standards
+passed, and the red team's hold
+produced the corrections and
+removals above, each verified
+firsthand before it was applied.
+
+## Perfection programme, fourth round: finding 2 closed by INV-RUN-9
+
+Finding 2, exposed by the matrix
+repair review above, observed that
+the runner's exit-code propagation
+oracle (`runner_portable::exit_code_is_propagated`)
+pinned a real contract relied on by
+every execution record in a manifest
+without an explicit invariant
+statement in `docs/INVARIANTS.md`.
+
+`INV-RUN-9` (Exit-code and status
+fidelity) now states that contract
+in section 5 of `docs/INVARIANTS.md`
+and carries its row in section 13,
+citing `runner_portable::exit_code_is_propagated`
+alongside `scheduler_faults::fault_cache_record_with_disagreeing_exit_code_reexecutes`
+and `scheduler_faults::fault_cache_record_without_exit_code_reexecutes`.
+The document now defines 68
+invariants and 68 matrix rows in
+one-to-one correspondence, with all
+citations resolving to live tests
+and benchmarks and only the three
+recorded harness/precondition
+exceptions (`scheduler_scale`,
+`cli_completions::all_shells_cover_every_subcommand_and_flag`,
+and `sha256_vectors::nist_fips_180_4_known_answer_vectors`)
+standing outside the table on the
+record.
+
+Disposition: finding 2 stands
+closed, and Perfection Programme 4
+stands complete.

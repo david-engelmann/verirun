@@ -198,6 +198,7 @@ Measured on hosted Linux runners and recorded in round P10 of `docs/PERFECTION_R
 | Document | What it covers |
 | --- | --- |
 | [Documentation book](https://david-engelmann.github.io/verirun/) | End-to-end handbook, CLI reference, and Python SDK guide rendered from `book/` |
+| [`docs/WHY.md`](https://github.com/david-engelmann/verirun/blob/main/docs/WHY.md) | Short briefing on the problem, why it matters now, the mechanism, and measured two-store repeat-digest results |
 | [`docs/TUTORIAL.md`](https://github.com/david-engelmann/verirun/blob/main/docs/TUTORIAL.md) | Step-by-step CLI walkthrough of `run`, `verify`, `show`, `diff`, `pin`, and `gc` |
 | [`docs/ARCHITECTURE.md`](https://github.com/david-engelmann/verirun/blob/main/docs/ARCHITECTURE.md) | Crate boundaries, RFC 8785 canonical JSON, Pattern S/T hashing, 4-step CAS puts, and Merkle manifests |
 | [`docs/INVARIANTS.md`](https://github.com/david-engelmann/verirun/blob/main/docs/INVARIANTS.md) | Formal invariant catalog (`INV-*`) and 1-to-1 test traceability matrix |
