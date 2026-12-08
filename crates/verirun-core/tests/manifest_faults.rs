@@ -1,10 +1,10 @@
 #![forbid(unsafe_code)]
-//! Manifest parse fault oracles for the duplicate rejections
-//! (audit finding F3).
+//! Manifest parse fault oracles for duplicate task-id and
+//! duplicate artifact-path rejections.
 //!
 //! No run can produce two records for one task id, or two
-//! artifacts at one path in a record, but the value form could
-//! carry both until Round 9. A consumer keyed by task id would
+//! artifacts at one path in a record, and the parser rejects
+//! crafted value forms carrying either duplicate. A consumer keyed by task id would
 //! silently drop the shadowed record, so the parse rejects the
 //! duplicates outright.
 

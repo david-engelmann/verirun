@@ -1,7 +1,6 @@
-//! Handle relative traversal: the checked object is the
-//! opened object (perfection programme workstream W3, audit
-//! finding F11), plus `rename_replace` and `ProcessGroup` drop
-//! cleanup parity.
+//! Handle-relative traversal: the checked object is the
+//! opened object (INV-SBX-3), plus `rename_replace` and
+//! `ProcessGroup` drop cleanup parity.
 //!
 //! The race case at the bottom is the slice's reason to
 //! exist. A swapper thread flips one path component between

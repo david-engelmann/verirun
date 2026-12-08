@@ -2,6 +2,14 @@
 
 Every notable change to verirun is recorded here. Versions follow the semantic versioning policy in `CONTRIBUTING.md`.
 
+## 0.2.6
+
+Exit-code fidelity invariant (`INV-RUN-9`), two-store repeat-digest verification script and briefing chapter, and supply-chain updates.
+
+- Added `INV-RUN-9` (Exit-code and status fidelity) to `docs/INVARIANTS.md` alongside the red-team traceability matrix citations (`INV-CAS-5` debris oracle, `INV-CLI-2` unreadable-object classification, and Unix-only stream-cut annotation), bringing the formal register to 68 invariants and 68 matrix rows in 1-to-1 correspondence.
+- Added `docs/WHY.md` (published in the mdBook handbook and linked from `README.md`) and `examples/repeat_digest.sh` (exercised in `make examples` and hosted CI), proving identical 64-hex manifest digests across independent cold stores.
+- Updated `Cargo.lock` to `serde_json 1.0.157` (resolving `RUSTSEC-2026-0649`, `RUSTSEC-2026-0650`, and `RUSTSEC-2026-0659`) and pinned `taiki-e/install-action` to `v2.90.14`.
+
 ## 0.2.5
 
 Cross-version Unicode fold parity in the Python SDK, existing-store verification guards, release self-proofs, complete test-to-invariant traceability, and public documentation polish.
