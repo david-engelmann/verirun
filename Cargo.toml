@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = ["crates/verirun-core", "crates/verirun-store", "crates/verirun-cli", "crates/verirun-platform"]
+exclude = ["fuzz", "playground"]
 
 [workspace.package]
 edition = "2024"

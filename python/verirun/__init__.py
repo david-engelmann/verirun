@@ -18,9 +18,12 @@ from typing import Any, Mapping, Sequence, overload
 __all__ = [
     "__version__",
     "ArtifactSummary",
+    "BundleVerifyResult",
     "DiffFieldChanges",
     "DiffResult",
+    "ExportResult",
     "GcResult",
+    "ImportResult",
     "ManifestSummary",
     "PinResult",
     "PipelineBuilder",
@@ -34,18 +37,21 @@ __all__ = [
     "VerirunError",
     "completions",
     "diff",
+    "export_bundle",
     "find_binary",
     "gc",
+    "import_bundle",
     "pin",
     "run",
     "run_tasks",
     "show",
     "unpin",
     "verify",
+    "verify_bundle",
     "version",
 ]
 
-__version__ = "0.2.6"
+__version__ = "0.3.0"
 
 PathInput = str | os.PathLike[str]
 
@@ -840,6 +846,37 @@ class GcResult:
     reachable: int
 
 
+@dataclass(frozen=True, slots=True)
+class ExportResult:
+    """Outcome of ``verirun export --json``."""
+
+    manifest: str
+    merkle_root: str
+    blob_count: int
+    bundle_bytes: int
+    output: str
+
+
+@dataclass(frozen=True, slots=True)
+class BundleVerifyResult:
+    """Outcome of ``verirun verify-bundle --json``."""
+
+    manifest: str
+    merkle_root: str
+    blob_count: int
+    verified: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ImportResult:
+    """Outcome of ``verirun import --json``."""
+
+    manifest: str
+    merkle_root: str
+    blob_count: int
+    pinned: bool
+
+
 def _is_executable_file(candidate: Path) -> bool:
     """True when ``candidate`` is a file this process can execute."""
     return candidate.is_file() and os.access(candidate, os.X_OK)
@@ -1364,4 +1401,73 @@ def gc(
         tmp_files=int(data["tmp_files"]),
         tmp_bytes=int(data["tmp_bytes"]),
         reachable=int(data["reachable"]),
+    )
+
+
+def export_bundle(
+    digest: str,
+    *,
+    cas: PathInput,
+    output: PathInput,
+    binary: PathInput | None = None,
+) -> ExportResult:
+    """Verify ``digest`` in ``cas`` and write a portable ``VRB1`` bundle to ``output``."""
+    data, _ = _invoke_json(
+        [
+            "export",
+            digest,
+            "--cas",
+            os.fspath(cas),
+            "--output",
+            os.fspath(output),
+            "--json",
+        ],
+        allowed_codes=(0,),
+        binary=binary,
+    )
+    return ExportResult(
+        manifest=str(data["manifest"]),
+        merkle_root=str(data["merkle_root"]),
+        blob_count=int(data["blob_count"]),
+        bundle_bytes=int(data["bundle_bytes"]),
+        output=str(data["output"]),
+    )
+
+
+def verify_bundle(
+    bundle: PathInput,
+    *,
+    binary: PathInput | None = None,
+) -> BundleVerifyResult:
+    """Verify a standalone ``VRB1`` bundle file offline without a store."""
+    data, _ = _invoke_json(
+        ["verify-bundle", os.fspath(bundle), "--json"],
+        allowed_codes=(0,),
+        binary=binary,
+    )
+    return BundleVerifyResult(
+        manifest=str(data["manifest"]),
+        merkle_root=str(data["merkle_root"]),
+        blob_count=int(data["blob_count"]),
+        verified=bool(data["verified"]),
+    )
+
+
+def import_bundle(
+    bundle: PathInput,
+    *,
+    cas: PathInput,
+    pin: bool = False,
+    binary: PathInput | None = None,
+) -> ImportResult:
+    """Verify a ``VRB1`` bundle completely and import its manifest and blobs into ``cas``."""
+    cmd = ["import", os.fspath(bundle), "--cas", os.fspath(cas), "--json"]
+    if pin:
+        cmd.append("--pin")
+    data, _ = _invoke_json(cmd, allowed_codes=(0,), binary=binary)
+    return ImportResult(
+        manifest=str(data["manifest"]),
+        merkle_root=str(data["merkle_root"]),
+        blob_count=int(data["blob_count"]),
+        pinned=bool(data["pinned"]),
     )

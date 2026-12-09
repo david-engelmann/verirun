@@ -8,6 +8,7 @@
 - [Quickstart](./quickstart.md)
 - [Step-by-step tutorial](docs/TUTORIAL.md)
 - [CLI and Python SDK](./cli-and-python.md)
+- [Interactive Playground](./playground.md)
 
 # Design and Guarantees
 

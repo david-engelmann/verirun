@@ -81,6 +81,57 @@ fn run_subcommand(cas: Arg, json: Arg) -> Command {
         .arg(json)
 }
 
+fn export_subcommand(cas: Arg, json: Arg) -> Command {
+    Command::new("export")
+        .about("Package a verified manifest and its referenced blobs into a VRB1 bundle")
+        .arg(
+            Arg::new("digest")
+                .value_name("MANIFEST_DIGEST")
+                .required(true),
+        )
+        .arg(cas)
+        .arg(
+            Arg::new("output")
+                .long("output")
+                .value_name("FILE")
+                .required(true)
+                .value_parser(clap::value_parser!(PathBuf))
+                .help("Output path for the portable VRB1 bundle"),
+        )
+        .arg(json)
+}
+
+fn verify_bundle_subcommand(json: Arg) -> Command {
+    Command::new("verify-bundle")
+        .about("Verify a standalone VRB1 bundle offline without a store")
+        .arg(
+            Arg::new("bundle")
+                .value_name("BUNDLE_FILE")
+                .required(true)
+                .value_parser(clap::value_parser!(PathBuf)),
+        )
+        .arg(json)
+}
+
+fn import_subcommand(cas: Arg, json: Arg) -> Command {
+    Command::new("import")
+        .about("Verify a VRB1 bundle in full and import its manifest and blobs into a store")
+        .arg(
+            Arg::new("bundle")
+                .value_name("BUNDLE_FILE")
+                .required(true)
+                .value_parser(clap::value_parser!(PathBuf)),
+        )
+        .arg(cas)
+        .arg(
+            Arg::new("pin")
+                .long("pin")
+                .action(ArgAction::SetTrue)
+                .help("Pin the imported manifest so garbage collection preserves it"),
+        )
+        .arg(json)
+}
+
 /// Builds the argument parser for the surface of section
 /// 12.1. `--seed` is a global argument: every command accepts
 /// it and every store command prints the active seed. The
@@ -142,6 +193,9 @@ fn build_cli() -> Command {
             cas.clone(),
             json.clone(),
         ))
+        .subcommand(export_subcommand(cas.clone(), json.clone()))
+        .subcommand(verify_bundle_subcommand(json.clone()))
+        .subcommand(import_subcommand(cas.clone(), json.clone()))
         .subcommand(
             Command::new("gc")
                 .about("Collect unreachable objects older than the grace threshold")
@@ -251,6 +305,9 @@ fn real_main() -> i32 {
         "diff" => diff_command(sub, json),
         "pin" => pin_command(sub, json),
         "unpin" => unpin_command(sub, json),
+        "export" => export_command(sub, json),
+        "verify-bundle" => verify_bundle_command(sub, json),
+        "import" => import_command(sub, json),
         "gc" => gc_command(sub, json),
         _ => 3,
     }
@@ -676,6 +733,111 @@ fn gc_command(sub: &clap::ArgMatches, json: bool) -> i32 {
                     report.tmp_files,
                     report.tmp_bytes,
                     report.reachable
+                );
+            }
+            0
+        }
+        Err(error) => fail(&error, json),
+    }
+}
+
+fn export_command(sub: &clap::ArgMatches, json: bool) -> i32 {
+    let (Some(text), Some(cas), Some(output)) = (
+        sub.get_one::<String>("digest"),
+        sub.get_one::<PathBuf>("cas"),
+        sub.get_one::<PathBuf>("output"),
+    ) else {
+        return 3;
+    };
+    let digest = match parse_digest(text) {
+        Ok(digest) => digest,
+        Err(error) => return fail(&error, json),
+    };
+    match verirun_cli::cmd_bundle::export(cas, &digest, output) {
+        Ok(outcome) => {
+            if json {
+                println!(
+                    "{}",
+                    serde_json::json!({
+                        "manifest": outcome.manifest_digest.to_hex(),
+                        "merkle_root": outcome.merkle_root.to_hex(),
+                        "blob_count": outcome.blob_count,
+                        "bundle_bytes": outcome.bundle_bytes,
+                        "output": output.display().to_string(),
+                    })
+                );
+            } else {
+                println!(
+                    "exported {} ({} blobs, {} bytes) to {}",
+                    outcome.manifest_digest.to_hex(),
+                    outcome.blob_count,
+                    outcome.bundle_bytes,
+                    output.display()
+                );
+            }
+            0
+        }
+        Err(error) => fail(&error, json),
+    }
+}
+
+fn verify_bundle_command(sub: &clap::ArgMatches, json: bool) -> i32 {
+    let Some(bundle) = sub.get_one::<PathBuf>("bundle") else {
+        return 3;
+    };
+    match verirun_cli::cmd_bundle::verify_bundle(bundle) {
+        Ok(verified) => {
+            if json {
+                println!(
+                    "{}",
+                    serde_json::json!({
+                        "manifest": verified.manifest_digest.to_hex(),
+                        "merkle_root": verified.manifest.merkle_root.to_hex(),
+                        "blob_count": verified.blobs.len(),
+                        "verified": true,
+                    })
+                );
+            } else {
+                println!(
+                    "verified bundle {} (merkle root {}, {} blobs)",
+                    verified.manifest_digest.to_hex(),
+                    verified.manifest.merkle_root.to_hex(),
+                    verified.blobs.len()
+                );
+            }
+            0
+        }
+        Err(error) => fail(&error, json),
+    }
+}
+
+fn import_command(sub: &clap::ArgMatches, json: bool) -> i32 {
+    let (Some(bundle), Some(cas)) = (
+        sub.get_one::<PathBuf>("bundle"),
+        sub.get_one::<PathBuf>("cas"),
+    ) else {
+        return 3;
+    };
+    let pin = sub.get_flag("pin");
+    match verirun_cli::cmd_bundle::import(bundle, cas, pin) {
+        Ok(outcome) => {
+            if json {
+                println!(
+                    "{}",
+                    serde_json::json!({
+                        "manifest": outcome.manifest_digest.to_hex(),
+                        "merkle_root": outcome.merkle_root.to_hex(),
+                        "blob_count": outcome.blob_count,
+                        "pinned": outcome.pinned,
+                    })
+                );
+            } else {
+                println!(
+                    "imported {} (merkle root {}, {} blobs, pinned={})",
+                    outcome.manifest_digest.to_hex(),
+                    outcome.merkle_root.to_hex(),
+                    outcome.blob_count,
+                    outcome.pinned
                 );
             }
             0

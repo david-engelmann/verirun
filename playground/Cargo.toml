@@ -1,0 +1,23 @@
+[package]
+name = "verirun-playground"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+verirun-core = { path = "../crates/verirun-core" }
+sha2 = "0.11"
+wasm-bindgen = "0.2"
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = false
+
+[workspace]
+members = ["."]
+
+[lints.clippy]
+all = "deny"
+pedantic = "deny"

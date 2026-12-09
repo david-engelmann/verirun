@@ -276,7 +276,7 @@ class VerirunSdkTests(unittest.TestCase):
             self.assertEqual(str(caught.exception), "boom")
 
     def test_version_matches_package(self) -> None:
-        self.assertEqual(verirun.__version__, "0.2.6")
+        self.assertEqual(verirun.__version__, "0.3.0")
         self.assertEqual(verirun.version(), verirun.__version__)
 
     def test_version_rejects_unexpected_output_shapes(self) -> None:
@@ -974,6 +974,53 @@ class VerirunSdkTests(unittest.TestCase):
             self.assertEqual(ctx.exception.exit_code, 1)
             self.assertEqual(str(ctx.exception), "verirun run failed (task failure)")
             self.assertEqual(ctx.exception.payload, {})
+
+    def test_export_verify_bundle_and_import_sdk_roundtrip(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cas_src = root / "cas-src"
+            cas_dst = root / "cas-dst"
+            cas_bad = root / "cas-bad"
+            seed = root / "seed.txt"
+            seed.write_text("bundle payload\n", encoding="utf-8")
+            exe, args = _shell_copy_cmd("seed.txt", "copied.txt")
+
+            run_res = (
+                verirun.PipelineBuilder()
+                .add_task(
+                    task_id="copy",
+                    executable=exe,
+                    args=args,
+                    inputs=["seed.txt"],
+                    outputs=["copied.txt"],
+                )
+                .run(cas=cas_src, work=root / "work", inputs={"seed.txt": seed})
+            )
+            bundle_path = root / "artifact.vrb"
+            exported = verirun.export_bundle(
+                run_res.manifest, cas=cas_src, output=bundle_path
+            )
+            self.assertEqual(exported.manifest, run_res.manifest)
+            self.assertTrue(bundle_path.is_file())
+
+            verified = verirun.verify_bundle(bundle_path)
+            self.assertTrue(verified.verified)
+            self.assertEqual(verified.manifest, run_res.manifest)
+
+            imported = verirun.import_bundle(bundle_path, cas=cas_dst, pin=True)
+            self.assertEqual(imported.manifest, run_res.manifest)
+            self.assertTrue(imported.pinned)
+            dst_verified = verirun.verify(run_res.manifest, cas=cas_dst)
+            self.assertTrue(dst_verified.verified)
+
+            bad_bundle = root / "tampered.vrb"
+            raw = bytearray(bundle_path.read_bytes())
+            raw[-1] ^= 0x01
+            bad_bundle.write_bytes(bytes(raw))
+            with self.assertRaises(verirun.VerirunError) as ctx:
+                verirun.import_bundle(bad_bundle, cas=cas_bad)
+            self.assertEqual(ctx.exception.exit_code, 2)
+            self.assertFalse(cas_bad.exists())
 
 
 if __name__ == "__main__":

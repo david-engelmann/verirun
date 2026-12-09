@@ -19,7 +19,7 @@ curl -fsSL https://raw.githubusercontent.com/david-engelmann/verirun/main/instal
 Pass `--version` or `--install-dir` to pin a release tag or target directory.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/david-engelmann/verirun/main/install.sh | sh -s -- --version v0.2.6 --install-dir "$HOME/.local/bin"
+curl -fsSL https://raw.githubusercontent.com/david-engelmann/verirun/main/install.sh | sh -s -- --version v0.3.0 --install-dir "$HOME/.local/bin"
 ```
 
 On Windows (`x86_64` and `ARM64`), the standalone `install.ps1` script carries the same contract for the prebuilt Windows zip, verifying the archive SHA-256 digest against `SHA256SUMS` before extracting `verirun.exe` into `$HOME/.local/bin`.
@@ -41,6 +41,9 @@ verirun show <manifest-digest> --cas <dir> [--json]
 verirun diff <manifest-a> <manifest-b> --cas <dir> [--json]
 verirun pin <manifest-digest> --cas <dir> [--json]
 verirun unpin <manifest-digest> --cas <dir> [--json]
+verirun export <manifest-digest> --cas <dir> --output <file> [--json]
+verirun verify-bundle <bundle-file> [--json]
+verirun import <bundle-file> --cas <dir> [--pin] [--json]
 verirun gc --cas <dir> [--grace-secs <u64>] [--dry-run] [--json]
 verirun completions <bash|zsh|fish|powershell> [--json]
 ```

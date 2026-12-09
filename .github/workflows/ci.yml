@@ -61,6 +61,7 @@ jobs:
               "book/sync-docs.sh",
               "examples/README.md",
               "examples/reproducible_eval_pipeline.py",
+              "examples/model_regression_gate.py",
               "examples/run_and_verify.sh",
               "examples/repeat_digest.sh",
               "fuzz/Cargo.toml",
@@ -256,6 +257,7 @@ jobs:
           cargo build --locked -p verirun-cli --bin verirun
           python3 -m unittest discover -s python/tests -v
           python3 examples/reproducible_eval_pipeline.py
+          python3 examples/model_regression_gate.py
           sh examples/run_and_verify.sh
           sh examples/repeat_digest.sh
 
@@ -519,3 +521,4 @@ jobs:
           cargo build --locked -p verirun-cli --bin verirun
           python -m unittest discover -s python/tests -v
           python examples/reproducible_eval_pipeline.py
+          python examples/model_regression_gate.py

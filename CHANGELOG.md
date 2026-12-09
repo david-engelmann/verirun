@@ -2,6 +2,14 @@
 
 Every notable change to verirun is recorded here. Versions follow the semantic versioning policy in `CONTRIBUTING.md`.
 
+## 0.3.0
+
+Portable `"VRB1"` run bundles (`export`, `verify-bundle`, `import`), interactive browser WASM RFC 8785 and Merkle playground, Criterion benchmark workflow, ML regression gate example, and repository Linguist/Dependabot hygiene.
+
+- Added portable deterministic `"VRB1"` bundle codec and offline verifier (`crates/verirun-core/src/bundle.rs`), store export/verify/verify-before-write import (`crates/verirun-store/src/bundle.rs`), CLI `export`, `verify-bundle`, and `import` subcommands + completions + `cli_bundle` suite, Python SDK `export_bundle`/`verify_bundle`/`import_bundle`, fuzz target `fuzz/fuzz_targets/bundle_parse.rs`, and formal invariants `INV-BND-1..4` in `docs/INVARIANTS.md` (`72` invariants in 1-to-1 correspondence with `72` matrix rows).
+- Added out-of-workspace WebAssembly playground (`playground/` + `book/src/playground/index.html`) for interactive RFC 8785 JCS canonicalization, Pattern S SHA-256 verification, and pure-Rust SVG Merkle tree + single-byte `"VRB1"` tamper conviction.
+- Added `.github/workflows/bench.yml`, `examples/model_regression_gate.py`, `.gitattributes` Linguist configuration, and monthly grouped `github-actions` updates in `.github/dependabot.yml`.
+
 ## 0.2.6
 
 Exit-code fidelity invariant (`INV-RUN-9`), two-store repeat-digest verification script and briefing chapter, and supply-chain updates.

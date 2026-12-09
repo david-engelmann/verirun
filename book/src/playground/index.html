@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>verirun WASM Canonicalization & Merkle Tamper Playground</title>
+<style>
+  :root { color-scheme: dark; --bg: #0d1117; --card: #161b22; --border: #30363d; --fg: #e6edf3; --muted: #8b949e; --ok: #34d399; --err: #f87171; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px; background: var(--bg); color: var(--fg); font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+  .wrap { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+  h2 { margin: 0; font-size: 13px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.05em; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 720px) { .two { grid-template-columns: 1fr; } }
+  textarea, input, button { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: #010409; color: var(--fg); }
+  textarea { min-height: 92px; width: 100%; resize: vertical; }
+  button { background: #1f6feb; border-color: #388bfd; font-weight: 600; cursor: pointer; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .mono { font: 12px ui-monospace, Menlo, monospace; word-break: break-all; }
+  #svgHost svg { width: 100%; height: auto; display: block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card">
+    <h2>1. Strict RFC 8785 (JCS) & Pattern S SHA-256 Verifier</h2>
+    <div class="two">
+      <textarea id="jsonA">{"b": [true, 0.0, null], "a": 42, "Z": 1, "\uD83D\uDE80": 2}</textarea>
+      <textarea id="jsonB">{"Z": 1, "a": 42, "\ud83d\ude80": 2, "b": [true, -0.0, null]}</textarea>
+    </div>
+    <div id="jcsOut" class="mono">Loading WASM...</div>
+  </div>
+  <div class="card">
+    <h2>2. Merkle Manifest & Single-Byte VRB1 Tamper Conviction</h2>
+    <textarea id="tasksJson">[{"task_id":"prep","output":"clean rows\n"},{"task_id":"train","output":"weights v1\n"},{"task_id":"eval","output":"accuracy=0.98\n"}]</textarea>
+    <div class="row">
+      <label class="row">Target task index <input id="tamperIdx" type="number" value="1" min="0" max="10" style="width:72px"></label>
+      <button id="cleanBtn" type="button" disabled>Verify Clean Bundle</button>
+      <button id="tamperBtn" type="button" disabled style="background:#b62324;border-color:#f85149">Flip 1 Byte & Convict</button>
+    </div>
+    <div id="merkleOut" class="mono"></div>
+    <div id="svgHost"></div>
+  </div>
+</div>
+<script type="module">
+  import init, { inspect_canonical_json, inspect_merkle_and_tamper } from "./pkg/verirun_playground.js";
+  function renderJcs() {
+    const r = JSON.parse(inspect_canonical_json(document.getElementById("jsonA").value, document.getElementById("jsonB").value));
+    const el = document.getElementById("jcsOut");
+    if (!r.ok_a || !r.ok_b) {
+      el.style.color = "var(--err)";
+      el.textContent = (!r.ok_a ? `A: ${r.error_a} ` : "") + (!r.ok_b ? `B: ${r.error_b}` : "");
+      return;
+    }
+    el.style.color = r.equivalent ? "var(--ok)" : "#f59e0b";
+    el.textContent = `${r.equivalent ? "EQUIVALENT" : "DIFFERENT"} | JCS=${r.canonical_a} | SHA-256=${r.digest_a}`;
+  }
+  function renderMerkle(tamper) {
+    const idx = parseInt(document.getElementById("tamperIdx").value || "0", 10);
+    const r = JSON.parse(inspect_merkle_and_tamper(document.getElementById("tasksJson").value, idx, tamper));
+    const el = document.getElementById("merkleOut");
+    if (!r.ok) { el.style.color = "var(--err)"; el.textContent = r.error; return; }
+    el.style.color = r.verified ? "var(--ok)" : "var(--err)";
+    el.textContent = `${r.verdict} | manifest=${r.manifest} | root=${r.merkle_root}`;
+    document.getElementById("svgHost").innerHTML = r.svg;
+  }
+  init().then(() => {
+    document.getElementById("jsonA").addEventListener("input", renderJcs);
+    document.getElementById("jsonB").addEventListener("input", renderJcs);
+    document.getElementById("cleanBtn").disabled = false;
+    document.getElementById("tamperBtn").disabled = false;
+    document.getElementById("cleanBtn").addEventListener("click", () => renderMerkle(false));
+    document.getElementById("tamperBtn").addEventListener("click", () => renderMerkle(true));
+    renderJcs();
+    renderMerkle(false);
+  }).catch((err) => { document.getElementById("jcsOut").textContent = String(err); });
+</script>
+</body>
+</html>
