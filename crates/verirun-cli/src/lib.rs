@@ -17,6 +17,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
+pub mod cmd_bundle;
 pub mod cmd_completions;
 pub mod cmd_diff;
 pub mod cmd_gc;
@@ -32,6 +33,7 @@ pub use cmd_completions::{Shell, completions_script};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use verirun_core::bundle::BundleError;
 use verirun_core::dag::validate_run_spec;
 use verirun_core::digest::Digest;
 use verirun_core::error::{DagError, ParseError, VerifyError};
@@ -105,6 +107,18 @@ pub enum CliError {
         /// The human-readable diagnostic detail.
         detail: String,
     },
+    /// Portable bundle framing or cryptographic verification failed (exit 2).
+    Bundle {
+        /// The underlying bundle failure.
+        source: BundleError,
+    },
+    /// A bundle file could not be read or written (exit 3).
+    BundleIo {
+        /// The bundle path.
+        path: PathBuf,
+        /// The underlying I/O failure.
+        source: std::io::Error,
+    },
 }
 
 impl CliError {
@@ -128,6 +142,7 @@ impl CliError {
             | Self::Dag { .. }
             | Self::SpecIo { .. }
             | Self::InputIo { .. }
+            | Self::BundleIo { .. }
             | Self::Argument { .. } => 3,
             Self::Run { source } => match source {
                 RunError::Store {
@@ -143,7 +158,7 @@ impl CliError {
                 | StoreError::MissingStore { .. } => 2,
                 _ => 3,
             },
-            Self::Verify { .. } => 2,
+            Self::Verify { .. } | Self::Bundle { .. } => 2,
             Self::Gc { source } => match source {
                 GcError::MissingPinnedManifest { .. }
                 | GcError::InvalidPinnedManifest { .. }
@@ -176,6 +191,10 @@ impl std::fmt::Display for CliError {
                 )
             }
             Self::Argument { detail } => write!(f, "{detail}"),
+            Self::Bundle { source } => write!(f, "{source}"),
+            Self::BundleIo { path, source } => {
+                write!(f, "bundle I/O failed at {}: {source}", path.display())
+            }
         }
     }
 }
@@ -186,10 +205,13 @@ impl std::error::Error for CliError {
             Self::Parse { source } => Some(source),
             Self::Dag { source } => Some(source),
             Self::Run { source } => Some(source),
-            Self::SpecIo { source, .. } | Self::InputIo { source, .. } => Some(source),
+            Self::SpecIo { source, .. }
+            | Self::InputIo { source, .. }
+            | Self::BundleIo { source, .. } => Some(source),
             Self::Store { source } => Some(source),
             Self::Verify { source } => Some(source),
             Self::Gc { source } => Some(source),
+            Self::Bundle { source } => Some(source),
             Self::Argument { .. } => None,
         }
     }
@@ -260,6 +282,13 @@ pub fn error_json(error: &CliError) -> serde_json::Value {
     );
     if let CliError::Verify { source } = error {
         insert_verify_kind(&mut object, source);
+    }
+    if let CliError::Bundle { source } = error {
+        if let BundleError::Verify { source: inner } = source {
+            insert_verify_kind(&mut object, inner);
+        } else {
+            object.insert("kind".to_string(), source.kind().into());
+        }
     }
     if let CliError::Gc { source } = error {
         insert_gc_kind(&mut object, source);

@@ -32,6 +32,13 @@ cp "$repo_root"/docs/media/*.svg "$src_docs/media/"
 cp "$repo_root"/docs/media/*.png "$src_docs/media/"
 cp "$repo_root"/docs/media/*.gif "$src_docs/media/"
 
+if [ -d "$repo_root/playground/pkg" ]; then
+  rm -rf "$repo_root/book/src/playground/pkg"
+  mkdir -p "$repo_root/book/src/playground/pkg"
+  cp -R "$repo_root/playground/pkg/." "$repo_root/book/src/playground/pkg/"
+  rm -f "$repo_root/book/src/playground/pkg/.gitignore"
+fi
+
 maintainer_pages=(
   "AUDIT_PROGRAMME"
   "AUDIT_REGISTER"

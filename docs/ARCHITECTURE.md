@@ -1,6 +1,6 @@
 # verirun Architecture
 
-Status. Normative design for verirun, current through version 0.2.6. Where implementation experience forces a design change, the change lands in this document in the same pull request as the code, with the reason recorded.
+Status. Normative design for verirun, current through version 0.3.0. Where implementation experience forces a design change, the change lands in this document in the same pull request as the code, with the reason recorded.
 
 Normative words: MUST and MUST NOT state rules an implementation has to follow to claim conformance. SHOULD states a strong default that needs a recorded reason to deviate from.
 
@@ -528,6 +528,10 @@ Swapping two digest pointers inside a manifest, editing a status, or flipping on
 
 Comparison covers exactly the fields named above. Two records whose execution digests differ while every compared field matches are equivalent under diff. The execution digest is a cause, and diff reports effects. The comparison itself is pure core code (`manifest::diff_manifests`); the command verifies both sides first and maps a verification failure to exit 2, never to a mere difference.
 
+### 9.5 Portable bundles (`"VRB1"`)
+
+`verirun export <manifest-digest> --cas <dir> --output <file>` packages a verified manifest together with every distinct blob referenced by its tasks into a deterministic, self-contained `"VRB1"` binary bundle (`crates/verirun-core/src/bundle.rs`). A `"VRB1"` frame begins with a fixed 56-byte little-endian header: magic `"VRB1"` (4 bytes), format version `u16 = 1`, reserved flags `u16 = 0`, expected 32-byte `manifest_digest`, `manifest_len: u64`, and `blob_count: u64`, followed by `manifest_len` canonical manifest bytes and `blob_count` records (`digest: [u8; 32]`, `len: u64`, `bytes`) in strictly ascending `Digest` order with zero trailing bytes. `verirun verify-bundle` checks framing, manifest hash, canonical re-encoding, Merkle root, blob hashes, artifact byte counts, and absence of unreferenced blobs offline without touching any store; `verirun import` verifies the entire bundle before writing any object or pin into `--cas`.
+
 ## 10. Garbage collection
 
 `verirun gc` works in three phases, and `--dry-run` stops after the second:
@@ -570,6 +574,9 @@ verirun show <manifest-digest> --cas <dir> [--json]
 verirun diff <run-a> <run-b> --cas <dir> [--json]
 verirun pin <manifest-digest> --cas <dir> [--json]
 verirun unpin <manifest-digest> --cas <dir> [--json]
+verirun export <manifest-digest> --cas <dir> --output <file> [--json]
+verirun verify-bundle <bundle-file> [--json]
+verirun import <bundle-file> --cas <dir> [--pin] [--json]
 verirun gc --cas <dir> [--grace-secs <u64>] [--dry-run] [--json]
 verirun completions <shell> [--json]
 ```

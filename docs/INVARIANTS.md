@@ -1,6 +1,6 @@
 # verirun Invariants and Traceability Matrix
 
-Status. Current through version 0.2.6. This document is the formal invariant register for verirun, required by DECISIONS.md Q7. Every invariant has a stable id, a precise statement, its adversarial edge cases, and the enforcement that proves it. The matrix in section 13 maps each invariant 1-to-1 to its property tests, fault oracles, or benchmarks. An invariant with no row in the matrix does not exist, and a test with no invariant is decoration. When a milestone adds behaviour, it adds or amends invariants here in the same pull request.
+Status. Current through version 0.3.0. This document is the formal invariant register for verirun, required by DECISIONS.md Q7. Every invariant has a stable id, a precise statement, its adversarial edge cases, and the enforcement that proves it. The matrix in section 13 maps each invariant 1-to-1 to its property tests, fault oracles, or benchmarks. An invariant with no row in the matrix does not exist, and a test with no invariant is decoration. When a milestone adds behaviour, it adds or amends invariants here in the same pull request.
 
 ## How enforcement works
 
@@ -234,6 +234,22 @@ Edge cases. Swapping digests of two blobs with identical lengths so length check
 The stored `merkle_root` equals the root recomputed from the record fields under the construction of ARCHITECTURE.md section 9.2, including the odd-leaf promotion rule and the empty manifest rule. A manifest whose root field alone is edited fails verification with both roots reported.
 Edge cases: manifests with 0, 1, 2, 3, and 5 tasks (promotion at one and two levels), a root edited to the root of a different valid manifest.
 
+### INV-BND-1. Canonical bundle framing determinism
+`VRB1` bundles encode the 56-byte header, canonical manifest bytes, and referenced blobs in strict ascending `Digest` order, so exporting the same verified manifest twice yields byte-identical bundles across independent stores.
+Edge case: two separate `verirun export` invocations over one manifest produce identical byte streams.
+
+### INV-BND-2. Strict bundle wire and closure rejection
+`decode_bundle` and `verify_bundle_bytes` reject bad magic, unsupported versions, nonzero reserved flags, truncated payloads, trailing bytes, out-of-order or duplicate blob digests, unreferenced smuggled blobs (`ExtraneousBlob`), single-byte manifest or blob corruption, missing blobs, and artifact size mismatches, exiting `2` at the CLI with `--json` `kind` parity.
+Edge cases: flipped magic byte, nonzero flags, appended byte, truncated tail, extraneous unreferenced blob, and single-byte payload tamper.
+
+### INV-BND-3. Verify-before-write import isolation
+`verirun import` verifies the entire `"VRB1"` bundle in memory before creating or mutating any file inside the destination `--cas` store. A tampered bundle fails at exit `2` and leaves a nonexistent `--cas` directory uncreated and an existing `--cas` tree untouched.
+Edge case: `verirun import` on a 1-byte-tampered bundle targeting a fresh `--cas` path exits `2` with zero directories created.
+
+### INV-BND-4. Offline verify-bundle parity
+`verirun verify-bundle <file>` performs full cryptographic, canonical RFC 8785, Merkle root, and blob-closure verification offline without requiring or creating a CAS store, while reporting missing bundle file paths as exit `3` (`INV-CLI-1`).
+Edge case: valid `.vrb` verifies at exit `0` offline, tampered `.vrb` exits `2`, missing `.vrb` path exits `3`.
+
 ## 8. Garbage collection invariants (GC)
 
 ### INV-GC-1. Pinned reachability is preserved
@@ -378,6 +394,10 @@ Enforcement key: P property test, F fault oracle, V unit or vector test, B bench
 | INV-MAN-4 | F | `tamper_suite::fault_bitflip_manifest_exhaustive_small` | M4 |
 | INV-MAN-5 | F | `tamper_suite::fault_digest_pointer_swaps`, `tamper_suite::fault_artifact_size_tampered_with_recomputed_root` in `crates/verirun-cli/tests/` | M4, 0.2.0 |
 | INV-MAN-6 | V, F | `manifest_vectors::vec_merkle_shapes_0_1_2_3_5`, `tamper_suite::fault_root_field_edited` | M2, M4 |
+| INV-BND-1 | V, F | `bundle::tests::encode_verify_roundtrip_is_deterministic` in `crates/verirun-core/src/bundle.rs`, `cli_bundle::export_verify_bundle_and_import_across_stores_with_pin_and_tamper_isolation` in `crates/verirun-cli/tests/` | 0.3.0 |
+| INV-BND-2 | F | `bundle::tests::rejects_bad_header_trailing_order_and_extraneous_blobs` and `bundle::tests::rejects_single_byte_tamper_in_manifest_or_blob` in `crates/verirun-core/src/bundle.rs`, fuzz target `fuzz/fuzz_targets/bundle_parse.rs` | 0.3.0 |
+| INV-BND-3 | F | `cli_bundle::export_verify_bundle_and_import_across_stores_with_pin_and_tamper_isolation` in `crates/verirun-cli/tests/`, `test_sdk::VerirunSdkTests::test_export_verify_bundle_and_import_sdk_roundtrip` in `python/tests/` | 0.3.0 |
+| INV-BND-4 | F | `cli_bundle::export_verify_bundle_and_import_across_stores_with_pin_and_tamper_isolation` in `crates/verirun-cli/tests/` | 0.3.0 |
 | INV-GC-1 | F, V | `gc_faults::fault_gc_preserves_pinned_reachability`, `gc_faults::fault_gc_corrupt_pinned_manifest_root_aborts` in `crates/verirun-store/tests/`, `cli_pin_and_inputs::pin_and_unpin_govern_garbage_collection` in `crates/verirun-cli/tests/`, `gc_plan::reachable_set_composition` and `gc_plan::sweep_candidates_respect_reachability_and_strict_grace` in `crates/verirun-core/tests/` | M3, 0.2.0, Perfection 4 |
 | INV-GC-2 | F, V | `gc_faults::fault_gc_grace_boundary`, `gc_plan::sweep_candidates_respect_reachability_and_strict_grace` in `crates/verirun-core/tests/` | M3, Perfection 4 |
 | INV-GC-3 | F, V | `gc_faults::fault_gc_reclaims_stale_tmp_only`, `gc_plan::temp_staleness_uses_the_same_strict_comparison` in `crates/verirun-core/tests/` | M3, Perfection 4 |

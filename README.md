@@ -14,6 +14,7 @@
   </p>
   <p>
     <a href="https://david-engelmann.github.io/verirun/">Documentation Book</a> ·
+    <a href="https://david-engelmann.github.io/verirun/playground/index.html">Live WASM Playground</a> ·
     <a href="https://github.com/david-engelmann/verirun/blob/main/docs/TUTORIAL.md">Tutorial</a> ·
     <a href="https://github.com/david-engelmann/verirun/blob/main/docs/ARCHITECTURE.md">Architecture</a> ·
     <a href="https://github.com/david-engelmann/verirun/blob/main/docs/INVARIANTS.md">Invariants</a> ·
@@ -50,7 +51,7 @@ Captured output from a clean clone:
 [4/4] 1-byte tamper convicted:   exit_code=2, kind=blob_mismatch
 ```
 
-Step `[2/4]` runs the same three-task graph across four workers in a separate store and produces the identical `476bae25...` manifest digest, then serves a warm `by-exec` cache hit where every task status flips from `"succeeded"` to `"cached"`. Step `[4/4]` flips one byte in a stored artifact on an unpinned copy and confirms `verirun verify` convicts it at exit code `2` (`blob_mismatch`).
+Step `[2/4]` runs the same three-task graph across four workers in a separate store and produces the identical `476bae25...` manifest digest, then serves a warm `by-exec` cache hit where every task status flips from `"succeeded"` to `"cached"`. Step `[4/4]` flips one byte in a stored artifact on an unpinned copy and confirms `verirun verify` convicts it at exit code `2` (`blob_mismatch`). You can also experiment with RFC 8785 canonicalization, Merkle commitments, and single-byte `"VRB1"` tamper conviction directly in the browser on the [live WASM playground](https://david-engelmann.github.io/verirun/playground/index.html).
 
 ## Scope
 
@@ -191,7 +192,7 @@ Measured on hosted Linux runners and recorded in round P10 of `docs/PERFECTION_R
 | [`verirun-core`](https://github.com/david-engelmann/verirun/blob/main/crates/verirun-core/README.md) | None (`std` only, `#![forbid(unsafe_code)]`) | Strict JSON parser, RFC 8785 encoder, domain-separated digest framing, Kahn DAG validator, and Merkle manifest model. |
 | [`verirun-platform`](https://github.com/david-engelmann/verirun/blob/main/crates/verirun-platform/README.md) | `libc` (Unix), `windows-sys` (Windows) | Narrow OS FFI boundary for `ProcessGroup` / Job Objects, no-follow `DirHandle`, and atomic `rename_replace`. |
 | [`verirun-store`](https://github.com/david-engelmann/verirun/blob/main/crates/verirun-store/README.md) | `sha2` | Sharded filesystem CAS, hermetic subprocess runner, deterministic Kahn worker pool, `by-exec` cache, and `gc`. |
-| [`verirun-cli`](https://github.com/david-engelmann/verirun/blob/main/crates/verirun-cli/README.md) | `clap`, `serde_json` | `verirun` binary and pipeline API (`run`, `verify`, `show`, `diff`, `pin`, `unpin`, `gc`, `completions`). |
+| [`verirun-cli`](https://github.com/david-engelmann/verirun/blob/main/crates/verirun-cli/README.md) | `clap`, `serde_json` | `verirun` binary and pipeline API (`run`, `verify`, `show`, `diff`, `pin`, `unpin`, `export`, `verify-bundle`, `import`, `gc`, `completions`). |
 
 ## Documentation
 
