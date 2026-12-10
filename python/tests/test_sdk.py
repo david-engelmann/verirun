@@ -276,7 +276,7 @@ class VerirunSdkTests(unittest.TestCase):
             self.assertEqual(str(caught.exception), "boom")
 
     def test_version_matches_package(self) -> None:
-        self.assertEqual(verirun.__version__, "0.3.0")
+        self.assertEqual(verirun.__version__, "0.4.0")
         self.assertEqual(verirun.version(), verirun.__version__)
 
     def test_version_rejects_unexpected_output_shapes(self) -> None:
