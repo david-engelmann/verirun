@@ -201,18 +201,24 @@ fn imported_bundle_hydrates_by_exec_cache_and_streams_large_blob() {
     let spec = root.join("spec.json");
     let bundle = root.join("large.vrb");
 
-    let args = vec![
-        "-c",
-        "python3 -c 'import sys; sys.stdout.buffer.write(b\"X\" * (300 * 1024))' > outputs/blob.bin",
-    ];
+    let input_blob = root.join("src-blob.bin");
+    std::fs::write(&input_blob, vec![b'X'; 300 * 1024]).expect("write large input blob");
+
+    #[cfg(windows)]
+    let (executable, args) = (
+        "cmd",
+        vec!["/C", "copy /B inputs\\seed.bin outputs\\blob.bin"],
+    );
+    #[cfg(not(windows))]
+    let (executable, args) = ("sh", vec!["-c", "cp inputs/seed.bin outputs/blob.bin"]);
     let spec_json = serde_json::json!({
         "tasks": [
             {
                 "task_id": "gen_blob",
-                "executable": "sh",
+                "executable": executable,
                 "args": args,
                 "env": {},
-                "inputs": [],
+                "inputs": ["seed.bin"],
                 "outputs": ["blob.bin"],
                 "depends_on": [],
                 "timeout_ms": 10_000
@@ -221,6 +227,7 @@ fn imported_bundle_hydrates_by_exec_cache_and_streams_large_blob() {
     });
     std::fs::write(&spec, serde_json::to_vec(&spec_json).expect("json")).expect("write spec");
 
+    let input_binding = format!("seed.bin={}", input_blob.display());
     let cold = invoke(&[
         "run",
         spec.to_str().unwrap(),
@@ -228,6 +235,8 @@ fn imported_bundle_hydrates_by_exec_cache_and_streams_large_blob() {
         cas_src.to_str().unwrap(),
         "--work",
         work_src.to_str().unwrap(),
+        "--input",
+        &input_binding,
         "--json",
     ]);
     assert_eq!(
@@ -277,6 +286,8 @@ fn imported_bundle_hydrates_by_exec_cache_and_streams_large_blob() {
         cas_dst.to_str().unwrap(),
         "--work",
         work_dst.to_str().unwrap(),
+        "--input",
+        &input_binding,
         "--json",
     ]);
     assert_eq!(rerun.status.code(), Some(0));
