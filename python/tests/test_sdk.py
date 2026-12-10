@@ -1027,7 +1027,7 @@ class VerirunSdkTests(unittest.TestCase):
             root = Path(tmp)
             cas = root / "cas"
             seed = root / "seed.txt"
-            seed.write_text("inspect me\n", encoding="utf-8")
+            seed.write_bytes(b"inspect me\n")
             exe, args = _shell_copy_cmd("seed.txt", "out.txt")
 
             cold = (
