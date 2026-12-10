@@ -90,11 +90,11 @@ const BASH_SCRIPT: &str = r#"_verirun() {
     i=1
     while [ "$i" -lt "$COMP_CWORD" ]; do
         case "${COMP_WORDS[$i]}" in
-            --cas|--work|--jobs|--input|--grace-secs|--seed|--output|--task|--artifact|--stream|--out)
+            --cas|--work|--jobs|--input|--grace-secs|--seed|--output|--task|--artifact|--stream|--out|--builder-id|--against|--format)
                 i=$((i + 2))
                 continue
                 ;;
-            run|verify|show|diff|cat|logs|extract|pin|unpin|export|verify-bundle|import|gc|completions|help)
+            run|verify|show|diff|cat|logs|extract|pin|unpin|export|verify-bundle|import|attest|explain|graph|gc|completions|help)
                 cmd="${COMP_WORDS[$i]}"
                 break
                 ;;
@@ -115,7 +115,11 @@ const BASH_SCRIPT: &str = r#"_verirun() {
             COMPREPLY=( $(compgen -W "stdout stderr both" -- "$cur") )
             return 0
             ;;
-        --jobs|--input|--grace-secs|--seed|--task|--artifact)
+        --format)
+            COMPREPLY=( $(compgen -W "mermaid dot" -- "$cur") )
+            return 0
+            ;;
+        --jobs|--input|--grace-secs|--seed|--task|--artifact|--builder-id|--against)
             return 0
             ;;
     esac
@@ -124,7 +128,7 @@ const BASH_SCRIPT: &str = r#"_verirun() {
         if [[ "$cur" == -* ]]; then
             COMPREPLY=( $(compgen -W "--seed --help -h --version -V" -- "$cur") )
         else
-            COMPREPLY=( $(compgen -W "run verify show diff cat logs extract pin unpin export verify-bundle import gc completions help" -- "$cur") )
+            COMPREPLY=( $(compgen -W "run verify show diff cat logs extract pin unpin export verify-bundle import attest explain graph gc completions help" -- "$cur") )
         fi
         return 0
     fi
@@ -132,13 +136,30 @@ const BASH_SCRIPT: &str = r#"_verirun() {
     case "$cmd" in
         run)
             if [[ "$cur" == -* ]]; then
-                COMPREPLY=( $(compgen -W "--cas --work --jobs --input --pin --json --seed --help -h" -- "$cur") )
+                COMPREPLY=( $(compgen -W "--cas --work --jobs --input --pin --events --json --seed --help -h" -- "$cur") )
             else
                 COMPREPLY=( $(compgen -f -- "$cur") )
             fi
             ;;
         verify|show|pin|unpin)
             COMPREPLY=( $(compgen -W "--cas --json --seed --help -h" -- "$cur") )
+            ;;
+        attest)
+            COMPREPLY=( $(compgen -W "--cas --builder-id --output --dsse --json --seed --help -h" -- "$cur") )
+            ;;
+        explain)
+            if [[ "$cur" == -* ]]; then
+                COMPREPLY=( $(compgen -W "--cas --against --input --json --seed --help -h" -- "$cur") )
+            else
+                COMPREPLY=( $(compgen -f -- "$cur") )
+            fi
+            ;;
+        graph)
+            if [[ "$cur" == -* ]]; then
+                COMPREPLY=( $(compgen -W "--format --json --seed --help -h" -- "$cur") )
+            else
+                COMPREPLY=( $(compgen -f -- "$cur") )
+            fi
             ;;
         export)
             COMPREPLY=( $(compgen -W "--cas --output --json --seed --help -h" -- "$cur") )
@@ -180,7 +201,7 @@ const BASH_SCRIPT: &str = r#"_verirun() {
             fi
             ;;
         help)
-            COMPREPLY=( $(compgen -W "run verify show diff cat logs extract pin unpin export verify-bundle import gc completions help" -- "$cur") )
+            COMPREPLY=( $(compgen -W "run verify show diff cat logs extract pin unpin export verify-bundle import attest explain graph gc completions help" -- "$cur") )
             ;;
     esac
     return 0
@@ -209,6 +230,9 @@ _verirun() {
         'export:Package a verified manifest and its blobs into a VRB1 bundle'
         'verify-bundle:Verify a standalone VRB1 bundle offline'
         'import:Verify a VRB1 bundle and import it into a store'
+        'attest:Emit deterministic in-toto v1 / SLSA Provenance v1.0 attestation'
+        'explain:Explain cache hits and invalidations against a baseline manifest'
+        'graph:Validate a run file and render its dependency DAG'
         'gc:Collect unreachable objects older than the grace threshold'
         'completions:Print shell completion script for bash, zsh, fish, or powershell'
         'help:Print this message or the help of the given subcommand(s)'
@@ -235,6 +259,7 @@ _verirun() {
                         '--jobs=[Worker pool size]:jobs:' \
                         '*--input=[Bind a sandbox-relative input path to a host file]:binding:' \
                         '--pin[Pin the produced manifest so garbage collection preserves it]' \
+                        '--events[Stream coordinator task lifecycle events as NDJSON to stderr]' \
                         '--json[Render the result as one JSON object]' \
                         '--seed=[The active seed, printed to stderr by every store command]:seed:' \
                         '(-h --help)'{-h,--help}'[Print help]'
@@ -268,6 +293,35 @@ _verirun() {
                         '1:bundle file:_files' \
                         '--cas=[The content-addressed store directory]:cas directory:_files -/' \
                         '--pin[Pin the imported manifest so garbage collection preserves it]' \
+                        '--json[Render the result as one JSON object]' \
+                        '--seed=[The active seed, printed to stderr by every store command]:seed:' \
+                        '(-h --help)'{-h,--help}'[Print help]'
+                    ;;
+                attest)
+                    _arguments \
+                        '1:manifest digest:' \
+                        '--cas=[The content-addressed store directory]:cas directory:_files -/' \
+                        '--builder-id=[Builder URI]:uri:' \
+                        '--output=[Write attestation JSON to FILE]:output file:_files' \
+                        '--dsse[Wrap Statement inside a DSSE envelope]' \
+                        '--json[Render the result as one JSON object]' \
+                        '--seed=[The active seed, printed to stderr by every store command]:seed:' \
+                        '(-h --help)'{-h,--help}'[Print help]'
+                    ;;
+                explain)
+                    _arguments \
+                        '1:run file:_files' \
+                        '--cas=[The content-addressed store directory]:cas directory:_files -/' \
+                        '--against=[Baseline manifest digest]:digest:' \
+                        '*--input=[Bind a sandbox-relative input path to a host file]:binding:' \
+                        '--json[Render the result as one JSON object]' \
+                        '--seed=[The active seed, printed to stderr by every store command]:seed:' \
+                        '(-h --help)'{-h,--help}'[Print help]'
+                    ;;
+                graph)
+                    _arguments \
+                        '1:run file:_files' \
+                        '--format=[Output graph notation]:format:(mermaid dot)' \
                         '--json[Render the result as one JSON object]' \
                         '--seed=[The active seed, printed to stderr by every store command]:seed:' \
                         '(-h --help)'{-h,--help}'[Print help]'
@@ -331,7 +385,7 @@ _verirun() {
                     ;;
                 help)
                     _arguments \
-                        '1:command:(run verify show diff cat logs extract pin unpin export verify-bundle import gc completions help)' \
+                        '1:command:(run verify show diff cat logs extract pin unpin export verify-bundle import attest explain graph gc completions help)' \
                         '--seed=[The active seed, printed to stderr by every store command]:seed:' \
                         '(-h --help)'{-h,--help}'[Print help]'
                     ;;
@@ -346,8 +400,8 @@ fi
 "#;
 
 const FISH_SCRIPT: &str = r"# Fish completions for verirun
-# Subcommands: run verify show diff cat logs extract pin unpin export verify-bundle import gc completions help
-# Flags: --cas --work --jobs --input --pin --output --grace-secs --dry-run --ignore-cache-status --task --artifact --stream --out --force --json --seed --help --version
+# Subcommands: run verify show diff cat logs extract pin unpin export verify-bundle import attest explain graph gc completions help
+# Flags: --cas --work --jobs --input --pin --events --output --grace-secs --dry-run --ignore-cache-status --task --artifact --stream --out --force --builder-id --dsse --against --format --json --seed --help --version
 
 function __verirun_subcommand
     set -l words (commandline -opc)
@@ -356,10 +410,10 @@ function __verirun_subcommand
     while test $i -le $count
         set -l w $words[$i]
         switch $w
-            case --cas --work --jobs --input --output --grace-secs --seed --task --artifact --stream --out
+            case --cas --work --jobs --input --output --grace-secs --seed --task --artifact --stream --out --builder-id --against --format
                 set i (math $i + 2)
                 continue
-            case run verify show diff cat logs extract pin unpin export verify-bundle import gc completions help
+            case run verify show diff cat logs extract pin unpin export verify-bundle import attest explain graph gc completions help
                 echo $w
                 return 0
         end
@@ -393,25 +447,34 @@ complete -c verirun -n '__verirun_needs_subcommand' -f -a unpin -d 'Remove a man
 complete -c verirun -n '__verirun_needs_subcommand' -f -a export -d 'Package a verified manifest and its blobs into a VRB1 bundle'
 complete -c verirun -n '__verirun_needs_subcommand' -f -a verify-bundle -d 'Verify a standalone VRB1 bundle offline'
 complete -c verirun -n '__verirun_needs_subcommand' -f -a import -d 'Verify a VRB1 bundle and import it into a store'
+complete -c verirun -n '__verirun_needs_subcommand' -f -a attest -d 'Emit deterministic in-toto v1 / SLSA Provenance v1.0 attestation'
+complete -c verirun -n '__verirun_needs_subcommand' -f -a explain -d 'Explain cache hits and invalidations against a baseline manifest'
+complete -c verirun -n '__verirun_needs_subcommand' -f -a graph -d 'Validate a run file and render its dependency DAG'
 complete -c verirun -n '__verirun_needs_subcommand' -f -a gc -d 'Collect unreachable objects older than the grace threshold'
 complete -c verirun -n '__verirun_needs_subcommand' -f -a completions -d 'Print shell completion script'
 complete -c verirun -n '__verirun_needs_subcommand' -f -a help -d 'Print this message or the help of the given subcommand(s)'
 
-complete -c verirun -n '__verirun_using_subcommand run verify show diff cat logs extract pin unpin export import gc' -l cas -r -a '(__fish_complete_directories)' -d 'Content-addressed store directory (--cas)'
-complete -c verirun -n '__verirun_using_subcommand export cat' -l output -r -F -d 'Output file path (--output)'
+complete -c verirun -n '__verirun_using_subcommand run verify show diff cat logs extract pin unpin export import attest explain gc' -l cas -r -a '(__fish_complete_directories)' -d 'Content-addressed store directory (--cas)'
+complete -c verirun -n '__verirun_using_subcommand export cat attest' -l output -r -F -d 'Output file path (--output)'
 complete -c verirun -n '__verirun_using_subcommand import' -l pin -d 'Pin imported manifest (--pin)'
+complete -c verirun -n '__verirun_using_subcommand attest' -l builder-id -r -d 'Builder URI (--builder-id)'
+complete -c verirun -n '__verirun_using_subcommand attest' -l dsse -d 'Wrap Statement inside a DSSE envelope (--dsse)'
+complete -c verirun -n '__verirun_using_subcommand explain' -l against -r -d 'Baseline manifest digest (--against)'
+complete -c verirun -n '__verirun_using_subcommand explain' -l input -r -d 'Bind sandbox input path to host file (--input)'
+complete -c verirun -n '__verirun_using_subcommand graph' -l format -r -f -a 'mermaid dot' -d 'Output graph notation (--format)'
 complete -c verirun -n '__verirun_using_subcommand diff' -l ignore-cache-status -d 'Treat succeeded and cached statuses as equivalent (--ignore-cache-status)'
 complete -c verirun -n '__verirun_using_subcommand cat logs extract' -l task -r -d 'Task identifier (--task)'
 complete -c verirun -n '__verirun_using_subcommand cat' -l artifact -r -d 'Sandbox-relative artifact path (--artifact)'
 complete -c verirun -n '__verirun_using_subcommand logs' -l stream -r -f -a 'stdout stderr both' -d 'Log stream (--stream)'
 complete -c verirun -n '__verirun_using_subcommand extract' -l out -r -a '(__fish_complete_directories)' -d 'Extraction destination directory (--out)'
 complete -c verirun -n '__verirun_using_subcommand extract' -l force -d 'Overwrite existing files (--force)'
-complete -c verirun -n '__verirun_using_subcommand run verify show diff logs extract pin unpin export verify-bundle import gc completions' -l json -d 'Render the result as one JSON object (--json)'
+complete -c verirun -n '__verirun_using_subcommand run verify show diff logs extract pin unpin export verify-bundle import attest explain graph gc completions' -l json -d 'Render the result as one JSON object (--json)'
 
 complete -c verirun -n '__verirun_using_subcommand run' -F -l work -r -a '(__fish_complete_directories)' -d 'Task sandbox directory (--work)'
 complete -c verirun -n '__verirun_using_subcommand run' -l jobs -r -d 'Worker pool size (--jobs)'
 complete -c verirun -n '__verirun_using_subcommand run' -l input -r -d 'Bind sandbox input path to host file (--input)'
 complete -c verirun -n '__verirun_using_subcommand run' -l pin -d 'Pin produced manifest (--pin)'
+complete -c verirun -n '__verirun_using_subcommand run' -l events -d 'Stream task lifecycle NDJSON events (--events)'
 
 complete -c verirun -n '__verirun_using_subcommand verify show diff pin unpin' -f
 
@@ -425,7 +488,7 @@ const POWERSHELL_SCRIPT: &str = r#"Register-ArgumentCompleter -Native -CommandNa
     param($wordToComplete, $commandAst, $cursorPosition)
 
     $elements = $commandAst.CommandElements | ForEach-Object { $_.Extent.Text }
-    $subcommands = @('run', 'verify', 'show', 'diff', 'cat', 'logs', 'extract', 'pin', 'unpin', 'export', 'verify-bundle', 'import', 'gc', 'completions', 'help')
+    $subcommands = @('run', 'verify', 'show', 'diff', 'cat', 'logs', 'extract', 'pin', 'unpin', 'export', 'verify-bundle', 'import', 'attest', 'explain', 'graph', 'gc', 'completions', 'help')
     $activeSubcommand = $null
 
     for ($i = 1; $i -lt $elements.Count; $i++) {
@@ -433,7 +496,7 @@ const POWERSHELL_SCRIPT: &str = r#"Register-ArgumentCompleter -Native -CommandNa
         if ($token -eq $wordToComplete -and $i -eq ($elements.Count - 1)) {
             break
         }
-        if ($token -in @('--cas', '--work', '--jobs', '--input', '--output', '--grace-secs', '--seed', '--task', '--artifact', '--stream', '--out')) {
+        if ($token -in @('--cas', '--work', '--jobs', '--input', '--output', '--grace-secs', '--seed', '--task', '--artifact', '--stream', '--out', '--builder-id', '--against', '--format')) {
             $i++
             continue
         }
@@ -453,7 +516,7 @@ const POWERSHELL_SCRIPT: &str = r#"Register-ArgumentCompleter -Native -CommandNa
         switch ($activeSubcommand) {
             'run' {
                 if ($wordToComplete.StartsWith('-')) {
-                    @('--cas', '--work', '--jobs', '--input', '--pin', '--json', '--seed', '--help', '-h')
+                    @('--cas', '--work', '--jobs', '--input', '--pin', '--events', '--json', '--seed', '--help', '-h')
                 } else {
                     @(Get-ChildItem -Name "$wordToComplete*" -ErrorAction SilentlyContinue)
                 }
@@ -469,6 +532,21 @@ const POWERSHELL_SCRIPT: &str = r#"Register-ArgumentCompleter -Native -CommandNa
             'export' { @('--cas', '--output', '--json', '--seed', '--help', '-h') }
             'verify-bundle' { @('--json', '--seed', '--help', '-h') }
             'import' { @('--cas', '--pin', '--json', '--seed', '--help', '-h') }
+            'attest' { @('--cas', '--builder-id', '--output', '--dsse', '--json', '--seed', '--help', '-h') }
+            'explain' {
+                if ($wordToComplete.StartsWith('-')) {
+                    @('--cas', '--against', '--input', '--json', '--seed', '--help', '-h')
+                } else {
+                    @(Get-ChildItem -Name "$wordToComplete*" -ErrorAction SilentlyContinue)
+                }
+            }
+            'graph' {
+                if ($wordToComplete.StartsWith('-')) {
+                    @('--format', '--json', '--seed', '--help', '-h')
+                } else {
+                    @(Get-ChildItem -Name "$wordToComplete*" -ErrorAction SilentlyContinue)
+                }
+            }
             'gc' { @('--cas', '--grace-secs', '--dry-run', '--json', '--seed', '--help', '-h') }
             'completions' {
                 if ($wordToComplete.StartsWith('-')) {
@@ -477,7 +555,7 @@ const POWERSHELL_SCRIPT: &str = r#"Register-ArgumentCompleter -Native -CommandNa
                     @('bash', 'zsh', 'fish', 'powershell')
                 }
             }
-            'help' { @('run', 'verify', 'show', 'diff', 'cat', 'logs', 'extract', 'pin', 'unpin', 'export', 'verify-bundle', 'import', 'gc', 'completions', 'help', '--help', '-h') }
+            'help' { @('run', 'verify', 'show', 'diff', 'cat', 'logs', 'extract', 'pin', 'unpin', 'export', 'verify-bundle', 'import', 'attest', 'explain', 'graph', 'gc', 'completions', 'help', '--help', '-h') }
             default { @() }
         }
     }

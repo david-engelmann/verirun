@@ -55,6 +55,25 @@ use crate::cas_fs::Cas;
 use crate::error::{RunError, StoreError, StoreStep};
 use crate::runner::{FIXED_ENV, Runner};
 
+/// Lifecycle event emitted by [`run_with_observer`] as tasks move through the scheduler.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RunEvent {
+    /// A task is admitted to the scheduler ready queue for execution or cache lookup.
+    TaskStarted {
+        /// The task identifier.
+        task_id: String,
+    },
+    /// A task reached a terminal status (`Succeeded`, `Cached`, `Failed`, `TimedOut`, or `Skipped`).
+    TaskCompleted {
+        /// The task identifier.
+        task_id: String,
+        /// Terminal status recorded in the manifest.
+        status: TaskStatus,
+        /// Child exit code when the task exited with one.
+        exit_code: Option<i32>,
+    },
+}
+
 /// The result of one completed run.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RunOutcome {
@@ -109,6 +128,38 @@ pub fn run(
     inputs: &BTreeMap<String, Digest>,
     jobs: usize,
 ) -> Result<RunOutcome, RunError> {
+    run_with_observer(cas, factory, work_root, dag, inputs, jobs, |_| {})
+}
+
+/// Executes one validated run to completion while streaming coordinator lifecycle
+/// events to `on_event` on the coordinator thread.
+///
+/// The resulting [`RunOutcome`] is identical to [`run`]; `on_event` is purely
+/// diagnostic and cannot observe or influence digests or execution order.
+///
+/// # Errors
+///
+/// Returns the same [`RunError`] conditions as [`run`].
+///
+/// # Panics
+///
+/// Never panics in the store implementation.
+#[allow(
+    clippy::too_many_lines,
+    reason = "coordinator scheduling loop with explicit event emission"
+)]
+pub fn run_with_observer<F>(
+    cas: &Cas,
+    factory: &dyn HasherFactory,
+    work_root: &Path,
+    dag: &ValidatedDag,
+    inputs: &BTreeMap<String, Digest>,
+    jobs: usize,
+    mut on_event: F,
+) -> Result<RunOutcome, RunError>
+where
+    F: FnMut(RunEvent),
+{
     let plans = plan_inputs(dag, inputs)?;
 
     // One run owns a work root at a time (INV-RUN-8). The guard
@@ -144,6 +195,7 @@ pub fn run(
         .map(|(task_id, deps)| (task_id.clone(), deps.len()))
         .collect();
     let mut dispatched: usize = 0;
+    let mut seeded_ids: Vec<String> = Vec::new();
     {
         let no_records: BTreeMap<String, TaskRecord> = BTreeMap::new();
         let mut state = shared.state.lock().expect("scheduler state lock");
@@ -152,9 +204,13 @@ pub fn run(
                 let item = build_work_item(factory, dag, &plans, &no_records, task_id);
                 state.ready.insert(task_id.clone(), item);
                 dispatched += 1;
+                seeded_ids.push(task_id.clone());
             }
         }
         drop(state);
+    }
+    for task_id in seeded_ids {
+        on_event(RunEvent::TaskStarted { task_id });
     }
 
     let worker_count = worker_count(jobs, dag.tasks.len());
@@ -173,7 +229,15 @@ pub fn run(
             scope.spawn(move || worker_loop(cas, work_root, dag, worker_shared, &worker_tx));
         }
         drop(report_tx);
-        coordinator.run_to_completion(factory, dag, &plans, &shared, &report_rx, &mut pending);
+        coordinator.run_to_completion(
+            factory,
+            dag,
+            &plans,
+            &shared,
+            &report_rx,
+            &mut pending,
+            &mut on_event,
+        );
         // No more work is admitted; workers exit after their
         // current task, and the scope joins them.
         let mut state = shared.state.lock().expect("scheduler state lock");
@@ -195,6 +259,11 @@ pub fn run(
         for task_id in &coordinator.doomed {
             let record = skipped_record(factory, dag, &plans, &coordinator.records, task_id, empty);
             coordinator.records.insert(task_id.clone(), record);
+            on_event(RunEvent::TaskCompleted {
+                task_id: task_id.clone(),
+                status: TaskStatus::Skipped,
+                exit_code: None,
+            });
         }
     }
 
@@ -625,7 +694,11 @@ impl Coordinator {
     /// Consumes worker reports until every task is settled, or,
     /// once a run-aborting failure lands, until every admitted
     /// task has reported back.
-    fn run_to_completion(
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "internal coordinator loop carrying observer callback"
+    )]
+    fn run_to_completion<F>(
         &mut self,
         factory: &dyn HasherFactory,
         dag: &ValidatedDag,
@@ -633,7 +706,10 @@ impl Coordinator {
         shared: &Shared,
         reports: &mpsc::Receiver<WorkerReport>,
         pending: &mut BTreeMap<String, usize>,
-    ) {
+        on_event: &mut F,
+    ) where
+        F: FnMut(RunEvent),
+    {
         let total = dag.tasks.len();
         loop {
             if self.first_error.is_some() {
@@ -672,7 +748,13 @@ impl Coordinator {
                         self.failures.insert(task_id.clone(), detail);
                     }
                     let status = record.status;
+                    let exit_code = record.exit_code;
                     self.records.insert(task_id.clone(), record);
+                    on_event(RunEvent::TaskCompleted {
+                        task_id: task_id.clone(),
+                        status,
+                        exit_code,
+                    });
                     match status {
                         TaskStatus::Failed | TaskStatus::TimedOut => {
                             for dependent in transitive_dependents(dag, &task_id) {
@@ -682,7 +764,9 @@ impl Coordinator {
                             }
                         }
                         TaskStatus::Succeeded | TaskStatus::Cached => {
-                            self.release_dependents(factory, dag, plans, shared, pending, &task_id);
+                            self.release_dependents(
+                                factory, dag, plans, shared, pending, &task_id, on_event,
+                            );
                         }
                         TaskStatus::Skipped => {
                             unreachable!("workers never report a skipped task")
@@ -695,7 +779,11 @@ impl Coordinator {
 
     /// After `task_id` succeeds, admits each direct dependent
     /// whose dependencies are now all satisfied.
-    fn release_dependents(
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "internal coordinator release path with observer callback"
+    )]
+    fn release_dependents<F>(
         &mut self,
         factory: &dyn HasherFactory,
         dag: &ValidatedDag,
@@ -703,7 +791,10 @@ impl Coordinator {
         shared: &Shared,
         pending: &mut BTreeMap<String, usize>,
         task_id: &str,
-    ) {
+        on_event: &mut F,
+    ) where
+        F: FnMut(RunEvent),
+    {
         let mut admitted: Vec<WorkItem> = Vec::new();
         if let Some(dependents) = dag.dependents.get(task_id) {
             for dependent in dependents {
@@ -728,13 +819,18 @@ impl Coordinator {
         if admitted.is_empty() {
             return;
         }
+        let mut started_ids: Vec<String> = Vec::with_capacity(admitted.len());
         let mut state = shared.state.lock().expect("scheduler state lock");
         for item in admitted {
             self.dispatched += 1;
+            started_ids.push(item.task_id.clone());
             state.ready.insert(item.task_id.clone(), item);
         }
         drop(state);
         shared.available.notify_all();
+        for started in started_ids {
+            on_event(RunEvent::TaskStarted { task_id: started });
+        }
     }
 }
 
@@ -749,7 +845,36 @@ impl Coordinator {
 /// an error (INV-RUN-7); a store failure that is neither a
 /// missing nor a corrupt target aborts.
 fn lookup_cache(cas: &Cas, item: &WorkItem) -> Result<Option<TaskRecord>, RunError> {
-    let entry_path = cas.root().join(by_exec_relative_path(&item.exec_digest));
+    lookup_cache_inner(cas, &item.exec_digest, &item.task_id, &item.outputs)
+}
+
+/// Returns `true` when `cas` holds a valid `by-exec/` cache entry for
+/// `exec_digest` matching `expected_outputs` and all named blobs under
+/// `INV-RUN-7`.
+///
+/// # Errors
+///
+/// Returns [`RunError`] on store I/O failures other than missing or corrupt
+/// cache targets.
+///
+/// # Panics
+///
+/// Never panics in the implementation.
+pub fn has_valid_cache_entry(
+    cas: &Cas,
+    exec_digest: &Digest,
+    expected_outputs: &[String],
+) -> Result<bool, RunError> {
+    Ok(lookup_cache_inner(cas, exec_digest, "", expected_outputs)?.is_some())
+}
+
+fn lookup_cache_inner(
+    cas: &Cas,
+    exec_digest: &Digest,
+    task_id: &str,
+    expected_outputs: &[String],
+) -> Result<Option<TaskRecord>, RunError> {
+    let entry_path = cas.root().join(by_exec_relative_path(exec_digest));
     let Ok(text) = fs::read_to_string(&entry_path) else {
         return Ok(None);
     };
@@ -771,7 +896,7 @@ fn lookup_cache(cas: &Cas, item: &WorkItem) -> Result<Option<TaskRecord>, RunErr
     // record whose exit code disagrees with its status was not
     // written by one. It is a miss, like any other entry this
     // checklist refuses (INV-RUN-7).
-    if record.exec_digest != item.exec_digest
+    if record.exec_digest != *exec_digest
         || record.status != TaskStatus::Succeeded
         || record.exit_code != Some(0)
     {
@@ -781,13 +906,7 @@ fn lookup_cache(cas: &Cas, item: &WorkItem) -> Result<Option<TaskRecord>, RunErr
     if canonical::encode(&record.to_value(), &mut reencoded).is_err() || reencoded != bytes {
         return Ok(None);
     }
-    // The record's own fields are self-consistent at this point,
-    // but nothing yet ties its artifact paths to this task. A
-    // record planted with the right execution digest and the
-    // wrong paths would otherwise be honored, and the builders
-    // downstream trust a producer's record to hold its declared
-    // outputs. A path mismatch is a miss (INV-RUN-7).
-    let declared: BTreeSet<&str> = item.outputs.iter().map(String::as_str).collect();
+    let declared: BTreeSet<&str> = expected_outputs.iter().map(String::as_str).collect();
     let recorded: BTreeSet<&str> = record
         .artifacts
         .iter()
@@ -815,14 +934,7 @@ fn lookup_cache(cas: &Cas, item: &WorkItem) -> Result<Option<TaskRecord>, RunErr
     }
     let mut cached = record;
     cached.status = TaskStatus::Cached;
-    // The entry is keyed by the work, not by the task that first
-    // did it, so the stored record can name a different task than
-    // the one asking. The work is the stored record's; the
-    // identity is the asking task's. Filing the stored id would
-    // change the manifest's task set with the cache disposition
-    // (INV-RUN-7, INV-MAN-1) and, for twins in one run, build a
-    // manifest naming one task twice.
-    cached.task_id.clone_from(&item.task_id);
+    cached.task_id = task_id.to_string();
     Ok(Some(cached))
 }
 

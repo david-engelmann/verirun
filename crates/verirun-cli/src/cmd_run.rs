@@ -14,7 +14,7 @@ use verirun_core::digest::Digest;
 use verirun_core::paths::{NormalizedPath, validate_path};
 use verirun_store::cas_fs::Cas;
 use verirun_store::error::RunError;
-use verirun_store::scheduler::RunOutcome;
+use verirun_store::scheduler::{RunEvent, RunOutcome};
 
 use crate::CliError;
 
@@ -96,6 +96,39 @@ pub fn run_with_options(
     jobs: usize,
     pin: bool,
 ) -> Result<RunOutcome, CliError> {
+    run_with_observer(
+        spec_path,
+        cas_root,
+        work_root,
+        input_bindings,
+        jobs,
+        pin,
+        |_| {},
+    )
+}
+
+/// Runs the run file at `spec_path` with caller bindings, optional manifest
+/// pinning, and a coordinator-thread lifecycle observer callback.
+///
+/// # Errors
+///
+/// Returns [`CliError`] under the exact same conditions as [`run_with_options`].
+///
+/// # Panics
+///
+/// Never panics in the implementation.
+pub fn run_with_observer<F>(
+    spec_path: &Path,
+    cas_root: &Path,
+    work_root: &Path,
+    input_bindings: &[(NormalizedPath, PathBuf)],
+    jobs: usize,
+    pin: bool,
+    on_event: F,
+) -> Result<RunOutcome, CliError>
+where
+    F: FnMut(RunEvent),
+{
     let dag = crate::spec_io::load_run_spec(spec_path)?;
 
     let mut seen_paths: BTreeSet<&NormalizedPath> = BTreeSet::new();
@@ -130,13 +163,14 @@ pub fn run_with_options(
         bound_inputs.insert(rel_path.as_str().to_string(), digest);
     }
 
-    let outcome = verirun_store::scheduler::run(
+    let outcome = verirun_store::scheduler::run_with_observer(
         &cas,
         &verirun_store::sha256::Sha256Factory,
         work_root,
         &dag,
         &bound_inputs,
         jobs,
+        on_event,
     )?;
     if pin {
         cas.pin_manifest(&outcome.manifest_digest)

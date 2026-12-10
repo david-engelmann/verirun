@@ -1,6 +1,6 @@
 # Runnable verirun examples
 
-Self-contained examples demonstrating `verirun` from both the typed Python 3.10+ SDK and the POSIX command line interface. All four scripts run inside temporary directories, clean up after themselves on exit, and execute on every pull request in `.github/workflows/ci.yml`.
+Self-contained examples demonstrating `verirun` from both the typed Python 3.10+ SDK and the POSIX command line interface. All five scripts run inside temporary directories, clean up after themselves on exit, and execute on every pull request in `.github/workflows/ci.yml`.
 
 ## Prerequisites
 
@@ -16,6 +16,7 @@ cargo build --locked -p verirun-cli --bin verirun
 | --- | --- | --- |
 | `reproducible_eval_pipeline.py` | Python SDK (`verirun.PipelineBuilder`) | Builds a 3-task evaluation DAG (`prepare_dataset` -> `score_candidates` -> `summarize_report`), proves cold worker-count determinism (`jobs=1` vs `jobs=4`), exercises verified warm `by-exec` caching, runs a threshold-modified graph with `verirun.diff(...)`, and convicts a 1-byte blob corruption on an unpinned store copy with `VerirunError` (`exit_code == 2`). |
 | `model_regression_gate.py` | Python SDK (`PipelineBuilder` + `VRB1` bundles) | Executes a baseline evaluation DAG across worker counts, packages and verifies a portable `VRB1` bundle across isolated stores (`export_bundle`, `verify_bundle`, `import_bundle`), catches threshold regression via `verirun.diff(...)`, and convicts 1-byte bundle tampering at exit code `2`. |
+| `ml_eval_provenance.py` | Python SDK (`add_python_script`, `attest`, `explain`, `graph`) | Builds a 3-stage pure-Python DAG with automatic producer-to-consumer edge wiring, streams `RunEvent` lifecycle events, renders Mermaid DAG structure, emits DSSE SLSA Provenance v1.0 attestations, and previews cache invalidation via `pipeline.explain(...)`. |
 | `run_and_verify.sh` | CLI (`verirun --json`) | Stages a host input file and a 2-task JSON specification in a `mktemp -d` sandbox, then runs `verirun run --pin --json`, `verirun show --json`, `verirun verify --json`, and `verirun gc --dry-run --json`. |
 | `repeat_digest.sh` | CLI (`verirun --json`) | Runs the same 2-task graph twice in separate stores, confirms the manifest digests match, verifies both stores, and diffs the two digests. |
 
@@ -24,6 +25,7 @@ cargo build --locked -p verirun-cli --bin verirun
 ```sh
 python3 examples/reproducible_eval_pipeline.py
 python3 examples/model_regression_gate.py
+python3 examples/ml_eval_provenance.py
 ```
 
 Captured output:

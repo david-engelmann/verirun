@@ -80,6 +80,88 @@ fn run_subcommand(cas: Arg, json: Arg) -> Command {
                 .action(ArgAction::SetTrue)
                 .help("Pin the produced manifest so garbage collection preserves it"),
         )
+        .arg(
+            Arg::new("events")
+                .long("events")
+                .action(ArgAction::SetTrue)
+                .help("Emit NDJSON task lifecycle events to stderr"),
+        )
+        .arg(json)
+}
+
+fn attest_subcommand(cas: Arg, json: Arg) -> Command {
+    Command::new("attest")
+        .about("Emit an in-toto Statement v1 or DSSE SLSA Provenance v1.0 attestation")
+        .arg(
+            Arg::new("digest")
+                .value_name("MANIFEST_DIGEST")
+                .required(true),
+        )
+        .arg(cas)
+        .arg(
+            Arg::new("builder_id")
+                .long("builder-id")
+                .value_name("URI")
+                .help("Builder URI recorded inside predicate.runDetails.builder.id"),
+        )
+        .arg(
+            Arg::new("dsse")
+                .long("dsse")
+                .action(ArgAction::SetTrue)
+                .help("Wrap the in-toto Statement v1 in an unsigned DSSE envelope"),
+        )
+        .arg(
+            Arg::new("output")
+                .long("output")
+                .value_name("FILE")
+                .value_parser(clap::value_parser!(PathBuf))
+                .help("Write the attestation JSON document to FILE instead of stdout"),
+        )
+        .arg(json)
+}
+
+fn explain_subcommand(cas: Arg, json: Arg) -> Command {
+    Command::new("explain")
+        .about("Explain cache hits and rebuild causes against a baseline manifest")
+        .arg(
+            Arg::new("run_file")
+                .value_name("RUN_FILE")
+                .required(true)
+                .value_parser(clap::value_parser!(PathBuf)),
+        )
+        .arg(cas)
+        .arg(
+            Arg::new("against")
+                .long("against")
+                .value_name("MANIFEST_DIGEST")
+                .required(true)
+                .help("Baseline manifest digest to compare predicted execution digests against"),
+        )
+        .arg(
+            Arg::new("inputs")
+                .long("input")
+                .value_name("REL_PATH=HOST_FILE")
+                .action(ArgAction::Append)
+                .help("Bind a sandbox-relative input path to a host file"),
+        )
+        .arg(json)
+}
+
+fn graph_subcommand(json: Arg) -> Command {
+    Command::new("graph")
+        .about("Render a validated run file DAG as Mermaid or Graphviz DOT")
+        .arg(
+            Arg::new("run_file")
+                .value_name("RUN_FILE")
+                .required(true)
+                .value_parser(clap::value_parser!(PathBuf)),
+        )
+        .arg(
+            Arg::new("format")
+                .long("format")
+                .value_name("FORMAT")
+                .help("Output graph notation (mermaid or dot; default mermaid)"),
+        )
         .arg(json)
 }
 
@@ -291,6 +373,9 @@ fn build_cli() -> Command {
         .subcommand(export_subcommand(cas.clone(), json.clone()))
         .subcommand(verify_bundle_subcommand(json.clone()))
         .subcommand(import_subcommand(cas.clone(), json.clone()))
+        .subcommand(attest_subcommand(cas.clone(), json.clone()))
+        .subcommand(explain_subcommand(cas.clone(), json.clone()))
+        .subcommand(graph_subcommand(json.clone()))
         .subcommand(
             Command::new("gc")
                 .about("Collect unreachable objects older than the grace threshold")
@@ -419,6 +504,9 @@ fn real_main() -> i32 {
         "export" => export_command(sub, json),
         "verify-bundle" => verify_bundle_command(sub, json),
         "import" => import_command(sub, json),
+        "attest" => attest_command(sub, json),
+        "explain" => explain_command(sub, json),
+        "graph" => graph_command(sub, json),
         "gc" => gc_command(sub, json),
         _ => 3,
     }
@@ -460,6 +548,7 @@ fn run_command(sub: &clap::ArgMatches, json: bool) -> i32 {
     let jobs = sub.get_one::<u64>("jobs").copied().unwrap_or(0);
     let jobs = usize::try_from(jobs).unwrap_or(usize::MAX);
     let pin = sub.get_flag("pin");
+    let events = sub.get_flag("events");
     let mut bindings: Vec<(NormalizedPath, PathBuf)> = Vec::new();
     if let Some(raw_inputs) = sub.get_many::<String>("inputs") {
         for raw in raw_inputs {
@@ -469,7 +558,36 @@ fn run_command(sub: &clap::ArgMatches, json: bool) -> i32 {
             }
         }
     }
-    match verirun_cli::cmd_run::run_with_options(spec, cas, work, &bindings, jobs, pin) {
+    match verirun_cli::cmd_run::run_with_observer(spec, cas, work, &bindings, jobs, pin, |event| {
+        if events {
+            match event {
+                verirun_store::scheduler::RunEvent::TaskStarted { task_id } => {
+                    eprintln!(
+                        "{}",
+                        serde_json::json!({
+                            "event": "task_started",
+                            "task_id": task_id,
+                        })
+                    );
+                }
+                verirun_store::scheduler::RunEvent::TaskCompleted {
+                    task_id,
+                    status,
+                    exit_code,
+                } => {
+                    eprintln!(
+                        "{}",
+                        serde_json::json!({
+                            "event": "task_completed",
+                            "task_id": task_id,
+                            "status": status.as_str(),
+                            "exit_code": exit_code,
+                        })
+                    );
+                }
+            }
+        }
+    }) {
         Ok(outcome) => {
             for record in &outcome.manifest.tasks {
                 if matches!(
@@ -1187,6 +1305,174 @@ fn import_command(sub: &clap::ArgMatches, json: bool) -> i32 {
                     outcome.blob_count,
                     outcome.pinned
                 );
+            }
+            0
+        }
+        Err(error) => fail(&error, json),
+    }
+}
+
+fn attest_command(sub: &clap::ArgMatches, json: bool) -> i32 {
+    let (Some(raw_digest), Some(cas)) = (
+        sub.get_one::<String>("digest"),
+        sub.get_one::<PathBuf>("cas"),
+    ) else {
+        return 3;
+    };
+    let digest = match parse_digest(raw_digest) {
+        Ok(digest) => digest,
+        Err(error) => return fail(&error, json),
+    };
+    let builder_id = sub.get_one::<String>("builder_id").map(String::as_str);
+    let dsse = sub.get_flag("dsse");
+    let output = sub.get_one::<PathBuf>("output");
+    match verirun_cli::cmd_attest::attest(cas, &digest, builder_id, dsse) {
+        Ok(outcome) => {
+            if let Some(path) = output {
+                if let Err(source) = std::fs::write(path, &outcome.document_bytes) {
+                    return fail(
+                        &CliError::InputIo {
+                            path: path.clone(),
+                            source,
+                        },
+                        json,
+                    );
+                }
+                if json {
+                    println!(
+                        "{}",
+                        serde_json::json!({
+                            "manifest": outcome.manifest_digest.to_hex(),
+                            "format": outcome.format,
+                            "builder_id": outcome.builder_id,
+                            "subject_count": outcome.subject_count,
+                            "output": path.display().to_string(),
+                        })
+                    );
+                } else {
+                    println!(
+                        "wrote {} attestation ({} subjects) to {}",
+                        outcome.format,
+                        outcome.subject_count,
+                        path.display()
+                    );
+                }
+            } else if json {
+                println!(
+                    "{}",
+                    serde_json::json!({
+                        "manifest": outcome.manifest_digest.to_hex(),
+                        "format": outcome.format,
+                        "builder_id": outcome.builder_id,
+                        "subject_count": outcome.subject_count,
+                        "attestation": outcome.document,
+                    })
+                );
+            } else {
+                println!("{}", String::from_utf8_lossy(&outcome.document_bytes));
+            }
+            0
+        }
+        Err(error) => fail(&error, json),
+    }
+}
+
+fn explain_command(sub: &clap::ArgMatches, json: bool) -> i32 {
+    let (Some(spec), Some(cas), Some(raw_against)) = (
+        sub.get_one::<PathBuf>("run_file"),
+        sub.get_one::<PathBuf>("cas"),
+        sub.get_one::<String>("against"),
+    ) else {
+        return 3;
+    };
+    let against = match parse_digest(raw_against) {
+        Ok(digest) => digest,
+        Err(error) => return fail(&error, json),
+    };
+    let mut bindings: Vec<(NormalizedPath, PathBuf)> = Vec::new();
+    if let Some(raw_inputs) = sub.get_many::<String>("inputs") {
+        for raw in raw_inputs {
+            match verirun_cli::cmd_run::parse_input_binding(raw) {
+                Ok(pair) => bindings.push(pair),
+                Err(error) => return fail(&error, json),
+            }
+        }
+    }
+    match verirun_cli::cmd_explain::explain(spec, cas, &against, &bindings) {
+        Ok(outcome) => {
+            if json {
+                let tasks: Vec<serde_json::Value> = outcome
+                    .tasks
+                    .iter()
+                    .map(|task| {
+                        serde_json::json!({
+                            "task_id": task.task_id,
+                            "disposition": task.disposition,
+                            "reason": task.reason,
+                            "predicted_exec_digest": task.predicted_exec_digest.map(|d| d.to_hex()),
+                            "baseline_exec_digest": task.baseline_exec_digest.map(|d| d.to_hex()),
+                        })
+                    })
+                    .collect();
+                println!(
+                    "{}",
+                    serde_json::json!({
+                        "against": outcome.against.to_hex(),
+                        "tasks": tasks,
+                        "removed_tasks": outcome.removed_tasks,
+                    })
+                );
+            } else {
+                println!("against {}", outcome.against.to_hex());
+                for task in &outcome.tasks {
+                    println!("  {}: {} ({})", task.task_id, task.disposition, task.reason);
+                }
+                if !outcome.removed_tasks.is_empty() {
+                    println!("removed: {}", outcome.removed_tasks.join(", "));
+                }
+            }
+            0
+        }
+        Err(error) => fail(&error, json),
+    }
+}
+
+fn graph_command(sub: &clap::ArgMatches, json: bool) -> i32 {
+    let Some(spec) = sub.get_one::<PathBuf>("run_file") else {
+        return 3;
+    };
+    let format = match sub.get_one::<String>("format") {
+        Some(raw) => match raw.parse::<verirun_cli::cmd_graph::GraphFormat>() {
+            Ok(fmt) => fmt,
+            Err(error) => return fail(&error, json),
+        },
+        None => verirun_cli::cmd_graph::GraphFormat::Mermaid,
+    };
+    match verirun_cli::cmd_graph::render_graph(spec, format) {
+        Ok(outcome) => {
+            if json {
+                let edges: Vec<serde_json::Value> = outcome
+                    .edges
+                    .iter()
+                    .map(|edge| {
+                        serde_json::json!({
+                            "from": edge.from,
+                            "to": edge.to,
+                            "artifacts": edge.artifacts,
+                        })
+                    })
+                    .collect();
+                println!(
+                    "{}",
+                    serde_json::json!({
+                        "format": outcome.format.as_str(),
+                        "order": outcome.order,
+                        "edges": edges,
+                        "graph": outcome.graph,
+                    })
+                );
+            } else {
+                print!("{}", outcome.graph);
             }
             0
         }
