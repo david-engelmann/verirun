@@ -54,10 +54,16 @@ result = pipeline.run(
     inputs={"raw.txt": Path("./raw.txt")},
     jobs=4,
     pin_manifest=True,
+    events=True,
     check=True,
 )
 verirun.verify(result.manifest, cas=Path("./cas"))
+provenance = verirun.attest(result.manifest, cas=Path("./cas"), dsse=True)
+plan = pipeline.explain(cas=Path("./cas"), against=result.manifest, inputs={"raw.txt": Path("./raw.txt")})
+dag_diagram = pipeline.graph(fmt="mermaid")
 ```
+
+For inline Python steps without shell wrappers, `PipelineBuilder.add_python_script(task_id, code, inputs=..., outputs=...)` emits an isolated `python3 -I -B -c` task and automatically infers `depends_on` edges from matching declared producer `outputs` (also available explicitly via `PipelineBuilder.infer_dependencies()`).
 
 ### Hermeticity and specification rules
 

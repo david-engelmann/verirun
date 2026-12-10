@@ -601,3 +601,139 @@ fn fault_cache_record_with_wrong_artifact_bytes_reexecutes() {
     assert_eq!(warm.manifest.tasks[0].artifacts[0].bytes, 12);
     remove_tree(&root);
 }
+
+#[test]
+#[allow(
+    clippy::too_many_lines,
+    reason = "verifies cold, cached, failed, and skipped lifecycle events together"
+)]
+fn run_with_observer_emits_lifecycle_for_succeeded_cached_failed_and_skipped() {
+    let root = fresh_root("observer-events");
+    let cas_root = root.join("cas");
+    let cas = Cas::open(&cas_root).expect("store opens");
+
+    let spec_ok = format!(
+        r#"{{"tasks":[{},{}]}}"#,
+        task("prep", "printf ok > outputs/a.txt", &[], &[], &["a.txt"]),
+        task(
+            "consume",
+            "cp inputs/a.txt outputs/b.txt",
+            &["prep"],
+            &["a.txt"],
+            &["b.txt"]
+        )
+    );
+    let dag_ok = validate_run_spec(&parse(spec_ok.as_bytes()).expect("parses")).expect("valid");
+    let mut cold_events = Vec::new();
+    let cold = scheduler::run_with_observer(
+        &cas,
+        &Sha256Factory,
+        &root.join("work1"),
+        &dag_ok,
+        &BTreeMap::new(),
+        2,
+        |ev| cold_events.push(ev),
+    )
+    .expect("cold run");
+    assert_eq!(cold.exit_code, 0);
+    assert_eq!(
+        cold_events,
+        vec![
+            scheduler::RunEvent::TaskStarted {
+                task_id: "prep".to_string()
+            },
+            scheduler::RunEvent::TaskCompleted {
+                task_id: "prep".to_string(),
+                status: TaskStatus::Succeeded,
+                exit_code: Some(0),
+            },
+            scheduler::RunEvent::TaskStarted {
+                task_id: "consume".to_string()
+            },
+            scheduler::RunEvent::TaskCompleted {
+                task_id: "consume".to_string(),
+                status: TaskStatus::Succeeded,
+                exit_code: Some(0),
+            },
+        ]
+    );
+
+    let mut warm_events = Vec::new();
+    let warm = scheduler::run_with_observer(
+        &cas,
+        &Sha256Factory,
+        &root.join("work2"),
+        &dag_ok,
+        &BTreeMap::new(),
+        2,
+        |ev| warm_events.push(ev),
+    )
+    .expect("warm run");
+    assert_eq!(warm.exit_code, 0);
+    assert_eq!(
+        warm_events,
+        vec![
+            scheduler::RunEvent::TaskStarted {
+                task_id: "prep".to_string()
+            },
+            scheduler::RunEvent::TaskCompleted {
+                task_id: "prep".to_string(),
+                status: TaskStatus::Cached,
+                exit_code: Some(0),
+            },
+            scheduler::RunEvent::TaskStarted {
+                task_id: "consume".to_string()
+            },
+            scheduler::RunEvent::TaskCompleted {
+                task_id: "consume".to_string(),
+                status: TaskStatus::Cached,
+                exit_code: Some(0),
+            },
+        ]
+    );
+
+    let spec_fail = format!(
+        r#"{{"tasks":[{},{}]}}"#,
+        task("boom", "exit 7", &[], &[], &[]),
+        task(
+            "after",
+            "printf never > outputs/x.txt",
+            &["boom"],
+            &[],
+            &["x.txt"]
+        )
+    );
+    let dag_fail = validate_run_spec(&parse(spec_fail.as_bytes()).expect("parses")).expect("valid");
+    let mut fail_events = Vec::new();
+    let failed = scheduler::run_with_observer(
+        &cas,
+        &Sha256Factory,
+        &root.join("work3"),
+        &dag_fail,
+        &BTreeMap::new(),
+        2,
+        |ev| fail_events.push(ev),
+    )
+    .expect("failing run");
+    assert_eq!(failed.exit_code, 1);
+    assert_eq!(
+        fail_events,
+        vec![
+            scheduler::RunEvent::TaskStarted {
+                task_id: "boom".to_string()
+            },
+            scheduler::RunEvent::TaskCompleted {
+                task_id: "boom".to_string(),
+                status: TaskStatus::Failed,
+                exit_code: Some(7),
+            },
+            scheduler::RunEvent::TaskCompleted {
+                task_id: "after".to_string(),
+                status: TaskStatus::Skipped,
+                exit_code: None,
+            },
+        ]
+    );
+
+    remove_tree(&root);
+}

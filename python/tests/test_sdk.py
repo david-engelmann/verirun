@@ -1084,6 +1084,138 @@ class VerirunSdkTests(unittest.TestCase):
             )
             self.assertEqual(ext_forced.total_bytes, len(b"inspect me\n"))
 
+    def test_infer_dependencies_and_python_script_events_attest_explain_and_graph(
+        self,
+    ) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cas = root / "cas"
+            seed = root / "raw.json"
+            seed.write_text(json.dumps({"values": [10, 20, 30]}), encoding="utf-8")
+
+            pipeline = (
+                verirun.PipelineBuilder()
+                .add_python_script(
+                    "prepare",
+                    """
+                    import json, pathlib
+                    data = json.loads(pathlib.Path("inputs/raw.json").read_text())
+                    pathlib.Path("outputs/doubled.json").write_text(
+                        json.dumps([x * 2 for x in data["values"]])
+                    )
+                    """,
+                    inputs=["raw.json"],
+                    outputs=["doubled.json"],
+                )
+                .add_python_script(
+                    "summarize",
+                    """
+                    import json, pathlib
+                    vals = json.loads(pathlib.Path("inputs/doubled.json").read_text())
+                    pathlib.Path("outputs/total.txt").write_text(f"{sum(vals)}\\n")
+                    """,
+                    inputs=["doubled.json"],
+                    outputs=["total.txt"],
+                )
+            )
+            self.assertEqual(pipeline.tasks[1].depends_on, ("prepare",))
+            self.assertEqual(pipeline.validate(), ("prepare", "summarize"))
+
+            mmd = pipeline.graph()
+            self.assertEqual(mmd.format, "mermaid")
+            self.assertEqual(mmd.order, ("prepare", "summarize"))
+            self.assertEqual(len(mmd.edges), 1)
+            self.assertEqual(mmd.edges[0].from_task, "prepare")
+            self.assertEqual(mmd.edges[0].to_task, "summarize")
+            self.assertEqual(mmd.edges[0].artifacts, ("doubled.json",))
+
+            dot = pipeline.graph(fmt="dot")
+            self.assertTrue(dot.graph.startswith("digraph verirun {"))
+
+            cold = pipeline.run(
+                cas=cas,
+                work=root / "work-1",
+                inputs={"raw.json": seed},
+                events=True,
+                pin_manifest=True,
+                check=True,
+            )
+            self.assertEqual(len(cold.events), 4)
+            self.assertEqual(cold.events[0].event, "task_started")
+            self.assertEqual(cold.events[1].status, "succeeded")
+            self.assertEqual(
+                verirun.read_artifact(
+                    cold.manifest, "summarize", "total.txt", cas=cas
+                ),
+                b"120\n",
+            )
+
+            att = verirun.attest(cold.manifest, cas=cas)
+            self.assertEqual(att.format, "in-toto")
+            self.assertEqual(att.subject_count, 3)
+            self.assertIsNotNone(att.attestation)
+            assert att.attestation is not None
+            self.assertEqual(
+                att.attestation["_type"], "https://in-toto.io/Statement/v1"
+            )
+
+            dsse_file = root / "att.dsse.json"
+            dsse = verirun.attest(
+                cold.manifest,
+                cas=cas,
+                builder_id="https://example.org/py-sdk",
+                dsse=True,
+                output=dsse_file,
+            )
+            self.assertEqual(dsse.format, "dsse")
+            self.assertEqual(dsse.output, str(dsse_file))
+            envelope = json.loads(dsse_file.read_text(encoding="utf-8"))
+            self.assertEqual(
+                envelope["payloadType"], "application/vnd.in-toto+json"
+            )
+
+            exp_hit = pipeline.explain(
+                cas=cas, against=cold.manifest, inputs={"raw.json": seed}
+            )
+            self.assertEqual(
+                [t.disposition for t in exp_hit.tasks],
+                ["cache_hit", "cache_hit"],
+            )
+
+            seed_v2 = root / "raw-v2.json"
+            seed_v2.write_text(json.dumps({"values": [10, 25, 30]}), encoding="utf-8")
+            exp_changed = pipeline.explain(
+                cas=cas, against=cold.manifest, inputs={"raw.json": seed_v2}
+            )
+            self.assertEqual(
+                [t.disposition for t in exp_changed.tasks],
+                ["spec_or_input_changed", "upstream_changed"],
+            )
+
+    def test_manual_infer_dependencies_wires_explicit_sh_tasks(self) -> None:
+        exe, args = _shell_copy_cmd("a.txt", "b.txt")
+        builder = (
+            verirun.PipelineBuilder()
+            .add_task(
+                task_id="step1",
+                executable=exe,
+                args=args,
+                inputs=["a.txt"],
+                outputs=["b.txt"],
+            )
+            .add_task(
+                task_id="step2",
+                executable=exe,
+                args=_shell_copy_cmd("b.txt", "c.txt")[1],
+                inputs=["b.txt"],
+                outputs=["c.txt"],
+            )
+            .infer_dependencies()
+        )
+        self.assertEqual(builder.tasks[1].depends_on, ("step1",))
+        with self.assertRaises(verirun.VerirunError):
+            verirun.PipelineBuilder().add_python_script("empty", "   \n")
+
 
 if __name__ == "__main__":
     unittest.main()

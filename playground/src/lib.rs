@@ -879,8 +879,8 @@ impl DagSession {
         let mut tamper_leaf = None;
         match attack {
             "flip_artifact" => {
-                if let Some(last) = wire.last_mut() {
-                    *last ^= 0x01;
+                if let Some(offset) = find_last_nonzero_blob_payload_offset(&wire) {
+                    wire[offset] ^= 0x01;
                 }
                 tamper_leaf = latest.manifest.tasks.len().checked_sub(1);
             }
@@ -1002,6 +1002,30 @@ pub fn verify_vrb1_bytes(bytes: &[u8]) -> String {
     }
 }
 
+fn find_last_nonzero_blob_payload_offset(wire: &[u8]) -> Option<usize> {
+    let (_magic, _version, _flags, _digest, manifest_len, blob_count) = read_header_fields(wire);
+    let manifest_bytes = usize::try_from(manifest_len).ok()?;
+    let mut pos = BUNDLE_HEADER_BYTES.checked_add(manifest_bytes)?;
+    let mut last_payload: Option<usize> = None;
+    for _ in 0..blob_count {
+        let len_start = pos.checked_add(32)?;
+        let payload_start = len_start.checked_add(8)?;
+        let len_slice = wire.get(len_start..payload_start)?;
+        let mut raw_len = [0_u8; 8];
+        raw_len.copy_from_slice(len_slice);
+        let blob_len = usize::try_from(u64::from_le_bytes(raw_len)).ok()?;
+        let next_pos = payload_start.checked_add(blob_len)?;
+        if next_pos > wire.len() {
+            return None;
+        }
+        if blob_len > 0 {
+            last_payload = Some(payload_start);
+        }
+        pos = next_pos;
+    }
+    last_payload
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1080,10 +1104,20 @@ mod tests {
         let drop_ok = verify_vrb1_bytes(&raw_vrb);
         assert!(drop_ok.contains("\"verified\":true"));
 
+        let broken_offset =
+            find_last_nonzero_blob_payload_offset(&raw_vrb).expect("nonempty blob payload");
         let mut broken_vrb = raw_vrb;
-        let last = broken_vrb.len() - 1;
-        broken_vrb[last] ^= 0x01;
+        broken_vrb[broken_offset] ^= 0x01;
         let drop_bad = verify_vrb1_bytes(&broken_vrb);
         assert!(drop_bad.contains("\"exit_code\":2"));
+        assert!(drop_bad.contains("\"blob_mismatch\""));
+
+        // Fresh default preset (threshold=80) also hits blob_mismatch on flip_artifact.
+        let mut fresh = DagSession::new();
+        let flip_default = fresh.inspect_vrb1_attack("flip_artifact");
+        assert!(
+            flip_default.contains("\"blob_mismatch\""),
+            "default flip_artifact must hit blob_mismatch: {flip_default}"
+        );
     }
 }

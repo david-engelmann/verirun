@@ -120,8 +120,11 @@ assert check.verified
 Or drive the full lifecycle (run, inspect artifacts/logs, diff runs, package/verify portable `.vrb` proof bundles, and garbage-collect) from the shell with strict 4-code exit separation:
 
 ```sh
-verirun run run.json --cas ./cas --work ./work --jobs 4 --pin --json
+verirun run run.json --cas ./cas --work ./work --jobs 4 --pin --events --json
 verirun verify <manifest_digest> --cas ./cas --json
+verirun explain run.json --cas ./cas --against <manifest_digest> --json
+verirun graph run.json --format mermaid
+verirun attest <manifest_digest> --cas ./cas --dsse --output provenance.dsse.json
 verirun diff <manifest_a> <manifest_b> --cas ./cas --ignore-cache-status --json
 verirun cat <manifest_digest> --cas ./cas --task shout --artifact loud.txt
 verirun logs <manifest_digest> --cas ./cas --task shout --stream both --json
@@ -212,7 +215,7 @@ Measured on hosted Linux runners (see [`docs/PERFORMANCE.md`](https://github.com
 | [`verirun-core`](https://github.com/david-engelmann/verirun/blob/main/crates/verirun-core/README.md) | None (`std` only, `#![forbid(unsafe_code)]`) | Strict JSON parser, RFC 8785 encoder, domain-separated digest framing, Kahn DAG validator, and Merkle manifest model. |
 | [`verirun-platform`](https://github.com/david-engelmann/verirun/blob/main/crates/verirun-platform/README.md) | `libc` (Unix), `windows-sys` (Windows) | Narrow OS FFI boundary for `ProcessGroup` / Job Objects, no-follow `DirHandle`, and atomic `rename_replace`. |
 | [`verirun-store`](https://github.com/david-engelmann/verirun/blob/main/crates/verirun-store/README.md) | `sha2` | Sharded filesystem CAS, hermetic subprocess runner, deterministic Kahn worker pool, `by-exec` cache, and `gc`. |
-| [`verirun-cli`](https://github.com/david-engelmann/verirun/blob/main/crates/verirun-cli/README.md) | `clap`, `serde_json` | `verirun` binary and pipeline API (`run`, `verify`, `show`, `diff`, `cat`, `logs`, `extract`, `pin`, `unpin`, `export`, `verify-bundle`, `import`, `gc`, `completions`). |
+| [`verirun-cli`](https://github.com/david-engelmann/verirun/blob/main/crates/verirun-cli/README.md) | `clap`, `serde_json` | `verirun` binary and pipeline API (`run`, `verify`, `show`, `diff`, `explain`, `graph`, `attest`, `cat`, `logs`, `extract`, `pin`, `unpin`, `export`, `verify-bundle`, `import`, `gc`, `completions`). |
 
 ## Documentation
 

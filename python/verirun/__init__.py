@@ -12,24 +12,31 @@ import subprocess
 import sys
 import sysconfig
 import tempfile
+import textwrap
 from types import MappingProxyType
 from typing import Any, Mapping, Sequence, overload
 
 __all__ = [
     "__version__",
     "ArtifactSummary",
+    "AttestResult",
     "BundleVerifyResult",
     "DiffFieldChanges",
     "DiffResult",
+    "ExplainResult",
+    "ExplainTask",
     "ExportResult",
     "ExtractResult",
     "ExtractedFileSummary",
     "GcResult",
+    "GraphEdge",
+    "GraphResult",
     "ImportResult",
     "LogsResult",
     "ManifestSummary",
     "PinResult",
     "PipelineBuilder",
+    "RunEvent",
     "RunResult",
     "TaskDiffSummary",
     "TaskFailure",
@@ -38,12 +45,15 @@ __all__ = [
     "TaskSummary",
     "VerifyResult",
     "VerirunError",
+    "attest",
     "completions",
     "diff",
+    "explain",
     "export_bundle",
     "extract",
     "find_binary",
     "gc",
+    "graph",
     "import_bundle",
     "pin",
     "read_artifact",
@@ -512,6 +522,88 @@ class PipelineBuilder:
         self._tasks.append(spec)
         return self
 
+    def infer_dependencies(self) -> PipelineBuilder:
+        """Populate ``depends_on`` edges automatically from producer ``outputs`` matching consumer ``inputs``."""
+        output_owners: dict[str, str] = {}
+        for task in self._tasks:
+            for raw_out in task.outputs:
+                try:
+                    norm_out = _validate_relative_path(
+                        raw_out, task_id=task.task_id, field_name="output"
+                    )
+                except VerirunError:
+                    continue
+                output_owners.setdefault(norm_out, task.task_id)
+
+        updated: list[TaskSpec] = []
+        for task in self._tasks:
+            deps = set(task.depends_on)
+            for raw_in in task.inputs:
+                try:
+                    norm_in = _validate_relative_path(
+                        raw_in, task_id=task.task_id, field_name="input"
+                    )
+                except VerirunError:
+                    continue
+                producer = output_owners.get(norm_in)
+                if producer is not None and producer != task.task_id:
+                    deps.add(producer)
+            updated.append(
+                TaskSpec(
+                    task_id=task.task_id,
+                    executable=task.executable,
+                    args=task.args,
+                    env=task.env,
+                    inputs=task.inputs,
+                    outputs=task.outputs,
+                    depends_on=tuple(sorted(deps)),
+                    timeout_ms=task.timeout_ms,
+                )
+            )
+        self._tasks = updated
+        return self
+
+    def add_python_script(
+        self,
+        task_id: str,
+        code: str,
+        *,
+        inputs: Sequence[str] = (),
+        outputs: Sequence[str] = (),
+        depends_on: Sequence[str] = (),
+        env: Mapping[str, str] | None = None,
+        timeout_ms: int | None = None,
+        python_executable: str | None = None,
+        auto_depends: bool = True,
+    ) -> PipelineBuilder:
+        """Append an isolated ``python -I -B -c`` task and return ``self``.
+
+        When ``auto_depends`` is True (default), declared ``inputs`` matching
+        earlier tasks' declared ``outputs`` are wired into ``depends_on``
+        automatically alongside any explicit ``depends_on`` entries.
+        """
+        if not isinstance(code, str) or not code.strip():
+            raise _invalid_spec(f"task {task_id!r} python script must not be blank")
+        exe = (
+            python_executable
+            if python_executable is not None
+            else ("python" if os.name == "nt" else "python3")
+        )
+        script = textwrap.dedent(code).lstrip("\n")
+        self.add_task(
+            task_id=task_id,
+            executable=exe,
+            args=("-I", "-B", "-c", script),
+            env=env,
+            inputs=inputs,
+            outputs=outputs,
+            depends_on=depends_on,
+            timeout_ms=timeout_ms,
+        )
+        if auto_depends:
+            self.infer_dependencies()
+        return self
+
     def validate(self) -> tuple[str, ...]:
         """Validate the task graph upfront and return deterministic topological order."""
         if not self._tasks:
@@ -698,6 +790,7 @@ class PipelineBuilder:
         jobs: int | None = None,
         pin_manifest: bool = False,
         seed: int | None = None,
+        events: bool = False,
         check: bool = False,
         binary: PathInput | None = None,
     ) -> RunResult:
@@ -713,7 +806,44 @@ class PipelineBuilder:
                 jobs=jobs,
                 pin_manifest=pin_manifest,
                 seed=seed,
+                events=events,
                 check=check,
+                binary=binary,
+            )
+
+    def explain(
+        self,
+        *,
+        cas: PathInput,
+        against: str,
+        inputs: Mapping[str, PathInput] | None = None,
+        binary: PathInput | None = None,
+    ) -> ExplainResult:
+        """Validate, materialize a temporary spec file, and run ``verirun explain``."""
+        self.validate()
+        with tempfile.TemporaryDirectory(prefix="verirun-spec-") as tmp_dir:
+            spec_path = self.write(Path(tmp_dir) / "pipeline.json")
+            return explain(
+                spec_path,
+                cas=cas,
+                against=against,
+                inputs=inputs,
+                binary=binary,
+            )
+
+    def graph(
+        self,
+        *,
+        fmt: str = "mermaid",
+        binary: PathInput | None = None,
+    ) -> GraphResult:
+        """Validate, materialize a temporary spec file, and run ``verirun graph``."""
+        self.validate()
+        with tempfile.TemporaryDirectory(prefix="verirun-spec-") as tmp_dir:
+            spec_path = self.write(Path(tmp_dir) / "pipeline.json")
+            return graph(
+                spec_path,
+                fmt=fmt,
                 binary=binary,
             )
 
@@ -736,6 +866,16 @@ class TaskFailure:
 
 
 @dataclass(frozen=True, slots=True)
+class RunEvent:
+    """One scheduler lifecycle event emitted when ``events=True``."""
+
+    event: str
+    task_id: str
+    status: str | None = None
+    exit_code: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class RunResult:
     """Outcome of ``verirun run --json``."""
 
@@ -744,6 +884,7 @@ class RunResult:
     pinned: bool
     tasks: tuple[TaskSummary, ...]
     failures: tuple[TaskFailure, ...]
+    events: tuple[RunEvent, ...] = ()
 
     @property
     def passed(self) -> bool:
@@ -922,6 +1063,57 @@ class ExtractResult:
     total_bytes: int
 
 
+@dataclass(frozen=True, slots=True)
+class AttestResult:
+    """Outcome of ``verirun.attest``."""
+
+    manifest: str
+    format: str
+    builder_id: str
+    subject_count: int
+    attestation: Mapping[str, Any] | None = None
+    output: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class ExplainTask:
+    """Predicted cache disposition for one task returned by ``verirun.explain``."""
+
+    task_id: str
+    disposition: str
+    reason: str
+    predicted_exec_digest: str | None
+    baseline_exec_digest: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class ExplainResult:
+    """Outcome of ``verirun.explain``."""
+
+    against: str
+    tasks: tuple[ExplainTask, ...]
+    removed_tasks: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class GraphEdge:
+    """One directed dependency edge returned by ``verirun.graph``."""
+
+    from_task: str
+    to_task: str
+    artifacts: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class GraphResult:
+    """Outcome of ``verirun.graph``."""
+
+    format: str
+    order: tuple[str, ...]
+    edges: tuple[GraphEdge, ...]
+    graph: str
+
+
 def _is_executable_file(candidate: Path) -> bool:
     """True when ``candidate`` is a file this process can execute."""
     return candidate.is_file() and os.access(candidate, os.X_OK)
@@ -1092,12 +1284,12 @@ def _invoke_bytes(
     return proc.stdout
 
 
-def _invoke_json(
+def _invoke_json_with_stderr(
     args: Sequence[str],
     *,
     allowed_codes: tuple[int, ...] = (0,),
     binary: PathInput | None = None,
-) -> tuple[dict[str, Any], int]:
+) -> tuple[dict[str, Any], int, str]:
     exe = find_binary(binary)
     returncode, stdout_text, stderr_text = _run_binary(exe, args)
     payload: dict[str, Any] | None = None
@@ -1130,6 +1322,18 @@ def _invoke_json(
             "verirun did not return a JSON object",
             exit_code=returncode or 3,
         )
+    return payload, returncode, stderr_text
+
+
+def _invoke_json(
+    args: Sequence[str],
+    *,
+    allowed_codes: tuple[int, ...] = (0,),
+    binary: PathInput | None = None,
+) -> tuple[dict[str, Any], int]:
+    payload, returncode, _ = _invoke_json_with_stderr(
+        args, allowed_codes=allowed_codes, binary=binary
+    )
     return payload, returncode
 
 
@@ -1214,6 +1418,33 @@ def _validate_count(
     return value
 
 
+def _parse_run_events(stderr_text: str) -> tuple[RunEvent, ...]:
+    events: list[RunEvent] = []
+    for line in stderr_text.splitlines():
+        stripped = line.strip()
+        if not stripped.startswith("{"):
+            continue
+        try:
+            row = json.loads(stripped)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(row, dict) and row.get("event") in {
+            "task_started",
+            "task_completed",
+        }:
+            events.append(
+                RunEvent(
+                    event=str(row["event"]),
+                    task_id=str(row["task_id"]),
+                    status=(
+                        str(row["status"]) if row.get("status") is not None else None
+                    ),
+                    exit_code=row.get("exit_code"),
+                )
+            )
+    return tuple(events)
+
+
 def run(
     run_file: PathInput,
     *,
@@ -1223,6 +1454,7 @@ def run(
     jobs: int | None = None,
     pin_manifest: bool = False,
     seed: int | None = None,
+    events: bool = False,
     check: bool = False,
     binary: PathInput | None = None,
 ) -> RunResult:
@@ -1252,10 +1484,14 @@ def run(
         cmd.extend(["--jobs", str(jobs)])
     if pin_manifest:
         cmd.append("--pin")
+    if events:
+        cmd.append("--events")
     if inputs:
         for rel_path, host_file in inputs.items():
             cmd.extend(["--input", f"{rel_path}={os.fspath(host_file)}"])
-    data, code = _invoke_json(cmd, allowed_codes=(0, 1), binary=binary)
+    data, code, stderr_text = _invoke_json_with_stderr(
+        cmd, allowed_codes=(0, 1), binary=binary
+    )
     tasks = tuple(
         TaskSummary(
             task_id=row["task_id"],
@@ -1268,12 +1504,14 @@ def run(
         TaskFailure(task_id=row["task_id"], detail=row["detail"])
         for row in data.get("failures", ())
     )
+    parsed_events = _parse_run_events(stderr_text) if events else ()
     result = RunResult(
         manifest=str(data["manifest"]),
         exit_code=int(data.get("exit_code", code)),
         pinned=bool(data.get("pinned", False)),
         tasks=tasks,
         failures=failures,
+        events=parsed_events,
     )
     if check:
         result.raise_for_failures()
@@ -1289,6 +1527,7 @@ def run_tasks(
     jobs: int | None = None,
     pin_manifest: bool = False,
     seed: int | None = None,
+    events: bool = False,
     check: bool = False,
     binary: PathInput | None = None,
 ) -> RunResult:
@@ -1300,6 +1539,7 @@ def run_tasks(
         jobs=jobs,
         pin_manifest=pin_manifest,
         seed=seed,
+        events=events,
         check=check,
         binary=binary,
     )
@@ -1670,4 +1910,105 @@ def extract(
         out_dir=str(data["out_dir"]),
         extracted_files=files,
         total_bytes=int(data["total_bytes"]),
+    )
+
+
+def attest(
+    digest: str,
+    *,
+    cas: PathInput,
+    builder_id: str | None = None,
+    dsse: bool = False,
+    output: PathInput | None = None,
+    binary: PathInput | None = None,
+) -> AttestResult:
+    """Emit an in-toto Statement v1 or DSSE SLSA Provenance v1.0 attestation."""
+    cmd = ["attest", digest, "--cas", os.fspath(cas), "--json"]
+    if builder_id is not None:
+        cmd.extend(["--builder-id", builder_id])
+    if dsse:
+        cmd.append("--dsse")
+    if output is not None:
+        cmd.extend(["--output", os.fspath(output)])
+    data, _ = _invoke_json(cmd, allowed_codes=(0,), binary=binary)
+    return AttestResult(
+        manifest=str(data["manifest"]),
+        format=str(data["format"]),
+        builder_id=str(data["builder_id"]),
+        subject_count=int(data["subject_count"]),
+        attestation=data.get("attestation"),
+        output=data.get("output"),
+    )
+
+
+def explain(
+    run_file: PathInput,
+    *,
+    cas: PathInput,
+    against: str,
+    inputs: Mapping[str, PathInput] | None = None,
+    binary: PathInput | None = None,
+) -> ExplainResult:
+    """Explain cache hits and rebuild causes against a baseline manifest."""
+    if inputs:
+        for rel_path in inputs:
+            _validate_input_key(rel_path)
+    cmd = [
+        "explain",
+        os.fspath(run_file),
+        "--cas",
+        os.fspath(cas),
+        "--against",
+        against,
+        "--json",
+    ]
+    if inputs:
+        for rel_path, host_file in inputs.items():
+            cmd.extend(["--input", f"{rel_path}={os.fspath(host_file)}"])
+    data, _ = _invoke_json(cmd, allowed_codes=(0,), binary=binary)
+    tasks = tuple(
+        ExplainTask(
+            task_id=str(row["task_id"]),
+            disposition=str(row["disposition"]),
+            reason=str(row["reason"]),
+            predicted_exec_digest=row.get("predicted_exec_digest"),
+            baseline_exec_digest=row.get("baseline_exec_digest"),
+        )
+        for row in data.get("tasks", ())
+    )
+    removed = tuple(str(name) for name in data.get("removed_tasks", ()))
+    return ExplainResult(
+        against=str(data["against"]),
+        tasks=tasks,
+        removed_tasks=removed,
+    )
+
+
+def graph(
+    run_file: PathInput,
+    *,
+    fmt: str = "mermaid",
+    binary: PathInput | None = None,
+) -> GraphResult:
+    """Render a validated run file DAG as Mermaid or Graphviz DOT."""
+    if not isinstance(fmt, str):
+        raise _invalid_spec("'fmt' must be a string")
+    data, _ = _invoke_json(
+        ["graph", os.fspath(run_file), "--format", fmt, "--json"],
+        allowed_codes=(0,),
+        binary=binary,
+    )
+    edges = tuple(
+        GraphEdge(
+            from_task=str(edge["from"]),
+            to_task=str(edge["to"]),
+            artifacts=tuple(str(item) for item in edge.get("artifacts", ())),
+        )
+        for edge in data.get("edges", ())
+    )
+    return GraphResult(
+        format=str(data["format"]),
+        order=tuple(str(item) for item in data.get("order", ())),
+        edges=edges,
+        graph=str(data["graph"]),
     )
