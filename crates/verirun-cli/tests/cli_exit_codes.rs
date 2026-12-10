@@ -895,6 +895,26 @@ fn fault_verify_and_show_refuse_a_missing_store() {
     );
     let output = invoke(&["show", &digest, "--cas", cas_arg]);
     assert_eq!(code(&output), 2, "missing store show: {}", stderr(&output));
+    for sub in [
+        vec!["diff", &digest, &digest, "--cas", cas_arg, "--json"],
+        vec!["pin", &digest, "--cas", cas_arg, "--json"],
+        vec!["unpin", &digest, "--cas", cas_arg, "--json"],
+        vec!["gc", "--cas", cas_arg, "--dry-run", "--json"],
+        vec!["cat", &digest, "--cas", cas_arg],
+        vec!["logs", &digest, "--cas", cas_arg, "--task", "a", "--json"],
+        vec![
+            "extract",
+            &digest,
+            "--cas",
+            cas_arg,
+            "--out",
+            dir.join("out").to_str().expect("utf8"),
+            "--json",
+        ],
+    ] {
+        let out = invoke(&sub);
+        assert_eq!(code(&out), 2, "missing store {:?}: {}", sub, stderr(&out));
+    }
     assert!(!cas.exists(), "the refused commands created no store");
     remove_tree(&dir);
 }

@@ -190,3 +190,109 @@ fn export_verify_bundle_and_import_across_stores_with_pin_and_tamper_isolation()
 
     remove_tree(&root);
 }
+
+#[test]
+fn imported_bundle_hydrates_by_exec_cache_and_streams_large_blob() {
+    let root = temp_dir("hydrate-large");
+    let cas_src = root.join("cas-src");
+    let work_src = root.join("work-src");
+    let cas_dst = root.join("cas-dst");
+    let work_dst = root.join("work-dst");
+    let spec = root.join("spec.json");
+    let bundle = root.join("large.vrb");
+
+    let input_blob = root.join("src-blob.bin");
+    std::fs::write(&input_blob, vec![b'X'; 300 * 1024]).expect("write large input blob");
+
+    #[cfg(windows)]
+    let (executable, args) = (
+        "cmd",
+        vec!["/C", "copy /B inputs\\seed.bin outputs\\blob.bin"],
+    );
+    #[cfg(not(windows))]
+    let (executable, args) = ("sh", vec!["-c", "cp inputs/seed.bin outputs/blob.bin"]);
+    let spec_json = serde_json::json!({
+        "tasks": [
+            {
+                "task_id": "gen_blob",
+                "executable": executable,
+                "args": args,
+                "env": {},
+                "inputs": ["seed.bin"],
+                "outputs": ["blob.bin"],
+                "depends_on": [],
+                "timeout_ms": 10_000
+            }
+        ]
+    });
+    std::fs::write(&spec, serde_json::to_vec(&spec_json).expect("json")).expect("write spec");
+
+    let input_binding = format!("seed.bin={}", input_blob.display());
+    let cold = invoke(&[
+        "run",
+        spec.to_str().unwrap(),
+        "--cas",
+        cas_src.to_str().unwrap(),
+        "--work",
+        work_src.to_str().unwrap(),
+        "--input",
+        &input_binding,
+        "--json",
+    ]);
+    assert_eq!(
+        cold.status.code(),
+        Some(0),
+        "cold run failed: {}",
+        String::from_utf8_lossy(&cold.stderr)
+    );
+    let cold_json: serde_json::Value = serde_json::from_slice(&cold.stdout).expect("cold json");
+    let manifest_digest = cold_json["manifest"].as_str().expect("manifest digest");
+
+    let exp = invoke(&[
+        "export",
+        manifest_digest,
+        "--cas",
+        cas_src.to_str().unwrap(),
+        "--output",
+        bundle.to_str().unwrap(),
+        "--json",
+    ]);
+    assert_eq!(exp.status.code(), Some(0));
+    let leftovers: Vec<_> = std::fs::read_dir(&root)
+        .unwrap()
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().contains(".tmp"))
+        .collect();
+    assert!(
+        leftovers.is_empty(),
+        "export left temp files: {leftovers:?}"
+    );
+
+    let imp = invoke(&[
+        "import",
+        bundle.to_str().unwrap(),
+        "--cas",
+        cas_dst.to_str().unwrap(),
+        "--pin",
+        "--json",
+    ]);
+    assert_eq!(imp.status.code(), Some(0));
+
+    // Re-running the same spec in cas_dst must hit the hydrated by-exec cache cleanly.
+    let rerun = invoke(&[
+        "run",
+        spec.to_str().unwrap(),
+        "--cas",
+        cas_dst.to_str().unwrap(),
+        "--work",
+        work_dst.to_str().unwrap(),
+        "--input",
+        &input_binding,
+        "--json",
+    ]);
+    assert_eq!(rerun.status.code(), Some(0));
+    let rerun_json: serde_json::Value = serde_json::from_slice(&rerun.stdout).expect("rerun json");
+    assert_eq!(rerun_json["tasks"][0]["status"], "cached");
+
+    remove_tree(&root);
+}

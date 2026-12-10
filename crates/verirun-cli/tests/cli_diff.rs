@@ -224,3 +224,109 @@ fn fault_diff_semantics_table() {
 
     remove_tree(&dir);
 }
+
+#[test]
+fn diff_ignore_cache_status_and_artifact_delta_details() {
+    let dir = fresh_dir("ignore-cache");
+    let spec_path = dir.join("spec.json");
+    let cas_arg = dir.join("cas").to_str().expect("utf8").to_string();
+    let work_a = dir.join("work-a");
+    let work_b = dir.join("work-b");
+
+    let spec = serde_json::json!({
+        "tasks": [
+            {
+                "task_id": "step",
+                "executable": "sh",
+                "args": ["-c", "printf hello > outputs/out.txt"],
+                "env": {},
+                "inputs": [],
+                "outputs": ["out.txt"],
+                "depends_on": []
+            }
+        ]
+    });
+    fs::write(&spec_path, serde_json::to_vec(&spec).expect("json")).expect("write spec");
+
+    let cold = invoke(&[
+        "run",
+        spec_path.to_str().expect("utf8"),
+        "--cas",
+        &cas_arg,
+        "--work",
+        work_a.to_str().expect("utf8"),
+        "--json",
+    ]);
+    assert_eq!(code(&cold), 0);
+    let cold_manifest = serde_json::from_slice::<serde_json::Value>(&cold.stdout)
+        .expect("cold json")["manifest"]
+        .as_str()
+        .expect("manifest")
+        .to_string();
+
+    let warm = invoke(&[
+        "run",
+        spec_path.to_str().expect("utf8"),
+        "--cas",
+        &cas_arg,
+        "--work",
+        work_b.to_str().expect("utf8"),
+        "--json",
+    ]);
+    assert_eq!(code(&warm), 0);
+    let warm_manifest = serde_json::from_slice::<serde_json::Value>(&warm.stdout)
+        .expect("warm json")["manifest"]
+        .as_str()
+        .expect("manifest")
+        .to_string();
+
+    // Without flag: status differs (succeeded vs cached) -> exit 1.
+    let raw_diff = invoke(&["diff", &cold_manifest, &warm_manifest, "--cas", &cas_arg]);
+    assert_eq!(code(&raw_diff), 1);
+    assert!(stdout(&raw_diff).contains("status: succeeded -> cached"));
+
+    // With --ignore-cache-status: equivalent -> exit 0.
+    let ign_diff = invoke(&[
+        "diff",
+        &cold_manifest,
+        &warm_manifest,
+        "--cas",
+        &cas_arg,
+        "--ignore-cache-status",
+        "--json",
+    ]);
+    assert_eq!(code(&ign_diff), 0);
+    let ign_json: serde_json::Value = serde_json::from_slice(&ign_diff.stdout).expect("json");
+    assert_eq!(ign_json["equivalent"], true);
+
+    // Content change: artifact delta reports path + byte delta in JSON and text.
+    let changed_manifest = run_spec(
+        &dir,
+        &[task(
+            "step",
+            "printf helloworld > outputs/out.txt",
+            &["out.txt"],
+        )],
+    );
+    let art_diff = invoke(&[
+        "diff",
+        &cold_manifest,
+        &changed_manifest,
+        "--cas",
+        &cas_arg,
+        "--json",
+    ]);
+    assert_eq!(code(&art_diff), 1);
+    let art_json: serde_json::Value = serde_json::from_slice(&art_diff.stdout).expect("json");
+    assert_eq!(art_json["differences"][0]["exec_digest"]["changed"], true);
+    assert_eq!(
+        art_json["differences"][0]["artifact_deltas"][0]["path"],
+        "out.txt"
+    );
+    assert_eq!(
+        art_json["differences"][0]["artifact_deltas"][0]["byte_delta"],
+        5
+    );
+
+    remove_tree(&dir);
+}

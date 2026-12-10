@@ -21,8 +21,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::UNIX_EPOCH;
 
 use verirun_core::cas::{
-    PutPhase, STREAM_BUFFER_BYTES, object_relative_path, pin_relative_path, temp_file_name_known,
-    temp_file_name_stream,
+    PutPhase, STREAM_BUFFER_BYTES, by_exec_relative_path, object_relative_path, pin_relative_path,
+    temp_file_name_known, temp_file_name_stream,
 };
 use verirun_core::digest::{Digest, DomainTag, begin, hash_bytes};
 use verirun_platform::rename_replace;
@@ -761,5 +761,213 @@ impl Cas {
             });
         }
         Ok(total)
+    }
+
+    /// Streams and verifies an object into a destination path atomically via a
+    /// sibling temporary file, setting the executable mode bit on Unix when
+    /// requested.
+    ///
+    /// If verification or writing fails, any temporary file is removed and
+    /// `dest` is left untouched.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`StoreError`] when reading, verifying, creating directories,
+    /// writing, or renaming fails.
+    pub fn copy_to_file(
+        &self,
+        digest: &Digest,
+        dest: &Path,
+        executable: bool,
+    ) -> Result<u64, StoreError> {
+        if let Some(parent) = dest.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent)
+                .map_err(|err| io_error(parent, StoreStep::CreateLayout, err))?;
+        }
+        let file_name = dest.file_name().and_then(|n| n.to_str()).unwrap_or("blob");
+        let tmp = dest.with_file_name(format!(
+            ".{file_name}.verirun.{}-{}-{:016x}.tmp",
+            std::process::id(),
+            TEMP_COUNTER.fetch_add(1, Ordering::Relaxed),
+            process_nonce()
+        ));
+        let write_res = (|| -> Result<u64, StoreError> {
+            let file =
+                File::create_new(&tmp).map_err(|err| io_error(&tmp, StoreStep::CreateTemp, err))?;
+            let mut writer = std::io::BufWriter::with_capacity(STREAM_BUFFER_BYTES, file);
+            let written = self.copy_to(digest, &mut writer)?;
+            writer
+                .flush()
+                .map_err(|err| io_error(&tmp, StoreStep::WriteDestination, err))?;
+            drop(writer);
+            #[cfg(unix)]
+            if executable {
+                use std::os::unix::fs::PermissionsExt;
+                let mut perms = std::fs::metadata(&tmp)
+                    .map_err(|err| io_error(&tmp, StoreStep::SetReadOnly, err))?
+                    .permissions();
+                perms.set_mode(0o755);
+                std::fs::set_permissions(&tmp, perms)
+                    .map_err(|err| io_error(&tmp, StoreStep::SetReadOnly, err))?;
+            }
+            #[cfg(not(unix))]
+            let _ = executable;
+            rename_replace(&tmp, dest).map_err(|err| io_error(dest, StoreStep::Rename, err))?;
+            Ok(written)
+        })();
+        if write_res.is_err() {
+            let _ = std::fs::remove_file(&tmp);
+        }
+        write_res
+    }
+
+    /// Streams bytes from `reader` verifying that its framed `DomainTag::Blob`
+    /// SHA-256 digest matches `expected` before publishing the object into the CAS.
+    ///
+    /// If the digest mismatches, the temporary file is removed and
+    /// [`StoreError::Integrity`] is returned without altering `objects/`.
+    pub(crate) fn put_verified_stream(
+        &self,
+        expected: &Digest,
+        mut reader: impl Read,
+    ) -> Result<u64, StoreError> {
+        let mut buffer = vec![0_u8; STREAM_BUFFER_BYTES];
+        if self.contains(expected) {
+            let mut hasher = begin(&self.factory, DomainTag::Blob);
+            let mut total: u64 = 0;
+            loop {
+                let read = loop {
+                    match reader.read(&mut buffer) {
+                        Ok(read) => break read,
+                        Err(err) if err.kind() == std::io::ErrorKind::Interrupted => {}
+                        Err(err) => {
+                            return Err(io_error(
+                                &self.object_path(expected),
+                                StoreStep::ReadSource,
+                                err,
+                            ));
+                        }
+                    }
+                };
+                if read == 0 {
+                    break;
+                }
+                hasher.update(&buffer[..read]);
+                total += read as u64;
+            }
+            let actual = hasher.finalize();
+            if actual != *expected {
+                return Err(StoreError::Integrity {
+                    expected: *expected,
+                    actual,
+                    path: self.object_path(expected),
+                });
+            }
+            let destination = self.object_path(expected);
+            let shard_dir = destination
+                .parent()
+                .expect("an object path always has a shard parent");
+            sync_directory(shard_dir, StoreStep::SyncShard)?;
+            sync_directory(&self.root.join("objects"), StoreStep::SyncObjects)?;
+            return Ok(total);
+        }
+
+        let temp_path = self.fresh_temp_path(&temp_file_name_known(
+            expected,
+            std::process::id(),
+            WORKER_ID,
+            TEMP_COUNTER.fetch_add(1, Ordering::SeqCst),
+            process_nonce(),
+        ));
+        let mut file = File::create_new(&temp_path)
+            .map_err(|err| io_error(&temp_path, StoreStep::CreateTemp, err))?;
+        let mut hasher = begin(&self.factory, DomainTag::Blob);
+        let mut total: u64 = 0;
+        loop {
+            let read = loop {
+                match reader.read(&mut buffer) {
+                    Ok(read) => break read,
+                    Err(err) if err.kind() == std::io::ErrorKind::Interrupted => {}
+                    Err(err) => {
+                        drop(file);
+                        let _ = std::fs::remove_file(&temp_path);
+                        return Err(io_error(&temp_path, StoreStep::ReadSource, err));
+                    }
+                }
+            };
+            if read == 0 {
+                break;
+            }
+            hasher.update(&buffer[..read]);
+            if let Err(err) = file.write_all(&buffer[..read]) {
+                drop(file);
+                let _ = std::fs::remove_file(&temp_path);
+                return Err(io_error(&temp_path, StoreStep::Write, err));
+            }
+            total += read as u64;
+        }
+        let actual = hasher.finalize();
+        if actual != *expected {
+            drop(file);
+            let _ = std::fs::remove_file(&temp_path);
+            return Err(StoreError::Integrity {
+                expected: *expected,
+                actual,
+                path: self.object_path(expected),
+            });
+        }
+        self.finish_put(file, &temp_path, expected, &mut NoopObserver)?;
+        Ok(total)
+    }
+
+    /// Publishes an execution-cache index entry pointing `exec_digest` to a
+    /// canonical `TaskRecord` blob written via the 4-step put protocol.
+    pub(crate) fn write_by_exec_entry(
+        &self,
+        exec_digest: &Digest,
+        record_bytes: &[u8],
+    ) -> Result<(), StoreError> {
+        static BY_EXEC_COUNTER: AtomicU64 = AtomicU64::new(0);
+        let record_digest = self.put_bytes(record_bytes)?;
+        let entry_path = self.root.join(by_exec_relative_path(exec_digest));
+        let shard = entry_path
+            .parent()
+            .expect("a by-exec entry path has a shard parent")
+            .to_path_buf();
+        let shard_created = match std::fs::create_dir(&shard) {
+            Ok(()) => true,
+            Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => false,
+            Err(source) => return Err(io_error(&shard, StoreStep::CreateShard, source)),
+        };
+        let unique = BY_EXEC_COUNTER.fetch_add(1, Ordering::SeqCst);
+        let nonce = process_nonce();
+        let temp_path = self.root.join("tmp").join(format!(
+            "by-exec-{}-{}-{unique}-{nonce:016x}.tmp",
+            std::process::id(),
+            exec_digest
+        ));
+        let write_temp = |temp: &Path| -> Result<(), StoreError> {
+            let mut file = File::create_new(temp)
+                .map_err(|source| io_error(temp, StoreStep::CreateTemp, source))?;
+            file.write_all(record_digest.to_hex().as_bytes())
+                .map_err(|source| io_error(temp, StoreStep::Write, source))?;
+            file.sync_all()
+                .map_err(|source| io_error(temp, StoreStep::SyncFile, source))?;
+            Ok(())
+        };
+        if let Err(err) = write_temp(&temp_path) {
+            let _ = std::fs::remove_file(&temp_path);
+            return Err(err);
+        }
+        rename_replace(&temp_path, &entry_path)
+            .map_err(|source| io_error(&entry_path, StoreStep::Rename, source))?;
+        sync_directory(&shard, StoreStep::SyncShard)?;
+        if shard_created {
+            let by_exec = self.root.join("by-exec");
+            sync_directory(&by_exec, StoreStep::SyncByExec)?;
+        }
+        Ok(())
     }
 }

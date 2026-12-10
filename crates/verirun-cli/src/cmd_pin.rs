@@ -29,7 +29,7 @@ use crate::{CliError, verify_manifest};
 ///
 /// Never panics in the implementation.
 pub fn pin(cas_root: &Path, digest: &Digest) -> Result<Manifest, CliError> {
-    let cas = Cas::open(cas_root).map_err(|source| CliError::Store { source })?;
+    let cas = Cas::open_existing(cas_root).map_err(|source| CliError::Store { source })?;
     let manifest = verify_manifest(&cas, digest).map_err(|source| CliError::Verify { source })?;
     cas.pin_manifest(digest)
         .map_err(|source| CliError::Store { source })?;

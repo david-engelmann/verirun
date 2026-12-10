@@ -20,6 +20,7 @@ published_pages=(
   "TUTORIAL"
   "ARCHITECTURE"
   "INVARIANTS"
+  "PERFORMANCE"
   "FAQ"
   "COMPARISON"
 )

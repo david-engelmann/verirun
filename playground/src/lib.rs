@@ -1,5 +1,10 @@
-//! WebAssembly playground over `verirun-core` (RFC 8785 JCS canonicalization,
-//! domain-separated SHA-256 framing, Merkle tree rendering, and `VRB1` tamper checks).
+//! Pure-Rust WebAssembly workbench over `verirun-core` powering the interactive
+//! 3-tab browser playground:
+//! 1. Virtual 3-task DAG, verified `by-exec` cache, host-noise invariance, `diff`,
+//!    and upfront `exit 3` spec validation.
+//! 2. Portable `"VRB1"` wire inspector, 5-class tamper lab, `.vrb` download, and
+//!    client-side offline drag-and-drop `.vrb` verifier.
+//! 3. Strict RFC 8785 (JCS) parser + Pattern S SHA-256 verifier.
 
 #![forbid(unsafe_code)]
 
@@ -7,15 +12,24 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use sha2::Digest as _;
-use verirun_core::bundle::{encode_bundle, verify_bundle_bytes};
-use verirun_core::canonical;
-use verirun_core::digest::{
-    Digest, DomainTag, HasherFactory, StreamingHasher, TaskStatus, hash_bytes, node_digest,
+use verirun_core::bundle::{
+    BUNDLE_HEADER_BYTES, encode_bundle, manifest_blob_references, verify_bundle_bytes,
 };
-use verirun_core::manifest::{ArtifactRecord, Manifest, TaskRecord};
+use verirun_core::canonical;
+use verirun_core::dag::validate_run_spec;
+use verirun_core::digest::{
+    Digest, DomainTag, HasherFactory, StreamingHasher, TaskStatus, env_digest, exec_digest,
+    hash_bytes, input_digest, node_digest,
+};
+use verirun_core::manifest::{
+    ArtifactRecord, DiffOptions, Manifest, TaskDiffDetail, TaskDifference, TaskRecord,
+    diff_task_details,
+};
 use verirun_core::parse::parse;
 use verirun_core::value::Value;
 use wasm_bindgen::prelude::*;
+
+const FIXED_ENV: [(&str, &str); 3] = [("LC_ALL", "C"), ("SOURCE_DATE_EPOCH", "0"), ("TZ", "UTC")];
 
 struct WasmHasher(sha2::Sha256);
 
@@ -50,6 +64,20 @@ fn escape_json(raw: &str) -> String {
             c if (c as u32) < 0x20 => {
                 let _ = write!(out, "\\u{:04x}", c as u32);
             }
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+fn escape_xml(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for ch in raw.chars() {
+        match ch {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
             c => out.push(c),
         }
     }
@@ -91,6 +119,71 @@ pub fn inspect_canonical_json(input_a: &str, input_b: &str) -> String {
     )
 }
 
+/// Validate a JSON run specification via `verirun_core::parse` + `validate_run_spec`,
+/// returning structured topological order or exact exit-3 rejection diagnostic.
+#[must_use]
+#[wasm_bindgen]
+pub fn validate_spec_json(spec_json: &str) -> String {
+    let parsed = match parse(spec_json.as_bytes()) {
+        Ok(v) => v,
+        Err(err) => {
+            return format!(
+                "{{\"ok\":false,\"exit_code\":3,\"kind\":\"parse_error\",\"error\":\"{}\",\"order\":[]}}",
+                escape_json(&err.to_string())
+            );
+        }
+    };
+    match validate_run_spec(&parsed) {
+        Ok(dag) => {
+            let mut order_json = String::from("[");
+            for (idx, tid) in dag.order.iter().enumerate() {
+                if idx > 0 {
+                    order_json.push(',');
+                }
+                let _ = write!(order_json, "\"{}\"", escape_json(tid));
+            }
+            order_json.push(']');
+            format!("{{\"ok\":true,\"exit_code\":0,\"order\":{order_json},\"error\":\"\"}}")
+        }
+        Err(err) => format!(
+            "{{\"ok\":false,\"exit_code\":3,\"kind\":\"dag_error\",\"error\":\"{}\",\"order\":[]}}",
+            escape_json(&err.to_string())
+        ),
+    }
+}
+
+/// Return a curated malformed spec JSON for Tab 1's hostile-spec preset buttons.
+#[must_use]
+#[wasm_bindgen]
+pub fn hostile_spec_preset(kind: &str) -> String {
+    match kind {
+        "cycle" => r#"{"tasks":[
+  {"task_id":"prepare_dataset","executable":"sh","args":["-c","true"],"env":{},"inputs":[],"outputs":["clean.csv"],"depends_on":["summarize_report"]},
+  {"task_id":"summarize_report","executable":"sh","args":["-c","true"],"env":{},"inputs":["clean.csv"],"outputs":["report.json"],"depends_on":["prepare_dataset"]}
+]}"#
+        .to_string(),
+        "duplicate_output" => r#"{"tasks":[
+  {"task_id":"branch_a","executable":"sh","args":["-c","true"],"env":{},"inputs":[],"outputs":["scores.json"],"depends_on":[]},
+  {"task_id":"branch_b","executable":"sh","args":["-c","true"],"env":{},"inputs":[],"outputs":["./scores.json"],"depends_on":[]}
+]}"#
+        .to_string(),
+        "reserved_env" => r#"{"tasks":[
+  {"task_id":"prepare_dataset","executable":"sh","args":["-c","true"],"env":{"Path":"/usr/local/bin"},"inputs":[],"outputs":["clean.csv"],"depends_on":[]}
+]}"#
+        .to_string(),
+        "path_escape" => r#"{"tasks":[
+  {"task_id":"score_candidates","executable":"sh","args":["-c","true"],"env":{},"inputs":["../secret.csv"],"outputs":["scores.json"],"depends_on":[]}
+]}"#
+        .to_string(),
+        _ => r#"{"tasks":[
+  {"task_id":"prepare_dataset","executable":"sh","args":["-c","prep"],"env":{},"inputs":["raw.csv"],"outputs":["clean.csv"],"depends_on":[]},
+  {"task_id":"score_candidates","executable":"sh","args":["-c","score"],"env":{"THRESHOLD":"80"},"inputs":["clean.csv"],"outputs":["scores.json"],"depends_on":["prepare_dataset"]},
+  {"task_id":"summarize_report","executable":"sh","args":["-c","summarize"],"env":{},"inputs":["scores.json"],"outputs":["report.txt"],"depends_on":["score_candidates"]}
+]}"#
+        .to_string(),
+    }
+}
+
 fn build_merkle_levels(leaves: &[Digest]) -> Vec<Vec<Digest>> {
     if leaves.is_empty() {
         let empty = hash_bytes(&WasmSha256Factory, DomainTag::Empty, &[]);
@@ -115,93 +208,18 @@ fn build_merkle_levels(leaves: &[Digest]) -> Vec<Vec<Digest>> {
 
 fn merkle_node_coord(rows: usize, lvl_idx: usize, node_idx: usize, count: usize) -> (f64, f64) {
     let svg_w = 880.0_f64;
-    let row_h = 74.0_f64;
+    let row_h = 68.0_f64;
     #[expect(
         clippy::cast_precision_loss,
         reason = "tree level indices fit exact f64 coordinates"
     )]
-    let y = ((rows - 1 - lvl_idx) as f64).mul_add(row_h, 46.0);
+    let y = ((rows - 1 - lvl_idx) as f64).mul_add(row_h, 40.0);
     #[expect(
         clippy::cast_precision_loss,
         reason = "node counts fit exact f64 coordinates"
     )]
     let x = ((node_idx as f64 + 0.5) / (count.max(1) as f64)) * (svg_w - 40.0) + 20.0;
     (x, y)
-}
-
-fn write_merkle_edges(svg: &mut String, levels: &[Vec<Digest>], dirty: &[Vec<bool>]) {
-    let rows = levels.len();
-    for lvl_idx in 0..rows.saturating_sub(1) {
-        let child_count = levels[lvl_idx].len();
-        let parent_count = levels[lvl_idx + 1].len();
-        for (c_idx, &is_dirty) in dirty[lvl_idx].iter().enumerate().take(child_count) {
-            let p_idx = c_idx / 2;
-            let (cx, cy) = merkle_node_coord(rows, lvl_idx, c_idx, child_count);
-            let (px, py) = merkle_node_coord(rows, lvl_idx + 1, p_idx, parent_count);
-            let stroke = if is_dirty { "#f87171" } else { "#30363d" };
-            let _ = writeln!(
-                svg,
-                "<line x1=\"{px:.1}\" y1=\"{:.1}\" x2=\"{cx:.1}\" y2=\"{:.1}\" stroke=\"{stroke}\" stroke-width=\"1.6\"/>",
-                py + 16.0,
-                cy - 16.0
-            );
-        }
-    }
-}
-
-fn write_merkle_nodes(
-    svg: &mut String,
-    tasks: &[TaskRecord],
-    levels: &[Vec<Digest>],
-    dirty: &[Vec<bool>],
-) {
-    let svg_w = 880.0_f64;
-    let rows = levels.len();
-    for (lvl_idx, lvl) in levels.iter().enumerate() {
-        for (n_idx, digest) in lvl.iter().enumerate() {
-            let (x, y) = merkle_node_coord(rows, lvl_idx, n_idx, lvl.len());
-            let is_dirty = dirty[lvl_idx][n_idx];
-            let stroke = if is_dirty {
-                "#f87171"
-            } else if lvl_idx + 1 == rows {
-                "#38bdf8"
-            } else {
-                "#34d399"
-            };
-            let title = if lvl_idx == 0 {
-                tasks
-                    .get(n_idx)
-                    .map_or_else(|| "empty".to_string(), |t| t.task_id.clone())
-            } else if lvl_idx + 1 == rows {
-                "merkle_root".to_string()
-            } else {
-                format!("node[{lvl_idx},{n_idx}]")
-            };
-            let hex = digest.to_hex();
-            let short = hex.get(..10).unwrap_or(&hex);
-            #[expect(
-                clippy::cast_precision_loss,
-                reason = "node counts fit exact f64 coordinates"
-            )]
-            let box_w = 132.0_f64.min((svg_w - 40.0) / (lvl.len().max(1) as f64) - 8.0);
-            let bx = box_w.mul_add(-0.5, x);
-            let _ = writeln!(
-                svg,
-                "<rect x=\"{bx:.1}\" y=\"{:.1}\" width=\"{box_w:.1}\" height=\"32\" rx=\"6\" fill=\"#161b22\" stroke=\"{stroke}\" stroke-width=\"1.4\"/>",
-                y - 16.0
-            );
-            let _ = writeln!(
-                svg,
-                "<text x=\"{x:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"#e6edf3\" font-family=\"ui-sans-serif,sans-serif\" font-size=\"10\" font-weight=\"600\">{title}</text>",
-                y - 2.0
-            );
-            let _ = writeln!(
-                svg,
-                "<text x=\"{x:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{stroke}\" font-family=\"ui-monospace,Menlo,monospace\" font-size=\"9\">{short}..</text>",
-                y + 11.0
-            );
-        }
-    }
 }
 
 fn render_merkle_svg(tasks: &[TaskRecord], tamper_leaf: Option<usize>) -> String {
@@ -212,12 +230,12 @@ fn render_merkle_svg(tasks: &[TaskRecord], tamper_leaf: Option<usize>) -> String
     let levels = build_merkle_levels(&leaves);
     let rows = levels.len();
     let svg_w = 880.0_f64;
-    let row_h = 74.0_f64;
+    let row_h = 68.0_f64;
     #[expect(
         clippy::cast_precision_loss,
         reason = "tree height fits exact f64 coordinates"
     )]
-    let svg_h = (rows as f64).mul_add(row_h, 58.0);
+    let svg_h = (rows as f64).mul_add(row_h, 34.0);
 
     let mut dirty: Vec<Vec<bool>> = levels.iter().map(|lvl| vec![false; lvl.len()]).collect();
     if let Some(t_idx) = tamper_leaf
@@ -241,153 +259,827 @@ fn render_merkle_svg(tasks: &[TaskRecord], tamper_leaf: Option<usize>) -> String
         svg,
         "<rect width=\"{svg_w:.0}\" height=\"{svg_h:.0}\" rx=\"10\" fill=\"#0d1117\" stroke=\"#30363d\"/>"
     );
-    write_merkle_edges(&mut svg, &levels, &dirty);
-    write_merkle_nodes(&mut svg, tasks, &levels, &dirty);
+    for lvl_idx in 0..rows.saturating_sub(1) {
+        let child_count = levels[lvl_idx].len();
+        let parent_count = levels[lvl_idx + 1].len();
+        for (c_idx, &is_dirty) in dirty[lvl_idx].iter().enumerate().take(child_count) {
+            let p_idx = c_idx / 2;
+            let (cx, cy) = merkle_node_coord(rows, lvl_idx, c_idx, child_count);
+            let (px, py) = merkle_node_coord(rows, lvl_idx + 1, p_idx, parent_count);
+            let stroke = if is_dirty { "#f87171" } else { "#30363d" };
+            let _ = writeln!(
+                svg,
+                "<line x1=\"{px:.1}\" y1=\"{:.1}\" x2=\"{cx:.1}\" y2=\"{:.1}\" stroke=\"{stroke}\" stroke-width=\"1.6\"/>",
+                py + 16.0,
+                cy - 16.0
+            );
+        }
+    }
+    for (lvl_idx, lvl) in levels.iter().enumerate() {
+        for (n_idx, digest) in lvl.iter().enumerate() {
+            let (x, y) = merkle_node_coord(rows, lvl_idx, n_idx, lvl.len());
+            let is_dirty = dirty[lvl_idx][n_idx];
+            let stroke = if is_dirty {
+                "#f87171"
+            } else if lvl_idx + 1 == rows {
+                "#38bdf8"
+            } else {
+                "#34d399"
+            };
+            let title = if lvl_idx == 0 {
+                tasks
+                    .get(n_idx)
+                    .map_or_else(|| "empty".to_string(), |t| escape_xml(&t.task_id))
+            } else if lvl_idx + 1 == rows {
+                "merkle_root".to_string()
+            } else {
+                format!("node[{lvl_idx},{n_idx}]")
+            };
+            let hex = digest.to_hex();
+            let short = hex.get(..10).unwrap_or(&hex);
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "node counts fit exact f64 coordinates"
+            )]
+            let box_w = 156.0_f64.min((svg_w - 40.0) / (lvl.len().max(1) as f64) - 8.0);
+            let bx = box_w.mul_add(-0.5, x);
+            let _ = writeln!(
+                svg,
+                "<rect x=\"{bx:.1}\" y=\"{:.1}\" width=\"{box_w:.1}\" height=\"32\" rx=\"6\" fill=\"#161b22\" stroke=\"{stroke}\" stroke-width=\"1.4\"/>",
+                y - 16.0
+            );
+            let _ = writeln!(
+                svg,
+                "<text x=\"{x:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"#e6edf3\" font-family=\"ui-sans-serif,sans-serif\" font-size=\"10\" font-weight=\"600\">{title}</text>",
+                y - 2.0
+            );
+            let _ = writeln!(
+                svg,
+                "<text x=\"{x:.1}\" y=\"{:.1}\" text-anchor=\"middle\" fill=\"{stroke}\" font-family=\"ui-monospace,Menlo,monospace\" font-size=\"9\">{short}..</text>",
+                y + 11.0
+            );
+        }
+    }
     svg.push_str("</svg>\n");
     svg
 }
 
-struct ParsedPlaygroundTasks {
-    records: Vec<TaskRecord>,
-    blobs: BTreeMap<Digest, Vec<u8>>,
-    out_by_task: BTreeMap<String, Digest>,
-}
+fn render_dag_svg(tasks: &[TaskRecord]) -> String {
+    let svg_w = 880.0_f64;
+    let svg_h = 122.0_f64;
+    let mut svg = String::with_capacity(1536);
+    let _ = writeln!(
+        svg,
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 {svg_w:.0} {svg_h:.0}\" role=\"img\" aria-label=\"3-task DAG execution graph\">"
+    );
+    let _ = writeln!(
+        svg,
+        "<rect width=\"{svg_w:.0}\" height=\"{svg_h:.0}\" rx=\"10\" fill=\"#0d1117\" stroke=\"#30363d\"/>"
+    );
 
-fn parse_playground_tasks(tasks_json: &str) -> Result<ParsedPlaygroundTasks, String> {
-    let val = parse(tasks_json.as_bytes()).map_err(|err| err.to_string())?;
-    let Value::Array(items) = val else {
-        return Err("expected JSON array of {task_id, output} objects".to_string());
-    };
-    if items.is_empty() {
-        return Err("provide at least 1 task".to_string());
-    }
-
-    let empty_digest = hash_bytes(&WasmSha256Factory, DomainTag::Blob, b"");
-    let mut blobs = BTreeMap::new();
-    blobs.insert(empty_digest, Vec::new());
-
-    let mut records = Vec::new();
-    let mut out_by_task = BTreeMap::new();
-    for item in items {
-        let Value::Object(pairs) = item else {
-            return Err("each task must be a JSON object".to_string());
-        };
-        let task_id = pairs
-            .iter()
-            .find(|(k, _)| k == "task_id")
-            .and_then(|(_, v)| match v {
-                Value::String(s) => Some(s.clone()),
-                _ => None,
-            })
-            .unwrap_or_default();
-        let output = pairs
-            .iter()
-            .find(|(k, _)| k == "output")
-            .and_then(|(_, v)| match v {
-                Value::String(s) => Some(s.clone()),
-                _ => None,
-            })
-            .unwrap_or_default();
-        if task_id.is_empty() {
-            return Err("every task needs a non-empty task_id".to_string());
+    let ordered_ids = ["prepare_dataset", "score_candidates", "summarize_report"];
+    let mut ordered: Vec<&TaskRecord> = Vec::with_capacity(3);
+    for id in ordered_ids {
+        if let Some(rec) = tasks.iter().find(|r| r.task_id == id) {
+            ordered.push(rec);
         }
-        let out_bytes = output.into_bytes();
-        let out_digest = hash_bytes(&WasmSha256Factory, DomainTag::Blob, &out_bytes);
-        let exec_digest = hash_bytes(&WasmSha256Factory, DomainTag::Exec, task_id.as_bytes());
-        blobs.insert(out_digest, out_bytes.clone());
-        out_by_task.insert(task_id.clone(), out_digest);
-        records.push(TaskRecord::new(
-            task_id,
-            exec_digest,
-            TaskStatus::Succeeded,
-            Some(0),
-            empty_digest,
-            empty_digest,
-            vec![ArtifactRecord {
-                path: "out.txt".to_string(),
-                digest: out_digest,
-                bytes: out_bytes.len() as u64,
-                executable: false,
-            }],
-        ));
     }
-    Ok(ParsedPlaygroundTasks {
-        records,
-        blobs,
-        out_by_task,
-    })
+    let count = ordered.len().max(1);
+    let box_w = 240.0_f64;
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "small 3-node DAG index and count fit exact f64 coordinates"
+    )]
+    let gap = (svg_w - (count as f64 * box_w) - 48.0) / ((count.saturating_sub(1)).max(1) as f64);
+
+    for idx in 0..ordered.len().saturating_sub(1) {
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "small 3-node DAG index fits exact f64 coordinates"
+        )]
+        let x1 = 24.0 + (idx as f64) * (box_w + gap) + box_w;
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "small 3-node DAG index fits exact f64 coordinates"
+        )]
+        let x2 = 24.0 + ((idx + 1) as f64) * (box_w + gap);
+        let y = 61.0_f64;
+        let _ = writeln!(
+            svg,
+            "<line x1=\"{x1:.1}\" y1=\"{y:.1}\" x2=\"{x2:.1}\" y2=\"{y:.1}\" stroke=\"#58a6ff\" stroke-width=\"2\"/>"
+        );
+        let _ = writeln!(
+            svg,
+            "<polygon points=\"{x2:.1},{y:.1} {:.1},{:.1} {:.1},{:.1}\" fill=\"#58a6ff\"/>",
+            x2 - 7.0,
+            y - 4.0,
+            x2 - 7.0,
+            y + 4.0
+        );
+    }
+
+    for (idx, rec) in ordered.iter().enumerate() {
+        #[expect(
+            clippy::cast_precision_loss,
+            reason = "small 3-node DAG index fits exact f64 coordinates"
+        )]
+        let x = 24.0 + (idx as f64) * (box_w + gap);
+        let is_cached = rec.status == TaskStatus::Cached;
+        let border = if is_cached { "#38bdf8" } else { "#34d399" };
+        let status_label = if is_cached { "CACHED" } else { "SUCCEEDED" };
+        let exec_hex = rec.exec_digest.to_hex();
+        let art_name = rec.artifacts.first().map_or("none", |a| a.path.as_str());
+        let art_bytes = rec.artifacts.first().map_or(0, |a| a.bytes);
+        let _ = writeln!(
+            svg,
+            "<rect x=\"{x:.1}\" y=\"18\" width=\"{box_w:.1}\" height=\"86\" rx=\"8\" fill=\"#161b22\" stroke=\"{border}\" stroke-width=\"1.6\"/>"
+        );
+        let _ = writeln!(
+            svg,
+            "<text x=\"{:.1}\" y=\"39\" fill=\"#e6edf3\" font-family=\"ui-sans-serif,sans-serif\" font-size=\"12\" font-weight=\"700\">{}</text>",
+            x + 12.0,
+            escape_xml(&rec.task_id)
+        );
+        let _ = writeln!(
+            svg,
+            "<text x=\"{:.1}\" y=\"39\" text-anchor=\"end\" fill=\"{border}\" font-family=\"ui-monospace,Menlo,monospace\" font-size=\"10\" font-weight=\"700\">{status_label}</text>",
+            x + box_w - 12.0
+        );
+        let _ = writeln!(
+            svg,
+            "<text x=\"{:.1}\" y=\"62\" fill=\"#8b949e\" font-family=\"ui-monospace,Menlo,monospace\" font-size=\"10\">exec: {}..</text>",
+            x + 12.0,
+            &exec_hex[..14]
+        );
+        let _ = writeln!(
+            svg,
+            "<text x=\"{:.1}\" y=\"82\" fill=\"#c9d1d9\" font-family=\"ui-monospace,Menlo,monospace\" font-size=\"10\">out: {} ({art_bytes}B)</text>",
+            x + 12.0,
+            escape_xml(art_name)
+        );
+    }
+
+    svg.push_str("</svg>\n");
+    svg
 }
 
-/// Build a canonical manifest + `VRB1` bundle from simple JSON task specs,
-/// optionally flip a byte in `tamper_task_idx`, verify via `verify_bundle_bytes`,
-/// and render a Merkle SVG showing affected nodes.
-#[must_use]
+struct BuiltRun {
+    manifest_digest: Digest,
+    manifest: Manifest,
+    bundle_wire: Vec<u8>,
+}
+
+fn effective_env_digest(extra: &[(&str, &str)]) -> Digest {
+    let mut pairs: Vec<(String, String)> = FIXED_ENV
+        .iter()
+        .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+        .collect();
+    for (k, v) in extra {
+        pairs.push(((*k).to_string(), (*v).to_string()));
+    }
+    env_digest(&WasmSha256Factory, &pairs)
+}
+
+fn build_spec_json(threshold: i64) -> String {
+    format!(
+        r#"{{"tasks":[
+  {{"task_id":"prepare_dataset","executable":"sh","args":["-c","normalize raw.csv -> clean.csv"],"env":{{}},"inputs":["raw.csv"],"outputs":["clean.csv"],"depends_on":[]}},
+  {{"task_id":"score_candidates","executable":"sh","args":["-c","score clean.csv >= THRESHOLD"],"env":{{"THRESHOLD":"{threshold}"}},"inputs":["clean.csv"],"outputs":["scores.json"],"depends_on":["prepare_dataset"]}},
+  {{"task_id":"summarize_report","executable":"sh","args":["-c","summarize scores.json -> report.txt"],"env":{{}},"inputs":["scores.json"],"outputs":["report.txt"],"depends_on":["score_candidates"]}}
+]}}"#
+    )
+}
+
+fn run_task_prepare(raw_csv: &str) -> Vec<u8> {
+    let mut rows: Vec<(String, i64)> = Vec::new();
+    for line in raw_csv.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with("candidate,") {
+            continue;
+        }
+        if let Some((name, score_str)) = trimmed.split_once(',')
+            && let Ok(score) = score_str.trim().parse::<i64>()
+        {
+            rows.push((name.trim().to_string(), score));
+        }
+    }
+    rows.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut out = String::from("candidate,score\n");
+    for (name, score) in rows {
+        let _ = writeln!(out, "{name},{score}");
+    }
+    out.into_bytes()
+}
+
+fn run_task_score(clean_csv: &[u8], threshold: i64) -> Vec<u8> {
+    let text = String::from_utf8_lossy(clean_csv);
+    let mut passed = Vec::new();
+    for line in text.lines().skip(1) {
+        if let Some((name, score_str)) = line.split_once(',')
+            && let Ok(score) = score_str.trim().parse::<i64>()
+            && score >= threshold
+        {
+            passed.push((name.to_string(), score));
+        }
+    }
+    let mut json = String::from("{\"threshold\":");
+    let _ = write!(json, "{threshold},\"passed\":[");
+    for (i, (name, score)) in passed.iter().enumerate() {
+        if i > 0 {
+            json.push(',');
+        }
+        let _ = write!(
+            json,
+            "{{\"name\":\"{}\",\"score\":{score}}}",
+            escape_json(name)
+        );
+    }
+    json.push_str("]}\n");
+    json.into_bytes()
+}
+
+fn run_task_summarize(scores_json: &[u8]) -> Vec<u8> {
+    let passed_count = parse(scores_json).map_or(0, |v| match v {
+        Value::Object(pairs) => pairs
+            .into_iter()
+            .find(|(k, _)| k == "passed")
+            .and_then(|(_, val)| match val {
+                Value::Array(arr) => Some(arr.len()),
+                _ => None,
+            })
+            .unwrap_or(0),
+        _ => 0,
+    });
+    format!("passed_candidates={passed_count}\n").into_bytes()
+}
+
+fn difference_label(diff: TaskDifference) -> &'static str {
+    match diff {
+        TaskDifference::OnlyInFirst => "only_in_first",
+        TaskDifference::OnlyInSecond => "only_in_second",
+        TaskDifference::Changed(_) => "changed",
+    }
+}
+
+fn encode_diff_details_json(first: &Digest, second: &Digest, details: &[TaskDiffDetail]) -> String {
+    let mut diffs_json = String::from("[");
+    for (idx, d) in details.iter().enumerate() {
+        if idx > 0 {
+            diffs_json.push(',');
+        }
+        let mut arts = String::from("[");
+        for (a_idx, art) in d.artifact_deltas.iter().enumerate() {
+            if a_idx > 0 {
+                arts.push(',');
+            }
+            let delta_str = match (art.first_bytes, art.second_bytes) {
+                (Some(a), Some(b)) => (i128::from(b) - i128::from(a)).to_string(),
+                _ => "null".to_string(),
+            };
+            let _ = write!(
+                arts,
+                "{{\"path\":\"{}\",\"kind\":\"{}\",\"first_bytes\":{},\"second_bytes\":{},\"byte_delta\":{delta_str}}}",
+                escape_json(&art.path),
+                art.kind.as_str(),
+                art.first_bytes
+                    .map_or_else(|| "null".to_string(), |b| b.to_string()),
+                art.second_bytes
+                    .map_or_else(|| "null".to_string(), |b| b.to_string()),
+            );
+        }
+        arts.push(']');
+        let _ = write!(
+            diffs_json,
+            "{{\"task_id\":\"{}\",\"kind\":\"{}\",\"exec_changed\":{},\"first_status\":{},\"second_status\":{},\"artifact_deltas\":{arts}}}",
+            escape_json(&d.task_id),
+            difference_label(d.difference),
+            d.exec_digest_changed,
+            d.first_status
+                .map_or_else(|| "null".to_string(), |s| format!("\"{}\"", s.as_str())),
+            d.second_status
+                .map_or_else(|| "null".to_string(), |s| format!("\"{}\"", s.as_str())),
+        );
+    }
+    diffs_json.push(']');
+    let equivalent = details.is_empty();
+    let exit_code = i32::from(!equivalent);
+    format!(
+        "{{\"first\":\"{}\",\"second\":\"{}\",\"equivalent\":{equivalent},\"exit_code\":{exit_code},\"differences\":{diffs_json}}}",
+        first.to_hex(),
+        second.to_hex(),
+    )
+}
+
+fn short_hex(d: &Digest) -> String {
+    d.to_hex().chars().take(12).collect()
+}
+
+fn read_header_fields(bytes: &[u8]) -> (String, u16, u16, String, u64, u64) {
+    if bytes.len() < BUNDLE_HEADER_BYTES {
+        return ("invalid".to_string(), 0, 0, String::new(), 0, 0);
+    }
+    let magic = String::from_utf8_lossy(&bytes[0..4]).into_owned();
+    let version = u16::from_le_bytes([bytes[4], bytes[5]]);
+    let flags = u16::from_le_bytes([bytes[6], bytes[7]]);
+    let mut raw_digest = [0_u8; 32];
+    raw_digest.copy_from_slice(&bytes[8..40]);
+    let manifest_digest = Digest::from_bytes(raw_digest).to_hex();
+    let mut len_raw = [0_u8; 8];
+    len_raw.copy_from_slice(&bytes[40..48]);
+    let manifest_len = u64::from_le_bytes(len_raw);
+    let mut count_raw = [0_u8; 8];
+    count_raw.copy_from_slice(&bytes[48..56]);
+    let blob_count = u64::from_le_bytes(count_raw);
+    (
+        magic,
+        version,
+        flags,
+        manifest_digest,
+        manifest_len,
+        blob_count,
+    )
+}
+
+/// Interactive WASM session backing the 3-tab `verirun` playground.
 #[wasm_bindgen]
-pub fn inspect_merkle_and_tamper(
-    tasks_json: &str,
-    tamper_task_idx: i32,
-    tamper_enable: bool,
-) -> String {
-    let parsed = match parse_playground_tasks(tasks_json) {
-        Ok(p) => p,
-        Err(msg) => {
-            return format!("{{\"ok\":false,\"error\":\"{}\"}}", escape_json(&msg));
+pub struct DagSession {
+    by_exec: BTreeMap<Digest, (TaskRecord, Vec<u8>)>,
+    blobs: BTreeMap<Digest, Vec<u8>>,
+    history: Vec<BuiltRun>,
+}
+
+impl Default for DagSession {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[wasm_bindgen]
+impl DagSession {
+    /// Create an empty virtual CAS + `by-exec` session.
+    #[must_use]
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> Self {
+        Self {
+            by_exec: BTreeMap::new(),
+            blobs: BTreeMap::new(),
+            history: Vec::new(),
         }
-    };
-    let manifest = Manifest::build(&WasmSha256Factory, parsed.records);
-    let manifest_bytes = match manifest.canonical_bytes() {
-        Ok(b) => b,
-        Err(err) => {
+    }
+
+    /// Clear all cached `by-exec` entries and stored blobs.
+    pub fn reset_cache(&mut self) {
+        self.by_exec.clear();
+        self.blobs.clear();
+        self.history.clear();
+    }
+
+    /// Execute the 3-task evaluation DAG inside WASM, consulting the virtual
+    /// `by-exec` cache and computing real domain-separated SHA-256 digests and
+    /// an RFC 8785 manifest + `"VRB1"` bundle.
+    ///
+    /// `host_profile` ("laptop" vs "ci") proves host paths, TMPDIR, and worker
+    /// counts are excluded from every `exec_digest` (`INV-MAN-1`).
+    ///
+    /// # Errors
+    ///
+    /// Never returns an unhandled JS exception; validation errors are returned in JSON.
+    #[wasm_bindgen]
+    pub fn run_pipeline(&mut self, raw_csv: &str, threshold: i64, host_profile: &str) -> String {
+        let spec_json = build_spec_json(threshold);
+        let parsed = match parse(spec_json.as_bytes()) {
+            Ok(v) => v,
+            Err(err) => {
+                return format!(
+                    "{{\"ok\":false,\"error\":\"{}\"}}",
+                    escape_json(&err.to_string())
+                );
+            }
+        };
+        if let Err(err) = validate_run_spec(&parsed) {
             return format!(
                 "{{\"ok\":false,\"error\":\"{}\"}}",
                 escape_json(&err.to_string())
             );
         }
-    };
-    let manifest_digest = hash_bytes(&WasmSha256Factory, DomainTag::Blob, &manifest_bytes);
-    let mut bundle_blobs = parsed.blobs;
-    let target_idx = usize::try_from(tamper_task_idx.max(0))
-        .unwrap_or(0)
-        .min(manifest.tasks.len() - 1);
 
-    let (status_ok, verdict_text, tamper_leaf) = if tamper_enable {
-        let target_task = &manifest.tasks[target_idx].task_id;
-        if let Some(target_digest) = parsed.out_by_task.get(target_task)
-            && let Some(buf) = bundle_blobs.get_mut(target_digest)
-        {
-            if buf.is_empty() {
-                buf.push(0x01);
-            } else {
-                buf[0] ^= 0x01;
+        let (prep_rec, score_rec, sum_rec) = self.execute_three_stage_dag(raw_csv, threshold);
+        let manifest = Manifest::build(&WasmSha256Factory, vec![prep_rec, score_rec, sum_rec]);
+        let manifest_bytes = match manifest.canonical_bytes() {
+            Ok(b) => b,
+            Err(err) => {
+                return format!(
+                    "{{\"ok\":false,\"error\":\"{}\"}}",
+                    escape_json(&err.to_string())
+                );
+            }
+        };
+        let manifest_digest = hash_bytes(&WasmSha256Factory, DomainTag::Blob, &manifest_bytes);
+
+        let mut bundle_blobs = BTreeMap::new();
+        for (dig, _, _) in manifest_blob_references(&manifest) {
+            if let Some(bytes) = self.blobs.get(&dig) {
+                bundle_blobs.insert(dig, bytes.clone());
             }
         }
-        let tampered_wire = encode_bundle(&manifest_digest, &manifest_bytes, &bundle_blobs);
-        match verify_bundle_bytes(&tampered_wire, &WasmSha256Factory) {
-            Ok(_) => (true, "verified".to_string(), None),
-            Err(err) => (
-                false,
-                format!("CONVICTED ({}, exit 2): {err}", err.kind()),
-                Some(target_idx),
-            ),
-        }
-    } else {
-        let clean_wire = encode_bundle(&manifest_digest, &manifest_bytes, &bundle_blobs);
-        match verify_bundle_bytes(&clean_wire, &WasmSha256Factory) {
-            Ok(v) => (
-                true,
-                format!("VERIFIED (exit 0, {} blobs)", v.blobs.len()),
-                None,
-            ),
-            Err(err) => (false, err.to_string(), None),
-        }
-    };
+        let bundle_wire = encode_bundle(&manifest_digest, &manifest_bytes, &bundle_blobs);
+        let host_desc = if host_profile == "ci" {
+            "--jobs=8 cwd=/ci/runner-9 TMPDIR=/tmp/job-9482"
+        } else {
+            "--jobs=1 cwd=/Users/alice/eval TMPDIR=/var/folders/1x"
+        };
 
-    let svg = render_merkle_svg(&manifest.tasks, tamper_leaf);
-    format!(
-        "{{\"ok\":true,\"verified\":{status_ok},\"manifest\":\"{}\",\"merkle_root\":\"{}\",\"verdict\":\"{}\",\"svg\":\"{}\"}}",
-        manifest_digest.to_hex(),
-        manifest.merkle_root.to_hex(),
-        escape_json(&verdict_text),
-        escape_json(&svg),
-    )
+        let dag_svg = render_dag_svg(&manifest.tasks);
+        let merkle_svg = render_merkle_svg(&manifest.tasks, None);
+        let tasks_json = format_tasks_json(&manifest.tasks, &self.blobs);
+        let run_count = self.history.len() + 1;
+        let bundle_bytes_len = bundle_wire.len();
+        let merkle_root_hex = manifest.merkle_root.to_hex();
+
+        self.history.push(BuiltRun {
+            manifest_digest,
+            manifest,
+            bundle_wire,
+        });
+        if self.history.len() > 2 {
+            self.history.remove(0);
+        }
+
+        format!(
+            "{{\"ok\":true,\"run_index\":{run_count},\"host_profile\":\"{}\",\"manifest\":\"{}\",\"merkle_root\":\"{merkle_root_hex}\",\"bundle_bytes\":{bundle_bytes_len},\"tasks\":{tasks_json},\"dag_svg\":\"{}\",\"merkle_svg\":\"{}\"}}",
+            escape_json(host_desc),
+            manifest_digest.to_hex(),
+            escape_json(&dag_svg),
+            escape_json(&merkle_svg),
+        )
+    }
+
+    fn execute_three_stage_dag(
+        &mut self,
+        raw_csv: &str,
+        threshold: i64,
+    ) -> (TaskRecord, TaskRecord, TaskRecord) {
+        let f = &WasmSha256Factory;
+        let empty_digest = hash_bytes(f, DomainTag::Blob, b"");
+        self.blobs.insert(empty_digest, Vec::new());
+
+        let raw_bytes = raw_csv.as_bytes().to_vec();
+        let raw_digest = hash_bytes(f, DomainTag::Blob, &raw_bytes);
+        self.blobs.insert(raw_digest, raw_bytes);
+
+        let fixed_env_digest = effective_env_digest(&[]);
+        let threshold_str = threshold.to_string();
+        let score_env_digest = effective_env_digest(&[("THRESHOLD", threshold_str.as_str())]);
+
+        let prep_in = input_digest(f, "raw.csv", &raw_digest);
+        let prep_exec = exec_digest(
+            f,
+            "sh",
+            &[
+                "-c".to_string(),
+                "normalize raw.csv -> clean.csv".to_string(),
+            ],
+            &fixed_env_digest,
+            &[("raw.csv".to_string(), prep_in)],
+            &["clean.csv".to_string()],
+        );
+        let (prep_rec, clean_bytes, clean_digest) = self.exec_or_hit(
+            "prepare_dataset",
+            prep_exec,
+            "clean.csv",
+            empty_digest,
+            || run_task_prepare(raw_csv),
+        );
+
+        let score_in = input_digest(f, "clean.csv", &clean_digest);
+        let score_exec = exec_digest(
+            f,
+            "sh",
+            &["-c".to_string(), "score clean.csv >= THRESHOLD".to_string()],
+            &score_env_digest,
+            &[("clean.csv".to_string(), score_in)],
+            &["scores.json".to_string()],
+        );
+        let (score_rec, scores_bytes, scores_digest) = self.exec_or_hit(
+            "score_candidates",
+            score_exec,
+            "scores.json",
+            empty_digest,
+            || run_task_score(&clean_bytes, threshold),
+        );
+
+        let sum_in = input_digest(f, "scores.json", &scores_digest);
+        let sum_exec = exec_digest(
+            f,
+            "sh",
+            &[
+                "-c".to_string(),
+                "summarize scores.json -> report.txt".to_string(),
+            ],
+            &fixed_env_digest,
+            &[("scores.json".to_string(), sum_in)],
+            &["report.txt".to_string()],
+        );
+        let (sum_rec, _, _) = self.exec_or_hit(
+            "summarize_report",
+            sum_exec,
+            "report.txt",
+            empty_digest,
+            || run_task_summarize(&scores_bytes),
+        );
+        (prep_rec, score_rec, sum_rec)
+    }
+
+    fn exec_or_hit<F>(
+        &mut self,
+        task_id: &str,
+        exec_digest_val: Digest,
+        out_path: &str,
+        empty_digest: Digest,
+        compute: F,
+    ) -> (TaskRecord, Vec<u8>, Digest)
+    where
+        F: FnOnce() -> Vec<u8>,
+    {
+        if let Some((cached_rec, cached_bytes)) = self.by_exec.get(&exec_digest_val) {
+            let mut rec = cached_rec.clone();
+            rec.status = TaskStatus::Cached;
+            rec.task_id = task_id.to_string();
+            let dig = rec.artifacts[0].digest;
+            return (rec, cached_bytes.clone(), dig);
+        }
+        let bytes = compute();
+        let dig = hash_bytes(&WasmSha256Factory, DomainTag::Blob, &bytes);
+        self.blobs.insert(dig, bytes.clone());
+        let rec = TaskRecord::new(
+            task_id.to_string(),
+            exec_digest_val,
+            TaskStatus::Succeeded,
+            Some(0),
+            empty_digest,
+            empty_digest,
+            vec![ArtifactRecord {
+                path: out_path.to_string(),
+                digest: dig,
+                bytes: bytes.len() as u64,
+                executable: false,
+            }],
+        );
+        self.by_exec
+            .insert(exec_digest_val, (rec.clone(), bytes.clone()));
+        (rec, bytes, dig)
+    }
+
+    /// Compare the last two runs recorded in this session using `diff_task_details`.
+    #[must_use]
+    #[wasm_bindgen]
+    pub fn diff_last_two(&self, ignore_cache_status: bool) -> String {
+        if self.history.len() < 2 {
+            return "{\"ok\":false,\"error\":\"Run the pipeline at least twice to diff the previous and latest manifests.\"}".to_string();
+        }
+        let prev = &self.history[self.history.len() - 2];
+        let curr = &self.history[self.history.len() - 1];
+        let details = diff_task_details(
+            &prev.manifest,
+            &curr.manifest,
+            DiffOptions {
+                ignore_cache_status,
+            },
+        );
+        let diff_json =
+            encode_diff_details_json(&prev.manifest_digest, &curr.manifest_digest, &details);
+        format!("{{\"ok\":true,\"diff\":{diff_json}}}")
+    }
+
+    /// Return the raw binary `"VRB1"` bundle bytes for browser `.vrb` download.
+    #[must_use]
+    #[wasm_bindgen]
+    pub fn latest_vrb1_bytes(&self) -> Vec<u8> {
+        self.history
+            .last()
+            .map_or_else(Vec::new, |run| run.bundle_wire.clone())
+    }
+
+    /// Mutate the latest `"VRB1"` bundle with one of 5 tamper classes and verify it
+    /// with real `verirun_core::bundle::verify_bundle_bytes`.
+    #[must_use]
+    #[wasm_bindgen]
+    pub fn inspect_vrb1_attack(&self, attack: &str) -> String {
+        let Some(latest) = self.history.last() else {
+            return "{\"ok\":false,\"error\":\"Run the DAG first to materialize a VRB1 bundle.\"}"
+                .to_string();
+        };
+        let mut wire = latest.bundle_wire.clone();
+        let mut tamper_leaf = None;
+        match attack {
+            "flip_artifact" => {
+                if let Some(last) = wire.last_mut() {
+                    *last ^= 0x01;
+                }
+                tamper_leaf = latest.manifest.tasks.len().checked_sub(1);
+            }
+            "corrupt_flags" => {
+                if wire.len() >= 8 {
+                    wire[6] = 0x2A;
+                }
+            }
+            "truncate" => {
+                if wire.len() > BUNDLE_HEADER_BYTES + 4 {
+                    wire.truncate(wire.len() - 7);
+                }
+            }
+            "trailing" => {
+                wire.extend_from_slice(b"EXTRA");
+            }
+            "corrupt_manifest" if wire.len() > BUNDLE_HEADER_BYTES => {
+                wire[BUNDLE_HEADER_BYTES] ^= 0x01;
+            }
+            _ => {}
+        }
+
+        let (magic, version, flags, hdr_digest, manifest_len, blob_count) =
+            read_header_fields(&wire);
+        let merkle_svg = render_merkle_svg(&latest.manifest.tasks, tamper_leaf);
+        let mut hex_preview = String::with_capacity(BUNDLE_HEADER_BYTES * 3);
+        for (i, byte) in wire.iter().take(BUNDLE_HEADER_BYTES).enumerate() {
+            if i > 0 {
+                hex_preview.push(' ');
+            }
+            let _ = write!(hex_preview, "{byte:02x}");
+        }
+
+        match verify_bundle_bytes(&wire, &WasmSha256Factory) {
+            Ok(verified) => format!(
+                "{{\"ok\":true,\"verified\":true,\"exit_code\":0,\"kind\":\"verified\",\"verdict\":\"VERIFIED offline (exit 0, {} blobs, {} bytes)\",\"magic\":\"{}\",\"version\":{version},\"flags\":{flags},\"manifest\":\"{}\",\"manifest_len\":{manifest_len},\"blob_count\":{blob_count},\"merkle_root\":\"{}\",\"wire_bytes\":{},\"header_hex\":\"{hex_preview}\",\"svg\":\"{}\"}}",
+                verified.blobs.len(),
+                wire.len(),
+                escape_json(&magic),
+                escape_json(&hdr_digest),
+                verified.manifest.merkle_root.to_hex(),
+                wire.len(),
+                escape_json(&merkle_svg),
+            ),
+            Err(err) => format!(
+                "{{\"ok\":true,\"verified\":false,\"exit_code\":2,\"kind\":\"{}\",\"verdict\":\"CONVICTED ({}, exit 2): {}\",\"magic\":\"{}\",\"version\":{version},\"flags\":{flags},\"manifest\":\"{}\",\"manifest_len\":{manifest_len},\"blob_count\":{blob_count},\"merkle_root\":\"{}\",\"wire_bytes\":{},\"header_hex\":\"{hex_preview}\",\"svg\":\"{}\"}}",
+                escape_json(err.kind()),
+                escape_json(err.kind()),
+                escape_json(&err.to_string()),
+                escape_json(&magic),
+                escape_json(&hdr_digest),
+                latest.manifest.merkle_root.to_hex(),
+                wire.len(),
+                escape_json(&merkle_svg),
+            ),
+        }
+    }
+}
+
+fn format_tasks_json(tasks: &[TaskRecord], blobs: &BTreeMap<Digest, Vec<u8>>) -> String {
+    let mut out = String::from("[");
+    for (idx, rec) in tasks.iter().enumerate() {
+        if idx > 0 {
+            out.push(',');
+        }
+        let art = rec.artifacts.first();
+        let preview = art
+            .and_then(|a| blobs.get(&a.digest))
+            .map_or_default(|b| String::from_utf8_lossy(b).into_owned());
+        let _ = write!(
+            out,
+            "{{\"task_id\":\"{}\",\"status\":\"{}\",\"exec_digest\":\"{}\",\"artifact_path\":\"{}\",\"artifact_digest\":\"{}\",\"artifact_bytes\":{},\"preview\":\"{}\"}}",
+            escape_json(&rec.task_id),
+            rec.status.as_str(),
+            rec.exec_digest.to_hex(),
+            escape_json(art.map_or("", |a| a.path.as_str())),
+            art.map_or_else(String::new, |a| a.digest.to_hex()),
+            art.map_or(0, |a| a.bytes),
+            escape_json(&preview),
+        );
+    }
+    out.push(']');
+    out
+}
+
+/// Client-side offline `.vrb` drag-and-drop verifier executed strictly in browser
+/// WASM with zero network upload (`INV-BND-1..4`).
+#[must_use]
+#[wasm_bindgen]
+pub fn verify_vrb1_bytes(bytes: &[u8]) -> String {
+    let (magic, version, flags, hdr_digest, manifest_len, blob_count) = read_header_fields(bytes);
+    match verify_bundle_bytes(bytes, &WasmSha256Factory) {
+        Ok(verified) => {
+            let tasks_json = format_tasks_json(&verified.manifest.tasks, &verified.blobs);
+            let svg = render_merkle_svg(&verified.manifest.tasks, None);
+            format!(
+                "{{\"ok\":true,\"verified\":true,\"exit_code\":0,\"kind\":\"verified\",\"verdict\":\"VERIFIED offline: {} ({} task(s), {} blobs, {} bytes)\",\"magic\":\"{}\",\"version\":{version},\"flags\":{flags},\"manifest\":\"{}\",\"manifest_len\":{manifest_len},\"blob_count\":{},\"merkle_root\":\"{}\",\"wire_bytes\":{},\"tasks\":{tasks_json},\"svg\":\"{}\"}}",
+                short_hex(&verified.manifest_digest),
+                verified.manifest.tasks.len(),
+                verified.blobs.len(),
+                bytes.len(),
+                escape_json(&magic),
+                verified.manifest_digest.to_hex(),
+                verified.blobs.len(),
+                verified.manifest.merkle_root.to_hex(),
+                bytes.len(),
+                escape_json(&svg),
+            )
+        }
+        Err(err) => format!(
+            "{{\"ok\":true,\"verified\":false,\"exit_code\":2,\"kind\":\"{}\",\"verdict\":\"CONVICTED ({}, exit 2): {}\",\"magic\":\"{}\",\"version\":{version},\"flags\":{flags},\"manifest\":\"{}\",\"manifest_len\":{manifest_len},\"blob_count\":{blob_count},\"merkle_root\":\"\",\"wire_bytes\":{},\"tasks\":[],\"svg\":\"\"}}",
+            escape_json(err.kind()),
+            escape_json(err.kind()),
+            escape_json(&err.to_string()),
+            escape_json(&magic),
+            escape_json(&hdr_digest),
+            bytes.len(),
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SAMPLE_CSV: &str = "candidate,score\nalice,92\nbob,78\ncarol,85\n";
+
+    #[test]
+    fn canonical_json_handles_jcs_equivalence_and_rejects_bad_inputs() {
+        let same = inspect_canonical_json(
+            "{\"b\":[true,0.0,null],\"a\":42}",
+            "{\"a\":42,\"b\":[true,-0.0,null]}",
+        );
+        assert!(same.contains("\"equivalent\":true"));
+        assert!(same.contains("\"canonical_a\":\"{\\\"a\\\":42,\\\"b\\\":[true,0,null]}\""));
+        assert!(same.contains("\"canonical_b\":\"{\\\"a\\\":42,\\\"b\\\":[true,0,null]}\""));
+
+        let bad = inspect_canonical_json("{\"a\":1,\"a\":2}", "{\"a\":9007199254740992}");
+        assert!(bad.contains("\"ok_a\":false"));
+        assert!(bad.contains("\"ok_b\":false"));
+        assert!(bad.contains("\"equivalent\":false"));
+    }
+
+    #[test]
+    fn hostile_specs_are_rejected_with_exit_3() {
+        for preset in ["cycle", "duplicate_output", "reserved_env", "path_escape"] {
+            let json = hostile_spec_preset(preset);
+            let res = validate_spec_json(&json);
+            assert!(
+                res.contains("\"exit_code\":3"),
+                "preset {preset} failed to reject: {res}"
+            );
+        }
+        let ok = validate_spec_json(&hostile_spec_preset("valid"));
+        assert!(ok.contains("\"exit_code\":0"));
+    }
+
+    #[test]
+    fn dag_session_caches_diffs_and_verifies_vrb1_attacks_and_drop() {
+        let mut session = DagSession::new();
+        let cold = session.run_pipeline(SAMPLE_CSV, 80, "laptop");
+        assert!(cold.contains("\"ok\":true"));
+        assert!(cold.contains("\"status\":\"succeeded\""));
+
+        // Different host profile with same threshold hits verified cache and yields same manifest if ignoring cache status.
+        let warm = session.run_pipeline(SAMPLE_CSV, 80, "ci");
+        assert!(warm.contains("\"status\":\"cached\""));
+
+        let diff_raw = session.diff_last_two(false);
+        assert!(diff_raw.contains("\"equivalent\":false"));
+        let diff_ign = session.diff_last_two(true);
+        assert!(diff_ign.contains("\"equivalent\":true"));
+
+        // Changing threshold invalidates score_candidates + summarize_report while keeping prepare_dataset cached.
+        let thresh90 = session.run_pipeline(SAMPLE_CSV, 90, "ci");
+        assert!(thresh90.contains("\"status\":\"cached\""));
+        assert!(thresh90.contains("\"status\":\"succeeded\""));
+        let diff_thresh = session.diff_last_two(false);
+        assert!(diff_thresh.contains("\"exec_changed\":true"));
+
+        // VRB1 clean + 5 attack classes + offline verify_vrb1_bytes drop verifier.
+        let clean = session.inspect_vrb1_attack("clean");
+        assert!(clean.contains("\"verified\":true"));
+        for (attack, expected_kind) in [
+            ("flip_artifact", "blob_mismatch"),
+            ("corrupt_flags", "bundle_nonzero_flags"),
+            ("truncate", "bundle_truncated"),
+            ("trailing", "bundle_trailing_bytes"),
+            ("corrupt_manifest", "manifest_digest_mismatch"),
+        ] {
+            let res = session.inspect_vrb1_attack(attack);
+            assert!(
+                res.contains("\"exit_code\":2") && res.contains(expected_kind),
+                "attack {attack} got unexpected result: {res}"
+            );
+        }
+
+        let raw_vrb = session.latest_vrb1_bytes();
+        let drop_ok = verify_vrb1_bytes(&raw_vrb);
+        assert!(drop_ok.contains("\"verified\":true"));
+
+        let mut broken_vrb = raw_vrb;
+        let last = broken_vrb.len() - 1;
+        broken_vrb[last] ^= 0x01;
+        let drop_bad = verify_vrb1_bytes(&broken_vrb);
+        assert!(drop_bad.contains("\"exit_code\":2"));
+    }
 }

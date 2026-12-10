@@ -22,8 +22,11 @@ __all__ = [
     "DiffFieldChanges",
     "DiffResult",
     "ExportResult",
+    "ExtractResult",
+    "ExtractedFileSummary",
     "GcResult",
     "ImportResult",
+    "LogsResult",
     "ManifestSummary",
     "PinResult",
     "PipelineBuilder",
@@ -38,10 +41,14 @@ __all__ = [
     "completions",
     "diff",
     "export_bundle",
+    "extract",
     "find_binary",
     "gc",
     "import_bundle",
     "pin",
+    "read_artifact",
+    "read_blob",
+    "read_logs",
     "run",
     "run_tasks",
     "show",
@@ -812,6 +819,9 @@ class TaskDiffSummary:
     task_id: str
     kind: str
     fields: DiffFieldChanges | None = None
+    exec_digest: Mapping[str, Any] | None = None
+    status_delta: Mapping[str, Any] | None = None
+    artifact_deltas: tuple[Mapping[str, Any], ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -875,6 +885,41 @@ class ImportResult:
     merkle_root: str
     blob_count: int
     pinned: bool
+
+
+@dataclass(frozen=True, slots=True)
+class LogsResult:
+    """Verified task logs returned by ``verirun.read_logs``."""
+
+    manifest: str
+    task_id: str
+    stream: str
+    stdout_digest: str
+    stderr_digest: str
+    stdout: str | None
+    stderr: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class ExtractedFileSummary:
+    """One extracted artifact record returned by ``verirun.extract``."""
+
+    task_id: str
+    path: str
+    digest: str
+    bytes: int
+    executable: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ExtractResult:
+    """Outcome of ``verirun.extract``."""
+
+    manifest: str
+    merkle_root: str
+    out_dir: str
+    extracted_files: tuple[ExtractedFileSummary, ...]
+    total_bytes: int
 
 
 def _is_executable_file(candidate: Path) -> bool:
@@ -1019,6 +1064,32 @@ def _probe_version(exe: Path) -> str | None:
     if proc.returncode == 0 and len(parts) == 2 and parts[0] == "verirun":
         return parts[1]
     return None
+
+
+def _invoke_bytes(
+    args: Sequence[str],
+    *,
+    binary: PathInput | None = None,
+) -> bytes:
+    exe = find_binary(binary)
+    try:
+        proc = subprocess.run(
+            [str(exe), *args],
+            capture_output=True,
+            check=False,
+        )
+    except (OSError, ValueError) as exc:
+        raise VerirunError(
+            f"failed to execute the verirun binary at {exe}: {exc}",
+            exit_code=3,
+        ) from None
+    if proc.returncode != 0:
+        stderr_text = proc.stderr.decode("utf-8", errors="replace").strip()
+        raise VerirunError(
+            stderr_text or "verirun failed",
+            exit_code=proc.returncode,
+        )
+    return proc.stdout
 
 
 def _invoke_json(
@@ -1297,11 +1368,15 @@ def diff(
     second: str,
     *,
     cas: PathInput,
+    ignore_cache_status: bool = False,
     binary: PathInput | None = None,
 ) -> DiffResult:
     """Verify two manifests and compare their task records."""
+    cmd = ["diff", first, second, "--cas", os.fspath(cas), "--json"]
+    if ignore_cache_status:
+        cmd.append("--ignore-cache-status")
     data, code = _invoke_json(
-        ["diff", first, second, "--cas", os.fspath(cas), "--json"],
+        cmd,
         allowed_codes=(0, 1),
         binary=binary,
     )
@@ -1319,11 +1394,21 @@ def diff(
             if isinstance(raw_fields, dict)
             else None
         )
+        raw_exec = row.get("exec_digest")
+        raw_status = row.get("status_delta")
+        raw_art_deltas = row.get("artifact_deltas", ())
         diffs.append(
             TaskDiffSummary(
                 task_id=row["task_id"],
                 kind=row["kind"],
                 fields=fields,
+                exec_digest=MappingProxyType(dict(raw_exec)) if isinstance(raw_exec, dict) else None,
+                status_delta=MappingProxyType(dict(raw_status)) if isinstance(raw_status, dict) else None,
+                artifact_deltas=tuple(
+                    MappingProxyType(dict(item))
+                    for item in raw_art_deltas
+                    if isinstance(item, dict)
+                ),
             )
         )
     return DiffResult(
@@ -1470,4 +1555,119 @@ def import_bundle(
         merkle_root=str(data["merkle_root"]),
         blob_count=int(data["blob_count"]),
         pinned=bool(data["pinned"]),
+    )
+
+
+def read_blob(
+    digest: str,
+    *,
+    cas: PathInput,
+    binary: PathInput | None = None,
+) -> bytes:
+    """Stream and verify raw blob bytes for ``digest`` from ``cas``."""
+    return _invoke_bytes(
+        ["cat", digest, "--cas", os.fspath(cas)],
+        binary=binary,
+    )
+
+
+def read_artifact(
+    manifest_digest: str,
+    task_id: str,
+    artifact_path: str,
+    *,
+    cas: PathInput,
+    binary: PathInput | None = None,
+) -> bytes:
+    """Verify ``manifest_digest`` and stream verified bytes for one declared task artifact."""
+    return _invoke_bytes(
+        [
+            "cat",
+            manifest_digest,
+            "--cas",
+            os.fspath(cas),
+            "--task",
+            task_id,
+            "--artifact",
+            artifact_path,
+        ],
+        binary=binary,
+    )
+
+
+def read_logs(
+    manifest_digest: str,
+    task_id: str,
+    *,
+    cas: PathInput,
+    stream: str = "stdout",
+    binary: PathInput | None = None,
+) -> LogsResult:
+    """Verify ``manifest_digest`` and return verified task logs for ``task_id``."""
+    data, _ = _invoke_json(
+        [
+            "logs",
+            manifest_digest,
+            "--cas",
+            os.fspath(cas),
+            "--task",
+            task_id,
+            "--stream",
+            stream,
+            "--json",
+        ],
+        allowed_codes=(0,),
+        binary=binary,
+    )
+    return LogsResult(
+        manifest=str(data["manifest"]),
+        task_id=str(data["task_id"]),
+        stream=str(data["stream"]),
+        stdout_digest=str(data["stdout_digest"]),
+        stderr_digest=str(data["stderr_digest"]),
+        stdout=data.get("stdout"),
+        stderr=data.get("stderr"),
+    )
+
+
+def extract(
+    manifest_digest: str,
+    out_dir: PathInput,
+    *,
+    cas: PathInput,
+    task_id: str | None = None,
+    force: bool = False,
+    binary: PathInput | None = None,
+) -> ExtractResult:
+    """Verify ``manifest_digest`` and extract its declared artifacts into ``out_dir``."""
+    cmd = [
+        "extract",
+        manifest_digest,
+        "--cas",
+        os.fspath(cas),
+        "--out",
+        os.fspath(out_dir),
+        "--json",
+    ]
+    if task_id is not None:
+        cmd.extend(["--task", task_id])
+    if force:
+        cmd.append("--force")
+    data, _ = _invoke_json(cmd, allowed_codes=(0,), binary=binary)
+    files = tuple(
+        ExtractedFileSummary(
+            task_id=str(item["task_id"]),
+            path=str(item["path"]),
+            digest=str(item["digest"]),
+            bytes=int(item["bytes"]),
+            executable=bool(item["executable"]),
+        )
+        for item in data.get("extracted_files", ())
+    )
+    return ExtractResult(
+        manifest=str(data["manifest"]),
+        merkle_root=str(data["merkle_root"]),
+        out_dir=str(data["out_dir"]),
+        extracted_files=files,
+        total_bytes=int(data["total_bytes"]),
     )

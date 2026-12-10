@@ -14,6 +14,7 @@
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Invariants and traceability](docs/INVARIANTS.md)
+- [Performance baselines](docs/PERFORMANCE.md)
 
 # Reference
 

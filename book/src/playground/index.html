@@ -3,78 +3,339 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>verirun WASM Canonicalization & Merkle Tamper Playground</title>
+<title>verirun Interactive Rust/WASM Workbench</title>
 <style>
-  :root { color-scheme: dark; --bg: #0d1117; --card: #161b22; --border: #30363d; --fg: #e6edf3; --muted: #8b949e; --ok: #34d399; --err: #f87171; }
+  :root { color-scheme: dark; --bg: #0d1117; --card: #161b22; --panel: #0b0f14; --border: #30363d; --fg: #e6edf3; --muted: #8b949e; --ok: #34d399; --info: #38bdf8; --warn: #f59e0b; --err: #f87171; }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 20px; background: var(--bg); color: var(--fg); font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
-  .wrap { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--fg); font: 13px/1.45 ui-sans-serif, system-ui, -apple-system, sans-serif; }
+  .wrap { max-width: 1020px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+  .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); padding-bottom: 10px; flex-wrap: wrap; }
+  .tab { background: var(--panel); color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 7px 12px; font-weight: 600; cursor: pointer; }
+  .tab.active { background: #1f6feb; color: #fff; border-color: #388bfd; }
+  .pane { display: none; flex-direction: column; gap: 12px; }
+  .pane.active { display: flex; }
   .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-  h2 { margin: 0; font-size: 13px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.05em; }
-  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  @media (max-width: 720px) { .two { grid-template-columns: 1fr; } }
-  textarea, input, button { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--border); background: #010409; color: var(--fg); }
-  textarea { min-height: 92px; width: 100%; resize: vertical; }
-  button { background: #1f6feb; border-color: #388bfd; font-weight: 600; cursor: pointer; }
-  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  h2 { margin: 0; font-size: 12px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.05em; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  button { font: 12px ui-sans-serif, system-ui, sans-serif; font-weight: 600; padding: 6px 11px; border-radius: 6px; border: 1px solid #388bfd; background: #1f6feb; color: #fff; cursor: pointer; }
+  button.sec { background: #21262d; border-color: var(--border); color: var(--fg); }
+  button.danger { background: #9b1c1c; border-color: #f87171; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  textarea, input, select { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 7px 9px; border-radius: 6px; border: 1px solid var(--border); background: #010409; color: var(--fg); }
+  textarea { width: 100%; min-height: 76px; resize: vertical; }
   .mono { font: 12px ui-monospace, Menlo, monospace; word-break: break-all; }
-  #svgHost svg { width: 100%; height: auto; display: block; }
+  .box { background: #010409; border: 1px solid var(--border); border-radius: 6px; padding: 9px 10px; }
+  .badge { display: inline-block; padding: 2px 7px; border-radius: 99px; font: 11px ui-monospace, Menlo, monospace; font-weight: 700; }
+  .badge.ok { background: rgba(52,211,153,0.14); color: var(--ok); }
+  .badge.cached { background: rgba(56,189,248,0.14); color: var(--info); }
+  .badge.err { background: rgba(248,113,113,0.16); color: var(--err); }
+  .badge.warn { background: rgba(245,158,11,0.16); color: var(--warn); }
+  table { width: 100%; border-collapse: collapse; font: 12px ui-monospace, Menlo, monospace; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; text-transform: uppercase; }
+  .svg-host svg { width: 100%; height: auto; display: block; }
+  .drop { border: 2px dashed var(--border); border-radius: 8px; padding: 18px; text-align: center; background: #010409; cursor: pointer; }
+  .drop.over { border-color: var(--info); background: rgba(56,189,248,0.06); }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="card">
-    <h2>1. Strict RFC 8785 (JCS) & Pattern S SHA-256 Verifier</h2>
-    <div class="two">
-      <textarea id="jsonA">{"b": [true, 0.0, null], "a": 42, "Z": 1, "\uD83D\uDE80": 2}</textarea>
-      <textarea id="jsonB">{"Z": 1, "a": 42, "\ud83d\ude80": 2, "b": [true, -0.0, null]}</textarea>
-    </div>
-    <div id="jcsOut" class="mono">Loading WASM...</div>
+  <div class="tabs">
+    <button class="tab active" data-tab="dag">1. DAG, by-exec Cache &amp; Diff</button>
+    <button class="tab" data-tab="vrb">2. VRB1 Proof Bundle &amp; .vrb Verifier</button>
+    <button class="tab" data-tab="jcs">3. Strict RFC 8785 (JCS) Verifier</button>
   </div>
-  <div class="card">
-    <h2>2. Merkle Manifest & Single-Byte VRB1 Tamper Conviction</h2>
-    <textarea id="tasksJson">[{"task_id":"prep","output":"clean rows\n"},{"task_id":"train","output":"weights v1\n"},{"task_id":"eval","output":"accuracy=0.98\n"}]</textarea>
-    <div class="row">
-      <label class="row">Target task index <input id="tamperIdx" type="number" value="1" min="0" max="10" style="width:72px"></label>
-      <button id="cleanBtn" type="button" disabled>Verify Clean Bundle</button>
-      <button id="tamperBtn" type="button" disabled style="background:#b62324;border-color:#f85149">Flip 1 Byte & Convict</button>
+
+  <div id="pane-dag" class="pane active">
+    <div class="card">
+      <h2>3-Task Evaluation Pipeline (Compiled from verirun-core)</h2>
+      <div class="grid2">
+        <div>
+          <label class="mono" for="csvInput">raw.csv input</label>
+          <textarea id="csvInput">candidate,score
+alice,92
+bob,78
+carol,85
+dave,94</textarea>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div class="row">
+            <label>THRESHOLD <input id="thresholdInput" type="number" value="80" style="width:76px"></label>
+            <label>Host env
+              <select id="hostSelect">
+                <option value="laptop">--jobs=1 cwd=/Users/alice/eval</option>
+                <option value="ci">--jobs=8 cwd=/ci/runner-9</option>
+              </select>
+            </label>
+          </div>
+          <div class="row">
+            <button id="runDagBtn" type="button" disabled>Run Pipeline</button>
+            <button id="resetDagBtn" class="sec" type="button" disabled>Reset by-exec Cache</button>
+          </div>
+          <div id="dagMeta" class="mono">Loading WASM...</div>
+        </div>
+      </div>
+      <div id="dagSvgHost" class="svg-host"></div>
+      <div id="dagTasksHost"></div>
     </div>
-    <div id="merkleOut" class="mono"></div>
-    <div id="svgHost"></div>
+
+    <div class="grid2">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;">
+          <h2>Manifest Diff (Previous vs Latest)</h2>
+          <label class="row"><input id="ignoreCacheChk" type="checkbox"> <span>--ignore-cache-status</span></label>
+        </div>
+        <div id="diffOut" class="box mono">Run once, then switch host or change THRESHOLD and click Run Pipeline again to diff.</div>
+      </div>
+      <div class="card">
+        <h2>Upfront Validation Refusals (exit 3)</h2>
+        <div class="row">
+          <button class="sec hostile-btn" data-preset="cycle" type="button">Cycle</button>
+          <button class="sec hostile-btn" data-preset="duplicate_output" type="button">Duplicate Output</button>
+          <button class="sec hostile-btn" data-preset="reserved_env" type="button">Reserved ENV</button>
+          <button class="sec hostile-btn" data-preset="path_escape" type="button">Path Escape</button>
+          <button class="sec hostile-btn" data-preset="valid" type="button">Valid Spec</button>
+        </div>
+        <textarea id="specBox" style="min-height:70px"></textarea>
+        <div id="specVerdict" class="box mono"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="pane-vrb" class="pane">
+    <div class="card">
+      <div class="row" style="justify-content:space-between;">
+        <h2>VRB1 Wire Tamper Lab (From Latest DAG Run)</h2>
+        <button id="downloadVrbBtn" class="sec" type="button" disabled>Download .vrb File</button>
+      </div>
+      <div class="row">
+        <button class="attack-btn" data-attack="clean" type="button">Clean Bundle</button>
+        <button class="danger attack-btn" data-attack="flip_artifact" type="button">Flip 1 Artifact Byte</button>
+        <button class="danger attack-btn" data-attack="corrupt_flags" type="button">Corrupt Flags</button>
+        <button class="danger attack-btn" data-attack="truncate" type="button">Truncate</button>
+        <button class="danger attack-btn" data-attack="trailing" type="button">Append Trailing Byte</button>
+        <button class="danger attack-btn" data-attack="corrupt_manifest" type="button">Corrupt Manifest Byte</button>
+      </div>
+      <div id="vrbVerdict" class="box mono">Run Tab 1 first or pick an attack above.</div>
+      <div id="vrbHeader" class="box mono"></div>
+      <div id="vrbSvgHost" class="svg-host"></div>
+    </div>
+
+    <div class="card">
+      <h2>Offline .vrb File Verifier (100% Client-Side Rust WASM, Zero Upload)</h2>
+      <div id="dropZone" class="drop">
+        Drop any <code>.vrb</code> bundle exported by <code>verirun export</code> here, or click to pick a file.
+        <input id="vrbFileInput" type="file" accept=".vrb,application/octet-stream" style="display:none">
+      </div>
+      <div id="dropOut" class="box mono">Download the .vrb bundle above and drop it here (or flip a byte cleanly in a hex editor) to verify offline.</div>
+      <div id="dropSvgHost" class="svg-host"></div>
+    </div>
+  </div>
+
+  <div id="pane-jcs" class="pane">
+    <div class="card">
+      <h2>Strict JSON Parser &amp; RFC 8785 (JCS) + Pattern S SHA-256</h2>
+      <div class="row">
+        <button class="sec jcs-btn" data-kind="sort" type="button">Key Sort &amp; -0.0</button>
+        <button class="sec jcs-btn" data-kind="dup" type="button">Duplicate Key (exit 3)</button>
+        <button class="sec jcs-btn" data-kind="surrogate" type="button">Lone Surrogate (exit 3)</button>
+        <button class="sec jcs-btn" data-kind="unsafe_int" type="button">Integer &gt; 2^53 (exit 3)</button>
+      </div>
+      <div class="grid2">
+        <div>
+          <label class="mono" for="jsonA">Input A</label>
+          <textarea id="jsonA">{"b": [true, 0.0, null], "a": 42, "Z": 1, "\uD83D\uDE80": 2}</textarea>
+          <div id="jcsOutA" class="box mono" style="margin-top:6px;"></div>
+        </div>
+        <div>
+          <label class="mono" for="jsonB">Input B</label>
+          <textarea id="jsonB">{"Z": 1, "a": 42, "\ud83d\ude80": 2, "b": [true, -0.0, null]}</textarea>
+          <div id="jcsOutB" class="box mono" style="margin-top:6px;"></div>
+        </div>
+      </div>
+      <div id="jcsVerdict" class="box mono">Loading WASM...</div>
+    </div>
   </div>
 </div>
+
 <script type="module">
-  import init, { inspect_canonical_json, inspect_merkle_and_tamper } from "./pkg/verirun_playground.js";
-  function renderJcs() {
-    const r = JSON.parse(inspect_canonical_json(document.getElementById("jsonA").value, document.getElementById("jsonB").value));
-    const el = document.getElementById("jcsOut");
-    if (!r.ok_a || !r.ok_b) {
-      el.style.color = "var(--err)";
-      el.textContent = (!r.ok_a ? `A: ${r.error_a} ` : "") + (!r.ok_b ? `B: ${r.error_b}` : "");
-      return;
+  import init, {
+    DagSession,
+    hostile_spec_preset,
+    inspect_canonical_json,
+    validate_spec_json,
+    verify_vrb1_bytes,
+  } from "./pkg/verirun_playground.js";
+
+  const $ = (id) => document.getElementById(id);
+  let session = null;
+
+  for (const btn of document.querySelectorAll(".tab")) {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".pane").forEach((p) => p.classList.remove("active"));
+      btn.classList.add("active");
+      $(`pane-${btn.dataset.tab}`).classList.add("active");
+    });
+  }
+
+  function renderDiff() {
+    if (!session) return;
+    const raw = JSON.parse(session.diff_last_two($("ignoreCacheChk").checked));
+    const el = $("diffOut");
+    if (!raw.ok) { el.textContent = raw.error; return; }
+    const d = raw.diff;
+    const badge = d.equivalent
+      ? `<span class="badge ok">EQUIVALENT (exit 0)</span>`
+      : `<span class="badge warn">DIFFERENT (exit 1)</span>`;
+    const rows = d.differences.map((row) => {
+      const arts = row.artifact_deltas.map((a) => `${a.path}: ${a.kind} (${a.byte_delta >= 0 ? "+" : ""}${a.byte_delta}B)`).join("; ");
+      return `${row.task_id}: ${row.kind} [${row.first_status} -> ${row.second_status}]${row.exec_changed ? " exec_digest CHANGED" : ""}${arts ? " | " + arts : ""}`;
+    }).join("<br>");
+    el.innerHTML = `${badge}<br>first=${d.first.slice(0, 16)}.. second=${d.second.slice(0, 16)}..<br>${rows || "No task or artifact differences."}`;
+  }
+
+  function runDag() {
+    if (!session) return;
+    const thr = parseInt($("thresholdInput").value || "80", 10);
+    const res = JSON.parse(session.run_pipeline($("csvInput").value, Number.isNaN(thr) ? 80 : thr, $("hostSelect").value));
+    if (!res.ok) { $("dagMeta").textContent = res.error; return; }
+    $("dagMeta").innerHTML = `<span class="badge ok">RUN #${res.run_index}</span> ${res.host_profile}<br>manifest=${res.manifest}<br>merkle_root=${res.merkle_root} (${res.bundle_bytes}B VRB1)`;
+    $("dagSvgHost").innerHTML = res.dag_svg;
+    let tbl = "<table><thead><tr><th>Task</th><th>Status</th><th>exec_digest</th><th>Artifact</th><th>Output Preview</th></tr></thead><tbody>";
+    for (const t of res.tasks) {
+      const b = t.status === "cached" ? "cached" : "ok";
+      tbl += `<tr><td>${t.task_id}</td><td><span class="badge ${b}">${t.status}</span></td><td>${t.exec_digest.slice(0, 14)}..</td><td>${t.artifact_path} (${t.artifact_bytes}B)</td><td>${t.preview.trim().replaceAll("<", "&lt;")}</td></tr>`;
     }
-    el.style.color = r.equivalent ? "var(--ok)" : "#f59e0b";
-    el.textContent = `${r.equivalent ? "EQUIVALENT" : "DIFFERENT"} | JCS=${r.canonical_a} | SHA-256=${r.digest_a}`;
+    tbl += "</tbody></table>";
+    $("dagTasksHost").innerHTML = tbl;
+    renderDiff();
+    runAttack("clean");
   }
-  function renderMerkle(tamper) {
-    const idx = parseInt(document.getElementById("tamperIdx").value || "0", 10);
-    const r = JSON.parse(inspect_merkle_and_tamper(document.getElementById("tasksJson").value, idx, tamper));
-    const el = document.getElementById("merkleOut");
-    if (!r.ok) { el.style.color = "var(--err)"; el.textContent = r.error; return; }
-    el.style.color = r.verified ? "var(--ok)" : "var(--err)";
-    el.textContent = `${r.verdict} | manifest=${r.manifest} | root=${r.merkle_root}`;
-    document.getElementById("svgHost").innerHTML = r.svg;
+
+  function runAttack(kind) {
+    if (!session) return;
+    const r = JSON.parse(session.inspect_vrb1_attack(kind));
+    if (!r.ok) { $("vrbVerdict").textContent = r.error; return; }
+    const cls = r.verified ? "ok" : "err";
+    $("vrbVerdict").innerHTML = `<span class="badge ${cls}">${r.verdict}</span>`;
+    $("vrbHeader").textContent = `magic=${r.magic} version=${r.version} flags=0x${r.flags.toString(16).padStart(4, "0")} manifest_len=${r.manifest_len} blobs=${r.blob_count} total=${r.wire_bytes}B\nmanifest=${r.manifest}\nheader[0..56]=${r.header_hex}`;
+    $("vrbSvgHost").innerHTML = r.svg;
   }
+
+  function renderSpecValidation() {
+    const r = JSON.parse(validate_spec_json($("specBox").value));
+    if (r.ok) {
+      $("specVerdict").innerHTML = `<span class="badge ok">VALID (exit 0)</span> Kahn topological order: [${r.order.join(", ")}]`;
+    } else {
+      $("specVerdict").innerHTML = `<span class="badge err">REJECTED (exit 3)</span> ${r.error}`;
+    }
+  }
+
+  function renderJcs() {
+    const r = JSON.parse(inspect_canonical_json($("jsonA").value, $("jsonB").value));
+    $("jcsOutA").innerHTML = r.ok_a
+      ? `<span class="badge ok">RFC 8785 OK</span><br>JCS: ${r.canonical_a}<br>SHA-256: ${r.digest_a}`
+      : `<span class="badge err">REJECTED (exit 3)</span><br>${r.error_a}`;
+    $("jcsOutB").innerHTML = r.ok_b
+      ? `<span class="badge ok">RFC 8785 OK</span><br>JCS: ${r.canonical_b}<br>SHA-256: ${r.digest_b}`
+      : `<span class="badge err">REJECTED (exit 3)</span><br>${r.error_b}`;
+    const v = $("jcsVerdict");
+    if (!r.ok_a || !r.ok_b) {
+      v.innerHTML = `<span class="badge err">PARSE ERROR (exit 3)</span> Strict RFC 8785 check refused invalid JSON input.`;
+    } else if (r.equivalent) {
+      v.innerHTML = `<span class="badge ok">EQUIVALENT</span> Canonical bytes and Pattern S SHA-256 digests match bit-for-bit.`;
+    } else {
+      v.innerHTML = `<span class="badge warn">DIFFERENT</span> Valid JSON inputs produce distinct canonical digests.`;
+    }
+  }
+
+  async function verifyDroppedFile(file) {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    const r = JSON.parse(verify_vrb1_bytes(buf));
+    const cls = r.verified ? "ok" : "err";
+    let html = `<span class="badge ${cls}">${r.verdict}</span><br>file=${file.name} (${r.wire_bytes}B) magic=${r.magic} v=${r.version} flags=0x${r.flags.toString(16)}`;
+    if (r.verified && r.tasks.length > 0) {
+      html += "<br>tasks: " + r.tasks.map((t) => `${t.task_id}(${t.status})`).join(", ");
+    }
+    $("dropOut").innerHTML = html;
+    $("dropSvgHost").innerHTML = r.svg || "";
+  }
+
   init().then(() => {
-    document.getElementById("jsonA").addEventListener("input", renderJcs);
-    document.getElementById("jsonB").addEventListener("input", renderJcs);
-    document.getElementById("cleanBtn").disabled = false;
-    document.getElementById("tamperBtn").disabled = false;
-    document.getElementById("cleanBtn").addEventListener("click", () => renderMerkle(false));
-    document.getElementById("tamperBtn").addEventListener("click", () => renderMerkle(true));
+    session = new DagSession();
+    $("runDagBtn").disabled = false;
+    $("resetDagBtn").disabled = false;
+    $("downloadVrbBtn").disabled = false;
+
+    $("runDagBtn").addEventListener("click", runDag);
+    $("resetDagBtn").addEventListener("click", () => { session.reset_cache(); runDag(); });
+    $("ignoreCacheChk").addEventListener("change", renderDiff);
+
+    document.querySelectorAll(".hostile-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        $("specBox").value = hostile_spec_preset(btn.dataset.preset);
+        renderSpecValidation();
+      });
+    });
+    $("specBox").addEventListener("input", renderSpecValidation);
+
+    document.querySelectorAll(".attack-btn").forEach((btn) => {
+      btn.addEventListener("click", () => runAttack(btn.dataset.attack));
+    });
+    $("downloadVrbBtn").addEventListener("click", () => {
+      const bytes = session.latest_vrb1_bytes();
+      const blob = new Blob([bytes], { type: "application/octet-stream" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "verirun-playground.vrb";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    const dz = $("dropZone");
+    dz.addEventListener("click", () => $("vrbFileInput").click());
+    $("vrbFileInput").addEventListener("change", (e) => {
+      if (e.target.files?.[0]) verifyDroppedFile(e.target.files[0]);
+    });
+    dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("over"); });
+    dz.addEventListener("dragleave", () => dz.classList.remove("over"));
+    dz.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dz.classList.remove("over");
+      if (e.dataTransfer.files?.[0]) verifyDroppedFile(e.dataTransfer.files[0]);
+    });
+
+    document.querySelectorAll(".jcs-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const k = btn.dataset.kind;
+        if (k === "sort") {
+          $("jsonA").value = '{"b": [true, 0.0, null], "a": 42, "Z": 1, "\\uD83D\\uDE80": 2}';
+          $("jsonB").value = '{"Z": 1, "a": 42, "\\ud83d\\ude80": 2, "b": [true, -0.0, null]}';
+        } else if (k === "dup") {
+          $("jsonA").value = '{"a": 1, "a": 2}';
+          $("jsonB").value = '{"a": 2}';
+        } else if (k === "surrogate") {
+          $("jsonA").value = '{"bad": "\\uD800"}';
+          $("jsonB").value = '{"good": "\\uD83D\\uDE80"}';
+        } else {
+          $("jsonA").value = '{"x": 9007199254740992}';
+          $("jsonB").value = '{"x": 9007199254740991}';
+        }
+        renderJcs();
+      });
+    });
+    $("jsonA").addEventListener("input", renderJcs);
+    $("jsonB").addEventListener("input", renderJcs);
+
+    $("specBox").value = hostile_spec_preset("cycle");
+    renderSpecValidation();
     renderJcs();
-    renderMerkle(false);
-  }).catch((err) => { document.getElementById("jcsOut").textContent = String(err); });
+    runDag();
+  }).catch((err) => { $("dagMeta").textContent = String(err); });
 </script>
 </body>
 </html>

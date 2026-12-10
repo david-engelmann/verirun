@@ -1,26 +1,34 @@
-//! Filesystem export, verification, and atomic-before-commit import for
-//! portable `"VRB1"` run bundles (`INV-BND-1..4`).
+//! Filesystem export, streaming verification, and atomic-before-commit import for
+//! portable `"VRB1"` run bundles (`INV-BND-1..4`, `INV-CAS-8`).
 
 use std::collections::BTreeMap;
 use std::fs::File;
-use std::io::Write;
+use std::io::{self, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use verirun_core::bundle::{
-    BundleError, VerifiedBundle, encode_bundle, manifest_blob_references, verify_bundle_bytes,
+    BUNDLE_HEADER_BYTES, BUNDLE_MAGIC, BUNDLE_VERSION, BundleError, VerifiedBundle,
+    manifest_blob_references, verify_bundle_bytes,
 };
-use verirun_core::digest::Digest;
+use verirun_core::canonical;
+use verirun_core::cas::STREAM_BUFFER_BYTES;
+use verirun_core::digest::{Digest, DomainTag, TaskStatus, begin, hash_bytes};
 use verirun_core::error::VerifyError;
-use verirun_core::manifest::Manifest;
+use verirun_core::manifest::{Manifest, TaskRecord};
 use verirun_core::parse::parse;
+use verirun_platform::{rename_replace, sync_directory};
 use verirun_store_error::StoreError;
 
-use crate::cas_fs::Cas;
+use crate::cas_fs::{Cas, process_nonce};
 use crate::sha256::Sha256Factory;
 
 mod verirun_store_error {
     pub use crate::error::StoreError;
 }
+
+static EXPORT_TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+const MAX_MANIFEST_BYTES: u64 = 64 * 1024 * 1024;
 
 /// Summary returned after exporting a manifest and its blob closure to a `"VRB1"` bundle.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,6 +41,19 @@ pub struct ExportOutcome {
     pub blob_count: usize,
     /// Total byte length written to the output bundle file.
     pub bundle_bytes: usize,
+}
+
+/// Streaming verification summary for a `"VRB1"` bundle without retaining blob payloads in RAM.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VerifiedBundleSummary {
+    /// Verified manifest blob digest.
+    pub manifest_digest: Digest,
+    /// Verified canonical manifest bytes.
+    pub manifest_bytes: Vec<u8>,
+    /// Parsed and Merkle-verified manifest structure.
+    pub manifest: Manifest,
+    /// Number of distinct blobs carried and verified inside the bundle.
+    pub blob_count: usize,
 }
 
 /// Summary returned after verifying and importing a `"VRB1"` bundle into a CAS store.
@@ -112,12 +133,12 @@ impl From<VerifyError> for StoreBundleError {
     }
 }
 
-type VerifiedManifestData = (Vec<u8>, Manifest, BTreeMap<Digest, Vec<u8>>);
+type StreamingVerifiedManifest = (Vec<u8>, Manifest, BTreeMap<Digest, u64>);
 
-fn read_verified_manifest_and_blobs(
+fn verify_and_measure_manifest_closure(
     cas: &Cas,
     expected: &Digest,
-) -> Result<VerifiedManifestData, VerifyError> {
+) -> Result<StreamingVerifiedManifest, VerifyError> {
     let manifest_bytes = match cas.read_to_vec(expected) {
         Ok(bytes) => bytes,
         Err(StoreError::Integrity { actual, .. }) => {
@@ -137,37 +158,13 @@ fn read_verified_manifest_and_blobs(
         }
     };
 
-    let value = parse(&manifest_bytes).map_err(|source| VerifyError::NonCanonicalManifest {
-        detail: format!("the manifest bytes do not parse: {source}"),
-    })?;
-    let manifest =
-        Manifest::from_value(&value).map_err(|source| VerifyError::MalformedManifest { source })?;
-    let reencoded =
-        manifest
-            .canonical_bytes()
-            .map_err(|source| VerifyError::NonCanonicalManifest {
-                detail: format!("re-encoding the manifest failed: {source}"),
-            })?;
-    if reencoded != manifest_bytes {
-        return Err(VerifyError::NonCanonicalManifest {
-            detail: "the stored bytes differ from the canonical encoding of their content"
-                .to_string(),
-        });
-    }
-
-    let recomputed = manifest.recompute_root(cas.factory());
-    if recomputed != manifest.merkle_root {
-        return Err(VerifyError::RootMismatch {
-            stored: manifest.merkle_root,
-            recomputed,
-        });
-    }
+    let manifest = verify_parsed_manifest(&manifest_bytes, cas.factory())?;
 
     let references = manifest_blob_references(&manifest);
-    let mut blobs = BTreeMap::new();
+    let mut blob_sizes = BTreeMap::new();
     for (digest, task_id, path) in &references {
-        let bytes = match cas.read_to_vec(digest) {
-            Ok(bytes) => bytes,
+        let len = match cas.copy_to(digest, &mut io::sink()) {
+            Ok(len) => len,
             Err(StoreError::Integrity { actual, .. }) => {
                 return Err(VerifyError::BlobMismatch {
                     expected: *digest,
@@ -192,30 +189,205 @@ fn read_verified_manifest_and_blobs(
                 });
             }
         };
-        blobs.insert(*digest, bytes);
+        blob_sizes.insert(*digest, len);
     }
 
+    verify_artifact_lengths(&manifest, &blob_sizes)?;
+
+    Ok((manifest_bytes, manifest, blob_sizes))
+}
+
+fn verify_parsed_manifest(
+    manifest_bytes: &[u8],
+    factory: &dyn verirun_core::digest::HasherFactory,
+) -> Result<Manifest, VerifyError> {
+    let value = parse(manifest_bytes).map_err(|source| VerifyError::NonCanonicalManifest {
+        detail: format!("the manifest bytes do not parse: {source}"),
+    })?;
+    let manifest =
+        Manifest::from_value(&value).map_err(|source| VerifyError::MalformedManifest { source })?;
+    let reencoded =
+        manifest
+            .canonical_bytes()
+            .map_err(|source| VerifyError::NonCanonicalManifest {
+                detail: format!("re-encoding the manifest failed: {source}"),
+            })?;
+    if reencoded != manifest_bytes {
+        return Err(VerifyError::NonCanonicalManifest {
+            detail: "the stored bytes differ from the canonical encoding of their content"
+                .to_string(),
+        });
+    }
+
+    let recomputed = manifest.recompute_root(factory);
+    if recomputed != manifest.merkle_root {
+        return Err(VerifyError::RootMismatch {
+            stored: manifest.merkle_root,
+            recomputed,
+        });
+    }
+    Ok(manifest)
+}
+
+fn verify_artifact_lengths(
+    manifest: &Manifest,
+    blob_sizes: &BTreeMap<Digest, u64>,
+) -> Result<(), VerifyError> {
     for record in &manifest.tasks {
         for artifact in &record.artifacts {
-            if let Some(blob) = blobs.get(&artifact.digest)
-                && blob.len() as u64 != artifact.bytes
+            if let Some(&actual) = blob_sizes.get(&artifact.digest)
+                && actual != artifact.bytes
             {
                 return Err(VerifyError::ArtifactSizeMismatch {
                     digest: artifact.digest,
                     expected: artifact.bytes,
-                    actual: blob.len() as u64,
+                    actual,
                     task_id: record.task_id.clone(),
                     path: artifact.path.clone(),
                 });
             }
         }
     }
-
-    Ok((manifest_bytes, manifest, blobs))
+    Ok(())
 }
 
-/// Verify `manifest_digest` inside `cas` and write a portable `"VRB1"` bundle
-/// to `output_path`.
+fn temp_export_path(output_path: &Path) -> PathBuf {
+    let file_name = output_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("bundle.vrb");
+    let seq = EXPORT_TMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    let nonce = process_nonce();
+    let tmp_name = format!(
+        "{file_name}.verirun.{}.{seq}.{nonce:016x}.tmp",
+        std::process::id()
+    );
+    match output_path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent.join(tmp_name),
+        _ => PathBuf::from(tmp_name),
+    }
+}
+
+fn write_slice_counted(
+    writer: &mut BufWriter<File>,
+    path: &Path,
+    data: &[u8],
+    acc: &mut u64,
+) -> Result<(), StoreBundleError> {
+    writer
+        .write_all(data)
+        .map_err(|source| StoreBundleError::Io {
+            path: path.to_path_buf(),
+            source,
+        })?;
+    *acc = acc.saturating_add(data.len() as u64);
+    Ok(())
+}
+
+fn stream_export_to_file(
+    cas: &Cas,
+    manifest_digest: &Digest,
+    manifest_bytes: &[u8],
+    blob_sizes: &BTreeMap<Digest, u64>,
+    tmp_path: &Path,
+    output_path: &Path,
+) -> Result<u64, StoreBundleError> {
+    let file = File::create_new(tmp_path).map_err(|source| StoreBundleError::Io {
+        path: tmp_path.to_path_buf(),
+        source,
+    })?;
+    let mut writer = BufWriter::with_capacity(STREAM_BUFFER_BYTES, file);
+    let mut total_written: u64 = 0;
+
+    write_slice_counted(&mut writer, tmp_path, &BUNDLE_MAGIC, &mut total_written)?;
+    write_slice_counted(
+        &mut writer,
+        tmp_path,
+        &BUNDLE_VERSION.to_le_bytes(),
+        &mut total_written,
+    )?;
+    write_slice_counted(
+        &mut writer,
+        tmp_path,
+        &0_u16.to_le_bytes(),
+        &mut total_written,
+    )?;
+    write_slice_counted(
+        &mut writer,
+        tmp_path,
+        manifest_digest.as_bytes(),
+        &mut total_written,
+    )?;
+    write_slice_counted(
+        &mut writer,
+        tmp_path,
+        &(manifest_bytes.len() as u64).to_le_bytes(),
+        &mut total_written,
+    )?;
+    write_slice_counted(
+        &mut writer,
+        tmp_path,
+        &(blob_sizes.len() as u64).to_le_bytes(),
+        &mut total_written,
+    )?;
+    write_slice_counted(&mut writer, tmp_path, manifest_bytes, &mut total_written)?;
+
+    for (digest, &expected_len) in blob_sizes {
+        write_slice_counted(&mut writer, tmp_path, digest.as_bytes(), &mut total_written)?;
+        write_slice_counted(
+            &mut writer,
+            tmp_path,
+            &expected_len.to_le_bytes(),
+            &mut total_written,
+        )?;
+        let copied = cas.copy_to(digest, &mut writer)?;
+        if copied != expected_len {
+            return Err(StoreBundleError::Bundle {
+                source: BundleError::Verify {
+                    source: VerifyError::BlobUnreadable {
+                        digest: *digest,
+                        task_id: String::new(),
+                        path: String::new(),
+                        detail: format!(
+                            "blob length changed from {expected_len} to {copied} during export"
+                        ),
+                    },
+                },
+            });
+        }
+        total_written = total_written.saturating_add(copied);
+    }
+
+    writer.flush().map_err(|source| StoreBundleError::Io {
+        path: tmp_path.to_path_buf(),
+        source,
+    })?;
+    let file = writer.into_inner().map_err(|err| StoreBundleError::Io {
+        path: tmp_path.to_path_buf(),
+        source: err.into_error(),
+    })?;
+    file.sync_all().map_err(|source| StoreBundleError::Io {
+        path: tmp_path.to_path_buf(),
+        source,
+    })?;
+    drop(file);
+    rename_replace(tmp_path, output_path).map_err(|source| StoreBundleError::Io {
+        path: output_path.to_path_buf(),
+        source,
+    })?;
+    let parent_dir = match output_path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => parent,
+        _ => Path::new("."),
+    };
+    sync_directory(parent_dir).map_err(|source| StoreBundleError::Io {
+        path: parent_dir.to_path_buf(),
+        source,
+    })?;
+    Ok(total_written)
+}
+
+/// Verify `manifest_digest` inside `cas` and stream a portable `"VRB1"` bundle
+/// atomically to `output_path` in `64 KiB` chunks (`INV-CAS-8`).
 ///
 /// # Errors
 ///
@@ -225,8 +397,8 @@ pub fn export_bundle(
     manifest_digest: &Digest,
     output_path: &Path,
 ) -> Result<ExportOutcome, StoreBundleError> {
-    let (manifest_bytes, manifest, blobs) = read_verified_manifest_and_blobs(cas, manifest_digest)?;
-    let encoded = encode_bundle(manifest_digest, &manifest_bytes, &blobs);
+    let (manifest_bytes, manifest, blob_sizes) =
+        verify_and_measure_manifest_closure(cas, manifest_digest)?;
     if let Some(parent) = output_path.parent()
         && !parent.as_os_str().is_empty()
     {
@@ -235,25 +407,313 @@ pub fn export_bundle(
             source,
         })?;
     }
-    let mut file = File::create(output_path).map_err(|source| StoreBundleError::Io {
-        path: output_path.to_path_buf(),
-        source,
-    })?;
-    file.write_all(&encoded)
-        .and_then(|()| file.sync_all())
-        .map_err(|source| StoreBundleError::Io {
-            path: output_path.to_path_buf(),
-            source,
-        })?;
+
+    let tmp_path = temp_export_path(output_path);
+    let total_written = match stream_export_to_file(
+        cas,
+        manifest_digest,
+        &manifest_bytes,
+        &blob_sizes,
+        &tmp_path,
+        output_path,
+    ) {
+        Ok(bytes) => bytes,
+        Err(err) => {
+            let _ = std::fs::remove_file(&tmp_path);
+            return Err(err);
+        }
+    };
+
     Ok(ExportOutcome {
         manifest_digest: *manifest_digest,
         merkle_root: manifest.merkle_root,
-        blob_count: blobs.len(),
-        bundle_bytes: encoded.len(),
+        blob_count: blob_sizes.len(),
+        bundle_bytes: usize::try_from(total_written).unwrap_or(usize::MAX),
+    })
+}
+
+struct BundleHeader {
+    manifest_digest: Digest,
+    manifest_len: u64,
+    blob_count: u64,
+}
+
+fn read_exact_or_truncated(
+    reader: &mut BufReader<File>,
+    bundle_path: &Path,
+    buf: &mut [u8],
+    stage: &'static str,
+) -> Result<(), StoreBundleError> {
+    let mut offset = 0;
+    while offset < buf.len() {
+        match reader.read(&mut buf[offset..]) {
+            Ok(0) => {
+                return Err(StoreBundleError::Bundle {
+                    source: BundleError::Truncated {
+                        stage,
+                        expected: buf.len(),
+                        actual: offset,
+                    },
+                });
+            }
+            Ok(n) => offset += n,
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => {}
+            Err(source) => {
+                return Err(StoreBundleError::Io {
+                    path: bundle_path.to_path_buf(),
+                    source,
+                });
+            }
+        }
+    }
+    Ok(())
+}
+
+fn read_bundle_header(
+    reader: &mut BufReader<File>,
+    bundle_path: &Path,
+) -> Result<BundleHeader, StoreBundleError> {
+    let mut hdr = [0_u8; BUNDLE_HEADER_BYTES];
+    read_exact_or_truncated(reader, bundle_path, &mut hdr, "header")?;
+
+    let found = [hdr[0], hdr[1], hdr[2], hdr[3]];
+    if found != BUNDLE_MAGIC {
+        return Err(BundleError::BadMagic { found }.into());
+    }
+    let version = u16::from_le_bytes([hdr[4], hdr[5]]);
+    if version != BUNDLE_VERSION {
+        return Err(BundleError::UnsupportedVersion { version }.into());
+    }
+    let flags = u16::from_le_bytes([hdr[6], hdr[7]]);
+    if flags != 0 {
+        return Err(BundleError::NonZeroFlags { flags }.into());
+    }
+
+    let mut manifest_bytes_raw = [0_u8; 32];
+    manifest_bytes_raw.copy_from_slice(&hdr[8..40]);
+    let manifest_digest = Digest::from_bytes(manifest_bytes_raw);
+
+    let mut manifest_len_raw = [0_u8; 8];
+    manifest_len_raw.copy_from_slice(&hdr[40..48]);
+    let manifest_len = u64::from_le_bytes(manifest_len_raw);
+
+    let mut blob_count_raw = [0_u8; 8];
+    blob_count_raw.copy_from_slice(&hdr[48..56]);
+    let blob_count = u64::from_le_bytes(blob_count_raw);
+
+    Ok(BundleHeader {
+        manifest_digest,
+        manifest_len,
+        blob_count,
+    })
+}
+
+fn count_trailing_bytes(
+    reader: &mut BufReader<File>,
+    bundle_path: &Path,
+    buf: &mut [u8],
+) -> Result<usize, StoreBundleError> {
+    let mut total: usize = 0;
+    loop {
+        match reader.read(buf) {
+            Ok(0) => return Ok(total),
+            Ok(n) => total = total.saturating_add(n),
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => {}
+            Err(source) => {
+                return Err(StoreBundleError::Io {
+                    path: bundle_path.to_path_buf(),
+                    source,
+                });
+            }
+        }
+    }
+}
+
+fn stream_hash_blob_entry(
+    reader: &mut BufReader<File>,
+    bundle_path: &Path,
+    blob_len: u64,
+    buffer: &mut [u8],
+) -> Result<Digest, StoreBundleError> {
+    let mut hasher = begin(&Sha256Factory, DomainTag::Blob);
+    let mut rem = blob_len;
+    while rem > 0 {
+        let to_read = usize::try_from(rem.min(buffer.len() as u64)).unwrap_or(buffer.len());
+        match reader.read(&mut buffer[..to_read]) {
+            Ok(0) => {
+                return Err(BundleError::Truncated {
+                    stage: "blob bytes",
+                    expected: usize::try_from(blob_len).unwrap_or(usize::MAX),
+                    actual: usize::try_from(blob_len - rem).unwrap_or(usize::MAX),
+                }
+                .into());
+            }
+            Ok(n) => {
+                hasher.update(&buffer[..n]);
+                rem -= n as u64;
+            }
+            Err(err) if err.kind() == io::ErrorKind::Interrupted => {}
+            Err(source) => {
+                return Err(StoreBundleError::Io {
+                    path: bundle_path.to_path_buf(),
+                    source,
+                });
+            }
+        }
+    }
+    Ok(hasher.finalize())
+}
+
+fn stream_verify_blob_records(
+    reader: &mut BufReader<File>,
+    bundle_path: &Path,
+    blob_count: u64,
+    ref_map: &BTreeMap<Digest, (&str, &str)>,
+    buffer: &mut [u8],
+) -> Result<(BTreeMap<Digest, u64>, Option<Digest>), StoreBundleError> {
+    let mut prev_digest: Option<Digest> = None;
+    let mut verified_sizes: BTreeMap<Digest, u64> = BTreeMap::new();
+    let mut first_extraneous: Option<Digest> = None;
+
+    for _ in 0..blob_count {
+        let mut raw_digest = [0_u8; 32];
+        read_exact_or_truncated(reader, bundle_path, &mut raw_digest, "blob digest")?;
+        let digest = Digest::from_bytes(raw_digest);
+        if let Some(prev) = prev_digest {
+            if digest == prev {
+                return Err(BundleError::DuplicateBlob { digest }.into());
+            }
+            if digest < prev {
+                return Err(BundleError::UnsortedBlobs {
+                    previous: prev,
+                    current: digest,
+                }
+                .into());
+            }
+        }
+        let mut raw_len = [0_u8; 8];
+        read_exact_or_truncated(reader, bundle_path, &mut raw_len, "blob length")?;
+        let blob_len = u64::from_le_bytes(raw_len);
+        let actual = stream_hash_blob_entry(reader, bundle_path, blob_len, buffer)?;
+        if let Some(&(task_id, path)) = ref_map.get(&digest) {
+            if actual != digest {
+                return Err(VerifyError::BlobMismatch {
+                    expected: digest,
+                    actual,
+                    task_id: task_id.to_string(),
+                    path: path.to_string(),
+                }
+                .into());
+            }
+            verified_sizes.insert(digest, blob_len);
+        } else if first_extraneous.is_none() {
+            first_extraneous = Some(digest);
+        }
+        prev_digest = Some(digest);
+    }
+
+    Ok((verified_sizes, first_extraneous))
+}
+
+/// Stream and cryptographically verify a `"VRB1"` bundle file in `64 KiB`
+/// chunks without retaining blob payloads in memory (`INV-CAS-8`).
+///
+/// # Errors
+///
+/// Returns [`StoreBundleError`] when reading `bundle_path` fails or any framing,
+/// canonicalization, Merkle root, digest, or size check rejects the bundle.
+pub fn verify_bundle_summary(
+    bundle_path: &Path,
+) -> Result<VerifiedBundleSummary, StoreBundleError> {
+    let file = File::open(bundle_path).map_err(|source| StoreBundleError::Io {
+        path: bundle_path.to_path_buf(),
+        source,
+    })?;
+    let file_len = file
+        .metadata()
+        .map_err(|source| StoreBundleError::Io {
+            path: bundle_path.to_path_buf(),
+            source,
+        })?
+        .len();
+    let mut reader = BufReader::with_capacity(STREAM_BUFFER_BYTES, file);
+    let header = read_bundle_header(&mut reader, bundle_path)?;
+
+    let remaining_after_header = file_len.saturating_sub(BUNDLE_HEADER_BYTES as u64);
+    if header.manifest_len > remaining_after_header || header.manifest_len > MAX_MANIFEST_BYTES {
+        return Err(BundleError::Truncated {
+            stage: "manifest bytes",
+            expected: usize::try_from(header.manifest_len).unwrap_or(usize::MAX),
+            actual: usize::try_from(remaining_after_header).unwrap_or(usize::MAX),
+        }
+        .into());
+    }
+    let manifest_len = usize::try_from(header.manifest_len).unwrap_or(usize::MAX);
+    let mut manifest_bytes = vec![0_u8; manifest_len];
+    read_exact_or_truncated(
+        &mut reader,
+        bundle_path,
+        &mut manifest_bytes,
+        "manifest bytes",
+    )?;
+
+    let actual_manifest_digest = hash_bytes(&Sha256Factory, DomainTag::Blob, &manifest_bytes);
+    if actual_manifest_digest != header.manifest_digest {
+        return Err(VerifyError::ManifestDigestMismatch {
+            expected: header.manifest_digest,
+            actual: actual_manifest_digest,
+        }
+        .into());
+    }
+
+    let manifest = verify_parsed_manifest(&manifest_bytes, &Sha256Factory)?;
+    let references = manifest_blob_references(&manifest);
+    let ref_map: BTreeMap<Digest, (&str, &str)> = references
+        .iter()
+        .map(|(digest, task_id, path)| (*digest, (task_id.as_str(), path.as_str())))
+        .collect();
+    let mut buffer = vec![0_u8; STREAM_BUFFER_BYTES];
+    let (verified_sizes, first_extraneous) = stream_verify_blob_records(
+        &mut reader,
+        bundle_path,
+        header.blob_count,
+        &ref_map,
+        &mut buffer,
+    )?;
+
+    let trailing = count_trailing_bytes(&mut reader, bundle_path, &mut buffer)?;
+    if trailing > 0 {
+        return Err(BundleError::TrailingBytes { count: trailing }.into());
+    }
+
+    for (digest, task_id, path) in &references {
+        if !verified_sizes.contains_key(digest) {
+            return Err(VerifyError::BlobMissing {
+                digest: *digest,
+                task_id: task_id.clone(),
+                path: path.clone(),
+            }
+            .into());
+        }
+    }
+
+    verify_artifact_lengths(&manifest, &verified_sizes)?;
+
+    if let Some(digest) = first_extraneous {
+        return Err(BundleError::ExtraneousBlob { digest }.into());
+    }
+
+    Ok(VerifiedBundleSummary {
+        manifest_digest: header.manifest_digest,
+        manifest_bytes,
+        manifest,
+        blob_count: verified_sizes.len(),
     })
 }
 
 /// Read and cryptographically verify a `"VRB1"` bundle file without touching any CAS store.
+///
+/// For large bundles where only verification metadata is required, prefer [`verify_bundle_summary`].
 ///
 /// # Errors
 ///
@@ -267,9 +727,10 @@ pub fn verify_bundle(bundle_path: &Path) -> Result<VerifiedBundle, StoreBundleEr
     verify_bundle_bytes(&bytes, &Sha256Factory).map_err(Into::into)
 }
 
-/// Verify a `"VRB1"` bundle in full before writing its manifest and blobs into `cas`.
+/// Verify a `"VRB1"` bundle in streaming fashion before writing its manifest, blobs,
+/// and `by-exec/` cache entries into `cas`.
 ///
-/// If verification fails, zero files are written to `cas`.
+/// If verification fails, zero objects are committed to `cas`.
 ///
 /// # Errors
 ///
@@ -279,18 +740,111 @@ pub fn import_bundle(
     cas: &Cas,
     pin: bool,
 ) -> Result<ImportOutcome, StoreBundleError> {
-    let verified = verify_bundle(bundle_path)?;
-    for bytes in verified.blobs.values() {
-        cas.put_bytes(bytes)?;
+    let summary = verify_bundle_summary(bundle_path)?;
+
+    let file = File::open(bundle_path).map_err(|source| StoreBundleError::Io {
+        path: bundle_path.to_path_buf(),
+        source,
+    })?;
+    let mut reader = BufReader::with_capacity(STREAM_BUFFER_BYTES, file);
+    let header = read_bundle_header(&mut reader, bundle_path)?;
+    if header.manifest_digest != summary.manifest_digest
+        || header.manifest_len != summary.manifest_bytes.len() as u64
+    {
+        return Err(BundleError::Truncated {
+            stage: "manifest bytes",
+            expected: summary.manifest_bytes.len(),
+            actual: 0,
+        }
+        .into());
     }
-    cas.put_bytes(&verified.manifest_bytes)?;
+    let mut discard_manifest = vec![0_u8; summary.manifest_bytes.len()];
+    read_exact_or_truncated(
+        &mut reader,
+        bundle_path,
+        &mut discard_manifest,
+        "manifest bytes",
+    )?;
+
+    let references = manifest_blob_references(&summary.manifest);
+    let ref_map: BTreeMap<Digest, (&str, &str)> = references
+        .iter()
+        .map(|(digest, task_id, path)| (*digest, (task_id.as_str(), path.as_str())))
+        .collect();
+
+    for _ in 0..header.blob_count {
+        let mut raw_digest = [0_u8; 32];
+        read_exact_or_truncated(&mut reader, bundle_path, &mut raw_digest, "blob digest")?;
+        let digest = Digest::from_bytes(raw_digest);
+
+        let mut raw_len = [0_u8; 8];
+        read_exact_or_truncated(&mut reader, bundle_path, &mut raw_len, "blob length")?;
+        let blob_len = u64::from_le_bytes(raw_len);
+
+        let mut limited = reader.by_ref().take(blob_len);
+        let written = match cas.put_verified_stream(&digest, &mut limited) {
+            Ok(len) => len,
+            Err(StoreError::Integrity { actual, .. }) => {
+                let (task_id, path) = ref_map.get(&digest).copied().unwrap_or(("", ""));
+                return Err(VerifyError::BlobMismatch {
+                    expected: digest,
+                    actual,
+                    task_id: task_id.to_string(),
+                    path: path.to_string(),
+                }
+                .into());
+            }
+            Err(err) => return Err(err.into()),
+        };
+        if written != blob_len {
+            return Err(BundleError::Truncated {
+                stage: "blob bytes",
+                expected: usize::try_from(blob_len).unwrap_or(usize::MAX),
+                actual: usize::try_from(written).unwrap_or(usize::MAX),
+            }
+            .into());
+        }
+    }
+
+    cas.put_bytes(&summary.manifest_bytes)?;
+    hydrate_by_exec_entries(cas, &summary.manifest)?;
     if pin {
-        cas.pin_manifest(&verified.manifest_digest)?;
+        cas.pin_manifest(&summary.manifest_digest)?;
     }
+
     Ok(ImportOutcome {
-        manifest_digest: verified.manifest_digest,
-        merkle_root: verified.manifest.merkle_root,
-        blob_count: verified.blobs.len(),
+        manifest_digest: summary.manifest_digest,
+        merkle_root: summary.manifest.merkle_root,
+        blob_count: summary.blob_count,
         pinned: pin,
     })
+}
+
+fn hydrate_by_exec_entries(cas: &Cas, manifest: &Manifest) -> Result<(), StoreBundleError> {
+    for record in &manifest.tasks {
+        if !matches!(record.status, TaskStatus::Succeeded | TaskStatus::Cached)
+            || record.exit_code != Some(0)
+        {
+            continue;
+        }
+        let cache_record = TaskRecord::new(
+            record.task_id.clone(),
+            record.exec_digest,
+            TaskStatus::Succeeded,
+            record.exit_code,
+            record.stdout_digest,
+            record.stderr_digest,
+            record.artifacts.clone(),
+        );
+        let mut bytes = Vec::new();
+        canonical::encode(&cache_record.to_value(), &mut bytes).map_err(|source| {
+            BundleError::Verify {
+                source: VerifyError::NonCanonicalManifest {
+                    detail: format!("re-encoding task record for by-exec cache failed: {source}"),
+                },
+            }
+        })?;
+        cas.write_by_exec_entry(&cache_record.exec_digest, &bytes)?;
+    }
+    Ok(())
 }
