@@ -1022,6 +1022,68 @@ class VerirunSdkTests(unittest.TestCase):
             self.assertEqual(ctx.exception.exit_code, 2)
             self.assertFalse(cas_bad.exists())
 
+    def test_read_blob_artifact_logs_extract_and_diff_ignore_cache_status(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cas = root / "cas"
+            seed = root / "seed.txt"
+            seed.write_text("inspect me\n", encoding="utf-8")
+            exe, args = _shell_copy_cmd("seed.txt", "out.txt")
+
+            cold = (
+                verirun.PipelineBuilder()
+                .add_task(
+                    task_id="copy",
+                    executable=exe,
+                    args=args,
+                    inputs=["seed.txt"],
+                    outputs=["out.txt"],
+                )
+                .run(cas=cas, work=root / "work-1", inputs={"seed.txt": seed})
+            )
+            warm = (
+                verirun.PipelineBuilder()
+                .add_task(
+                    task_id="copy",
+                    executable=exe,
+                    args=args,
+                    inputs=["seed.txt"],
+                    outputs=["out.txt"],
+                )
+                .run(cas=cas, work=root / "work-2", inputs={"seed.txt": seed})
+            )
+            raw_diff = verirun.diff(cold.manifest, warm.manifest, cas=cas)
+            self.assertFalse(raw_diff.equivalent)
+            ign_diff = verirun.diff(
+                cold.manifest, warm.manifest, cas=cas, ignore_cache_status=True
+            )
+            self.assertTrue(ign_diff.equivalent)
+
+            manifest_summary = verirun.show(cold.manifest, cas=cas)
+            art_digest = manifest_summary.tasks[0].artifacts[0].digest
+            self.assertEqual(
+                verirun.read_blob(art_digest, cas=cas), b"inspect me\n"
+            )
+            self.assertEqual(
+                verirun.read_artifact(cold.manifest, "copy", "out.txt", cas=cas),
+                b"inspect me\n",
+            )
+            logs = verirun.read_logs(cold.manifest, "copy", cas=cas, stream="both")
+            self.assertEqual(logs.stdout, "")
+            self.assertEqual(logs.stderr, "")
+
+            out_dir = root / "extracted"
+            ext = verirun.extract(cold.manifest, out_dir, cas=cas)
+            self.assertEqual(len(ext.extracted_files), 1)
+            self.assertEqual((out_dir / "out.txt").read_bytes(), b"inspect me\n")
+            with self.assertRaises(verirun.VerirunError) as ctx:
+                verirun.extract(cold.manifest, out_dir, cas=cas)
+            self.assertEqual(ctx.exception.exit_code, 3)
+            ext_forced = verirun.extract(
+                cold.manifest, out_dir, cas=cas, force=True
+            )
+            self.assertEqual(ext_forced.total_bytes, len(b"inspect me\n"))
+
 
 if __name__ == "__main__":
     unittest.main()

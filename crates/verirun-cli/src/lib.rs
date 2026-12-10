@@ -21,6 +21,7 @@ pub mod cmd_bundle;
 pub mod cmd_completions;
 pub mod cmd_diff;
 pub mod cmd_gc;
+pub mod cmd_inspect;
 pub mod cmd_pin;
 pub mod cmd_run;
 pub mod cmd_show;

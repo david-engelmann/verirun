@@ -35,6 +35,7 @@ fn fresh_dir() -> PathBuf {
 /// the seed supplied by flag, by environment, or not at all.
 fn trace(dir: &Path, seed_flag: Option<u64>, seed_env: Option<u64>) -> Output {
     let cas = dir.join("cas");
+    verirun_store::cas_fs::Cas::open(&cas).expect("open fresh store");
     let mut command = Command::new(env!("CARGO_BIN_EXE_verirun"));
     command
         .args(["gc", "--cas", cas.to_str().expect("utf8 path"), "--dry-run"])

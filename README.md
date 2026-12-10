@@ -27,7 +27,9 @@
   <img src="https://raw.githubusercontent.com/david-engelmann/verirun/main/docs/media/money-shot.gif" alt="verirun hermetic task execution, verified by-exec cache hit, manifest diff, and exit-2 single-byte tamper conviction" width="880">
 </p>
 
-`verirun` executes finite directed acyclic graphs (DAGs) of subprocess tasks and produces a portable cryptographic record of what ran and what bytes came out. Given the same JSON spec, input bytes, and deterministic task behavior, `verirun` produces the exact same RFC 8785 (JCS) canonical manifest digest from any host path and at any `--jobs` worker count (`INV-MAN-1`).
+`verirun` executes finite task DAGs in scrubbed sandboxes, stores every input, log, and artifact in a crash-safe SHA-256 content-addressed store (CAS), and seals the run in an RFC 8785 canonical Merkle manifest. Export any run into one self-contained `.vrb` proof bundle that anyone can verify offline via the CLI or the zero-upload [browser WASM `.vrb` verifier](https://david-engelmann.github.io/verirun/playground/index.html) with single-byte tamper conviction (`exit 2`).
+
+Given the same JSON spec, input bytes, and deterministic tasks, `verirun` produces the byte-identical manifest digest from any working directory and any `--jobs` worker count.
 
 ## 30-second run from a clone
 
@@ -115,21 +117,26 @@ check = verirun.verify(run_res.manifest, cas=Path("./cas"))
 assert check.verified
 ```
 
-Or drive the lifecycle from the shell with total exit-code separation (`INV-CLI-1`):
+Or drive the full lifecycle (run, inspect artifacts/logs, diff runs, package/verify portable `.vrb` proof bundles, and garbage-collect) from the shell with strict 4-code exit separation:
 
 ```sh
 verirun run run.json --cas ./cas --work ./work --jobs 4 --pin --json
 verirun verify <manifest_digest> --cas ./cas --json
-verirun show   <manifest_digest> --cas ./cas --json
-verirun diff   <manifest_a> <manifest_b> --cas ./cas --json
-verirun gc     --cas ./cas --grace-secs 3600 --dry-run --json
+verirun diff <manifest_a> <manifest_b> --cas ./cas --ignore-cache-status --json
+verirun cat <manifest_digest> --cas ./cas --task shout --artifact loud.txt
+verirun logs <manifest_digest> --cas ./cas --task shout --stream both --json
+verirun extract <manifest_digest> --cas ./cas --out ./dist
+verirun export <manifest_digest> --cas ./cas --output run.vrb
+verirun verify-bundle run.vrb
+verirun import run.vrb --cas ./other-cas --pin
+verirun gc --cas ./cas --grace-secs 3600 --dry-run --json
 ```
 
 | Exit code | Meaning | Raised when |
 | --- | --- | --- |
-| `0` | Success / verified / equivalent | All tasks succeeded or hit verified cache, `verify` passed every hash check, or `diff` found zero record differences. |
+| `0` | Success / verified / equivalent | All tasks succeeded or hit verified cache, `verify` / `verify-bundle` passed every hash check, or `diff` found zero differences. |
 | `1` | Task failure or manifest diff | A task exited nonzero, timed out (`TimedOut`), was skipped after an upstream failure (`Skipped`), or `diff` found changed records. |
-| `2` | Cryptographic / store integrity failure | Manifest blob mismatch, non-canonical JSON bytes, Merkle root mismatch, missing object, blob hash mismatch, or artifact byte-length mismatch. |
+| `2` | Cryptographic / store integrity failure | Manifest blob mismatch, non-canonical JSON bytes, Merkle root mismatch, missing store/object, blob hash mismatch, or artifact byte-length mismatch. |
 | `3` | Invalid input, spec, or setup | CLI usage error (overriding clap's default `2`), JSON syntax or `> 2^53 - 1` number error, DAG cycle, colliding output path, reserved `env` key, or cross-device `tmp/`. |
 
 ---
@@ -176,9 +183,22 @@ Every SHA-256 digest in `verirun` writes an ASCII domain tag followed by `0x00` 
 
 ---
 
+## How verirun compares
+
+See [`docs/COMPARISON.md`](https://github.com/david-engelmann/verirun/blob/main/docs/COMPARISON.md) for architectural trade-offs and non-goals.
+
+| System | Content-addressed receipts & offline `.vrb` verify | Host path / worker invariance | Failure conviction (`exit 2` vs `1` vs `3`) | Single-binary zero-service setup |
+| --- | --- | --- | --- | --- |
+| **verirun** | Yes (RFC 8785 manifest + `VRB1` bundle) | Yes (`exec_digest` + scrubbed env) | Yes | Yes (`std`-only core) |
+| **Make** | No (mtime timestamps) | No | No | Yes |
+| **Snakemake** | Partial (local metadata, no portable cryptographic bundle) | Partial (depends on container/conda flags) | No | Python runtime + plugins |
+| **DVC** | Data/stage cache, no single-file Merkle wire proof or offline browser verifier | Partial | No | Git + DVC workspace |
+
+---
+
 ## Throughput Baselines & Workspace Layout
 
-Measured on hosted Linux runners and recorded in round P10 of `docs/PERFECTION_REGISTER.md`, confirming the band round P3 established. Reproduce via `cargo bench --workspace`:
+Measured on hosted Linux runners (see [`docs/PERFORMANCE.md`](https://github.com/david-engelmann/verirun/blob/main/docs/PERFORMANCE.md) for hosted Linux and local macOS arm64 baselines and exact runner/commit provenance). Reproduce locally with `cargo bench --workspace --locked`:
 
 | Workload | Benchmark | Throughput |
 | --- | --- | --- |
@@ -192,7 +212,7 @@ Measured on hosted Linux runners and recorded in round P10 of `docs/PERFECTION_R
 | [`verirun-core`](https://github.com/david-engelmann/verirun/blob/main/crates/verirun-core/README.md) | None (`std` only, `#![forbid(unsafe_code)]`) | Strict JSON parser, RFC 8785 encoder, domain-separated digest framing, Kahn DAG validator, and Merkle manifest model. |
 | [`verirun-platform`](https://github.com/david-engelmann/verirun/blob/main/crates/verirun-platform/README.md) | `libc` (Unix), `windows-sys` (Windows) | Narrow OS FFI boundary for `ProcessGroup` / Job Objects, no-follow `DirHandle`, and atomic `rename_replace`. |
 | [`verirun-store`](https://github.com/david-engelmann/verirun/blob/main/crates/verirun-store/README.md) | `sha2` | Sharded filesystem CAS, hermetic subprocess runner, deterministic Kahn worker pool, `by-exec` cache, and `gc`. |
-| [`verirun-cli`](https://github.com/david-engelmann/verirun/blob/main/crates/verirun-cli/README.md) | `clap`, `serde_json` | `verirun` binary and pipeline API (`run`, `verify`, `show`, `diff`, `pin`, `unpin`, `export`, `verify-bundle`, `import`, `gc`, `completions`). |
+| [`verirun-cli`](https://github.com/david-engelmann/verirun/blob/main/crates/verirun-cli/README.md) | `clap`, `serde_json` | `verirun` binary and pipeline API (`run`, `verify`, `show`, `diff`, `cat`, `logs`, `extract`, `pin`, `unpin`, `export`, `verify-bundle`, `import`, `gc`, `completions`). |
 
 ## Documentation
 
@@ -203,6 +223,7 @@ Measured on hosted Linux runners and recorded in round P10 of `docs/PERFECTION_R
 | [`docs/TUTORIAL.md`](https://github.com/david-engelmann/verirun/blob/main/docs/TUTORIAL.md) | Step-by-step CLI walkthrough of `run`, `verify`, `show`, `diff`, `pin`, and `gc` |
 | [`docs/ARCHITECTURE.md`](https://github.com/david-engelmann/verirun/blob/main/docs/ARCHITECTURE.md) | Crate boundaries, RFC 8785 canonical JSON, Pattern S/T hashing, 4-step CAS puts, and Merkle manifests |
 | [`docs/INVARIANTS.md`](https://github.com/david-engelmann/verirun/blob/main/docs/INVARIANTS.md) | Formal invariant catalog (`INV-*`) and 1-to-1 test traceability matrix |
+| [`docs/PERFORMANCE.md`](https://github.com/david-engelmann/verirun/blob/main/docs/PERFORMANCE.md) | Recorded throughput baselines with exact runner and commit provenance |
 | [`docs/COMPARISON.md`](https://github.com/david-engelmann/verirun/blob/main/docs/COMPARISON.md) | Architectural trade-offs against build systems, workflow orchestrators, and container runners |
 | [`docs/FAQ.md`](https://github.com/david-engelmann/verirun/blob/main/docs/FAQ.md) | Hermeticity, cold vs warm manifest digests, concurrent CAS sharing, and operational edge cases |
 | [`docs/README.md`](https://github.com/david-engelmann/verirun/blob/main/docs/README.md) | Full documentation and crate index |

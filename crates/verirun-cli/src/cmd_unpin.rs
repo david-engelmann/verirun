@@ -25,7 +25,7 @@ use crate::CliError;
 ///
 /// Never panics in the implementation.
 pub fn unpin(cas_root: &Path, digest: &Digest) -> Result<(), CliError> {
-    let cas = Cas::open(cas_root).map_err(|source| CliError::Store { source })?;
+    let cas = Cas::open_existing(cas_root).map_err(|source| CliError::Store { source })?;
     cas.unpin_manifest(digest)
         .map_err(|source| CliError::Store { source })
 }

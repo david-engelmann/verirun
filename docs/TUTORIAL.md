@@ -23,10 +23,9 @@ Two facts about the sandbox matter when writing tasks. A task runs in its own di
 verirun run --cas cas --work work build.json
 ```
 
-The program prints the active seed to standard error on every run, and the manifest digest to standard output.
+The program prints the manifest digest to standard output (and prints `seed: <N>` to standard error only when `--seed <N>` or `SIM_SEED` is explicitly set).
 
 ```text
-seed: 0
 e63fe409816ad93c944a2043c6c0dba09adf4686ceaf2a1e230c84096223f84a
 ```
 
@@ -77,12 +76,26 @@ verirun run --cas cas --work work build.json
 a9479465a06fb13fd1593b3abaa1d08ab01a987b13babb29338a03aba743edfb
 ```
 
-Diff verifies both manifests and then compares their records field by field. It finds the cache status change and nothing else, and exits `1` because the runs differ.
+Diff verifies both manifests and then compares their records field by field. It finds the cache status change and nothing else, and exits `1` because the runs differ. Pass `--ignore-cache-status` to treat `succeeded` and `cached` runs with identical outputs as equivalent (exit `0`).
 
 ```text
 verirun diff --cas cas e63fe409816ad93c944a2043c6c0dba09adf4686ceaf2a1e230c84096223f84a a9479465a06fb13fd1593b3abaa1d08ab01a987b13babb29338a03aba743edfb
 task count: changed (status)
+  status: succeeded -> cached
 task greet: changed (status)
+  status: succeeded -> cached
+```
+
+## Inspect outputs, extract artifacts, and share `.vrb` proof bundles
+
+Verify and stream an artifact directly from the CAS (`verirun cat`), read verified task logs (`verirun logs`), materialize all outputs into a folder (`verirun extract`), or package the run into a single self-contained `"VRB1"` bundle (`verirun export` / `verirun verify-bundle`):
+
+```sh
+verirun cat   --cas cas e63fe409816ad93c944a2043c6c0dba09adf4686ceaf2a1e230c84096223f84a --task greet --artifact greeting.txt
+verirun logs  --cas cas e63fe409816ad93c944a2043c6c0dba09adf4686ceaf2a1e230c84096223f84a --task greet --stream both
+verirun extract --cas cas e63fe409816ad93c944a2043c6c0dba09adf4686ceaf2a1e230c84096223f84a --out ./dist
+verirun export --cas cas e63fe409816ad93c944a2043c6c0dba09adf4686ceaf2a1e230c84096223f84a --output run.vrb
+verirun verify-bundle run.vrb
 ```
 
 Had any output byte differed, diff would name that task and field instead. Two runs of an unchanged build on an empty cache produce identical manifests, which is the determinism the store exists to prove.

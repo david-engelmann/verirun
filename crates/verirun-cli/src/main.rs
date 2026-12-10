@@ -13,12 +13,14 @@
 
 #![forbid(unsafe_code)]
 
+use std::io;
 use std::path::PathBuf;
 
 use clap::{Arg, ArgAction, Command};
+use verirun_cli::cmd_inspect::LogStream;
 use verirun_cli::{CliError, error_json};
 use verirun_core::digest::Digest;
-use verirun_core::manifest::TaskDifference;
+use verirun_core::manifest::{ArtifactDeltaKind, DiffOptions, TaskDiffDetail, TaskDifference};
 use verirun_core::paths::NormalizedPath;
 
 fn main() {
@@ -132,6 +134,90 @@ fn import_subcommand(cas: Arg, json: Arg) -> Command {
         .arg(json)
 }
 
+fn cat_subcommand(cas: Arg) -> Command {
+    Command::new("cat")
+        .about("Stream a verified blob or task artifact from the store")
+        .arg(Arg::new("digest").value_name("DIGEST").required(true))
+        .arg(cas)
+        .arg(
+            Arg::new("task")
+                .long("task")
+                .value_name("TASK_ID")
+                .help("Manifest task id (must be paired with --artifact)"),
+        )
+        .arg(
+            Arg::new("artifact")
+                .long("artifact")
+                .value_name("REL_PATH")
+                .help("Sandbox-relative artifact path produced by --task"),
+        )
+        .arg(
+            Arg::new("output")
+                .long("output")
+                .value_name("FILE")
+                .value_parser(clap::value_parser!(PathBuf))
+                .help("Write verified bytes atomically to FILE instead of stdout"),
+        )
+}
+
+fn logs_subcommand(cas: Arg, json: Arg) -> Command {
+    Command::new("logs")
+        .about("Stream verified task stdout/stderr logs from a manifest")
+        .arg(
+            Arg::new("digest")
+                .value_name("MANIFEST_DIGEST")
+                .required(true),
+        )
+        .arg(cas)
+        .arg(
+            Arg::new("task")
+                .long("task")
+                .value_name("TASK_ID")
+                .required(true)
+                .help("Task id whose logs to read"),
+        )
+        .arg(
+            Arg::new("stream")
+                .long("stream")
+                .value_name("STREAM")
+                .default_value("stdout")
+                .help("Log stream to read (stdout, stderr, or both)"),
+        )
+        .arg(json)
+}
+
+fn extract_subcommand(cas: Arg, json: Arg) -> Command {
+    Command::new("extract")
+        .about("Verify a manifest and extract its declared artifacts into a directory")
+        .arg(
+            Arg::new("digest")
+                .value_name("MANIFEST_DIGEST")
+                .required(true),
+        )
+        .arg(cas)
+        .arg(
+            Arg::new("out")
+                .long("out")
+                .value_name("DIR")
+                .required(true)
+                .value_parser(clap::value_parser!(PathBuf))
+                .help("Destination directory for extracted artifacts"),
+        )
+        .arg(
+            Arg::new("task")
+                .long("task")
+                .value_name("TASK_ID")
+                .help("Extract only artifacts produced by this task"),
+        )
+        .arg(
+            Arg::new("force")
+                .long("force")
+                .action(ArgAction::SetTrue)
+                .help("Overwrite existing destination files"),
+        )
+        .arg(json)
+}
+
 /// Builds the argument parser for the surface of section
 /// 12.1. `--seed` is a global argument: every command accepts
 /// it and every store command prints the active seed. The
@@ -179,8 +265,17 @@ fn build_cli() -> Command {
                 .arg(Arg::new("first").value_name("MANIFEST_A").required(true))
                 .arg(Arg::new("second").value_name("MANIFEST_B").required(true))
                 .arg(cas.clone())
+                .arg(
+                    Arg::new("ignore_cache_status")
+                        .long("ignore-cache-status")
+                        .action(ArgAction::SetTrue)
+                        .help("Treat succeeded and cached statuses as equivalent"),
+                )
                 .arg(json.clone()),
         )
+        .subcommand(cat_subcommand(cas.clone()))
+        .subcommand(logs_subcommand(cas.clone(), json.clone()))
+        .subcommand(extract_subcommand(cas.clone(), json.clone()))
         .subcommand(digest_subcommand(
             "pin",
             "Verify a manifest and pin it against garbage collection",
@@ -228,17 +323,23 @@ fn build_cli() -> Command {
         )
 }
 
-/// The active seed: the `--seed` flag, else the `SIM_SEED`
-/// environment variable, else 0 (section 12.1).
-fn resolve_seed(matches: &clap::ArgMatches) -> Result<u64, CliError> {
+/// The active seed when explicitly supplied via `--seed` or `SIM_SEED`.
+fn resolve_seed(matches: &clap::ArgMatches) -> Result<Option<u64>, CliError> {
     if let Some(seed) = matches.get_one::<u64>("seed") {
-        return Ok(*seed);
+        return Ok(Some(*seed));
     }
-    std::env::var("SIM_SEED").map_or(Ok(0), |text| {
-        text.parse::<u64>().map_err(|_| CliError::Argument {
-            detail: format!("the SIM_SEED value {text:?} is not an unsigned integer"),
-        })
-    })
+    match std::env::var("SIM_SEED") {
+        Ok(text) => text
+            .parse::<u64>()
+            .map(Some)
+            .map_err(|_| CliError::Argument {
+                detail: format!("the SIM_SEED value {text:?} is not an unsigned integer"),
+            }),
+        Err(std::env::VarError::NotPresent) => Ok(None),
+        Err(_) => Err(CliError::Argument {
+            detail: "the SIM_SEED environment variable is not valid UTF-8".to_string(),
+        }),
+    }
 }
 
 /// Parses a digest argument. A malformed digest is invalid
@@ -289,7 +390,12 @@ fn real_main() -> i32 {
     let Some((name, sub)) = matches.subcommand() else {
         return 3;
     };
-    let json = sub.get_flag("json");
+    let json = sub
+        .try_get_one::<bool>("json")
+        .ok()
+        .flatten()
+        .copied()
+        .unwrap_or(false);
     if name == "completions" {
         return completions_command(sub, json);
     }
@@ -297,12 +403,17 @@ fn real_main() -> i32 {
         Ok(seed) => seed,
         Err(error) => return fail(&error, json),
     };
-    eprintln!("seed: {seed}");
+    if let Some(seed) = seed {
+        eprintln!("seed: {seed}");
+    }
     match name {
         "run" => run_command(sub, json),
         "verify" => verify_command(sub, json),
         "show" => show_command(sub, json),
         "diff" => diff_command(sub, json),
+        "cat" => cat_command(sub),
+        "logs" => logs_command(sub, json),
+        "extract" => extract_command(sub, json),
         "pin" => pin_command(sub, json),
         "unpin" => unpin_command(sub, json),
         "export" => export_command(sub, json),
@@ -544,6 +655,7 @@ fn diff_command(sub: &clap::ArgMatches, json: bool) -> i32 {
     ) else {
         return 3;
     };
+    let ignore_cache_status = sub.get_flag("ignore_cache_status");
     let first = match parse_digest(first_text) {
         Ok(digest) => digest,
         Err(error) => return fail(&error, json),
@@ -552,24 +664,98 @@ fn diff_command(sub: &clap::ArgMatches, json: bool) -> i32 {
         Ok(digest) => digest,
         Err(error) => return fail(&error, json),
     };
-    match verirun_cli::cmd_diff::diff(cas, &first, &second) {
+    match verirun_cli::cmd_diff::diff_with_options(
+        cas,
+        &first,
+        &second,
+        DiffOptions {
+            ignore_cache_status,
+        },
+    ) {
         Ok(outcome) => {
             if json {
                 println!("{}", diff_json(&outcome));
             } else if outcome.differences.is_empty() {
                 println!("runs are equivalent");
             } else {
-                for diff in &outcome.differences {
+                for detail in &outcome.details {
                     println!(
                         "task {}: {}",
-                        diff.task_id,
-                        difference_text(diff.difference)
+                        detail.task_id,
+                        difference_text(detail.difference)
                     );
+                    print_task_detail_lines(detail);
                 }
             }
             i32::from(!outcome.differences.is_empty())
         }
         Err(error) => fail(&error, json),
+    }
+}
+
+fn short_hex(digest: &Digest) -> String {
+    digest.to_hex().chars().take(12).collect()
+}
+
+fn print_task_detail_lines(detail: &TaskDiffDetail) {
+    if detail.exec_digest_changed
+        && let (Some(a), Some(b)) = (detail.first_exec_digest, detail.second_exec_digest)
+    {
+        println!("  exec_digest: {} -> {}", short_hex(&a), short_hex(&b));
+    }
+    if let TaskDifference::Changed(fields) = detail.difference {
+        if fields.status
+            && let (Some(a), Some(b)) = (detail.first_status, detail.second_status)
+        {
+            println!("  status: {} -> {}", a.as_str(), b.as_str());
+        }
+        for art in &detail.artifact_deltas {
+            match art.kind {
+                ArtifactDeltaKind::Added => {
+                    println!(
+                        "  artifact {}: added ({} bytes, {})",
+                        art.path,
+                        art.second_bytes.unwrap_or(0),
+                        art.second_digest
+                            .as_ref()
+                            .map_or_else(String::new, short_hex)
+                    );
+                }
+                ArtifactDeltaKind::Removed => {
+                    println!(
+                        "  artifact {}: removed ({} bytes, {})",
+                        art.path,
+                        art.first_bytes.unwrap_or(0),
+                        art.first_digest
+                            .as_ref()
+                            .map_or_else(String::new, short_hex)
+                    );
+                }
+                ArtifactDeltaKind::Changed => {
+                    let b1 = art.first_bytes.unwrap_or(0);
+                    let b2 = art.second_bytes.unwrap_or(0);
+                    let delta = i128::from(b2) - i128::from(b1);
+                    println!(
+                        "  artifact {}: {} ({b1}B) -> {} ({b2}B, {delta:+}B)",
+                        art.path,
+                        art.first_digest
+                            .as_ref()
+                            .map_or_else(String::new, short_hex),
+                        art.second_digest
+                            .as_ref()
+                            .map_or_else(String::new, short_hex),
+                    );
+                }
+                ArtifactDeltaKind::MetadataChanged => {
+                    println!(
+                        "  artifact {}: executable {} -> {}",
+                        art.path,
+                        art.first_executable.unwrap_or(false),
+                        art.second_executable.unwrap_or(false),
+                    );
+                }
+            }
+        }
     }
 }
 
@@ -603,28 +789,69 @@ fn difference_text(difference: TaskDifference) -> String {
 /// The `--json` form of a diff result.
 fn diff_json(outcome: &verirun_cli::cmd_diff::DiffOutcome) -> serde_json::Value {
     let differences: Vec<serde_json::Value> = outcome
-        .differences
+        .details
         .iter()
-        .map(|diff| match &diff.difference {
-            TaskDifference::OnlyInFirst => serde_json::json!({
-                "task_id": diff.task_id,
-                "kind": "only_in_first",
-            }),
-            TaskDifference::OnlyInSecond => serde_json::json!({
-                "task_id": diff.task_id,
-                "kind": "only_in_second",
-            }),
-            TaskDifference::Changed(fields) => serde_json::json!({
-                "task_id": diff.task_id,
-                "kind": "changed",
-                "fields": {
-                    "status": fields.status,
-                    "exit_code": fields.exit_code,
-                    "artifacts": fields.artifacts,
-                    "stdout": fields.stdout,
-                    "stderr": fields.stderr,
-                },
-            }),
+        .map(|detail| {
+            let artifact_deltas: Vec<serde_json::Value> = detail
+                .artifact_deltas
+                .iter()
+                .map(|art| {
+                    let byte_delta = match (art.first_bytes, art.second_bytes) {
+                        (Some(a), Some(b)) => Some(i128::from(b) - i128::from(a)),
+                        (None, Some(b)) => Some(i128::from(b)),
+                        (Some(a), None) => Some(-i128::from(a)),
+                        (None, None) => None,
+                    };
+                    serde_json::json!({
+                        "path": art.path,
+                        "kind": art.kind.as_str(),
+                        "first_digest": art.first_digest.map(|d| d.to_hex()),
+                        "second_digest": art.second_digest.map(|d| d.to_hex()),
+                        "first_bytes": art.first_bytes,
+                        "second_bytes": art.second_bytes,
+                        "byte_delta": byte_delta.and_then(|d| i64::try_from(d).ok()),
+                    })
+                })
+                .collect();
+            let exec_digest = serde_json::json!({
+                "changed": detail.exec_digest_changed,
+                "first": detail.first_exec_digest.map(|d| d.to_hex()),
+                "second": detail.second_exec_digest.map(|d| d.to_hex()),
+            });
+            let status_delta = serde_json::json!({
+                "first": detail.first_status.map(verirun_core::digest::TaskStatus::as_str),
+                "second": detail.second_status.map(verirun_core::digest::TaskStatus::as_str),
+            });
+            match detail.difference {
+                TaskDifference::OnlyInFirst => serde_json::json!({
+                    "task_id": detail.task_id,
+                    "kind": "only_in_first",
+                    "exec_digest": exec_digest,
+                    "status_delta": status_delta,
+                    "artifact_deltas": artifact_deltas,
+                }),
+                TaskDifference::OnlyInSecond => serde_json::json!({
+                    "task_id": detail.task_id,
+                    "kind": "only_in_second",
+                    "exec_digest": exec_digest,
+                    "status_delta": status_delta,
+                    "artifact_deltas": artifact_deltas,
+                }),
+                TaskDifference::Changed(fields) => serde_json::json!({
+                    "task_id": detail.task_id,
+                    "kind": "changed",
+                    "fields": {
+                        "status": fields.status,
+                        "exit_code": fields.exit_code,
+                        "artifacts": fields.artifacts,
+                        "stdout": fields.stdout,
+                        "stderr": fields.stderr,
+                    },
+                    "exec_digest": exec_digest,
+                    "status_delta": status_delta,
+                    "artifact_deltas": artifact_deltas,
+                }),
+            }
         })
         .collect();
     serde_json::json!({
@@ -633,6 +860,127 @@ fn diff_json(outcome: &verirun_cli::cmd_diff::DiffOutcome) -> serde_json::Value 
         "equivalent": outcome.differences.is_empty(),
         "differences": differences,
     })
+}
+
+fn cat_command(sub: &clap::ArgMatches) -> i32 {
+    let (Some(digest_text), Some(cas)) = (
+        sub.get_one::<String>("digest"),
+        sub.get_one::<PathBuf>("cas"),
+    ) else {
+        return 3;
+    };
+    let digest = match parse_digest(digest_text) {
+        Ok(d) => d,
+        Err(error) => return fail(&error, false),
+    };
+    let task = sub.get_one::<String>("task").map(String::as_str);
+    let artifact = sub.get_one::<String>("artifact").map(String::as_str);
+    let output = sub.get_one::<PathBuf>("output").map(PathBuf::as_path);
+    let mut stdout_lock = io::stdout().lock();
+    match verirun_cli::cmd_inspect::cat_to(cas, &digest, task, artifact, output, &mut stdout_lock) {
+        Ok(_) => 0,
+        Err(error) => fail(&error, false),
+    }
+}
+
+fn logs_command(sub: &clap::ArgMatches, json: bool) -> i32 {
+    let (Some(digest_text), Some(cas), Some(task_id), Some(stream_text)) = (
+        sub.get_one::<String>("digest"),
+        sub.get_one::<PathBuf>("cas"),
+        sub.get_one::<String>("task"),
+        sub.get_one::<String>("stream"),
+    ) else {
+        return 3;
+    };
+    let digest = match parse_digest(digest_text) {
+        Ok(d) => d,
+        Err(error) => return fail(&error, json),
+    };
+    let stream = match stream_text.parse::<LogStream>() {
+        Ok(s) => s,
+        Err(error) => return fail(&error, json),
+    };
+    if json {
+        match verirun_cli::cmd_inspect::read_logs(cas, &digest, task_id, stream) {
+            Ok(outcome) => {
+                println!(
+                    "{}",
+                    serde_json::json!({
+                        "manifest": outcome.manifest_digest.to_hex(),
+                        "task_id": outcome.task_id,
+                        "stream": outcome.stream.as_str(),
+                        "stdout_digest": outcome.stdout_digest.to_hex(),
+                        "stderr_digest": outcome.stderr_digest.to_hex(),
+                        "stdout": outcome.stdout.as_deref().map(|b| String::from_utf8_lossy(b).into_owned()),
+                        "stderr": outcome.stderr.as_deref().map(|b| String::from_utf8_lossy(b).into_owned()),
+                    })
+                );
+                0
+            }
+            Err(error) => fail(&error, true),
+        }
+    } else {
+        let mut stdout_lock = io::stdout().lock();
+        match verirun_cli::cmd_inspect::logs_to(cas, &digest, task_id, stream, &mut stdout_lock) {
+            Ok(_) => 0,
+            Err(error) => fail(&error, false),
+        }
+    }
+}
+
+fn extract_command(sub: &clap::ArgMatches, json: bool) -> i32 {
+    let (Some(digest_text), Some(cas), Some(out_dir)) = (
+        sub.get_one::<String>("digest"),
+        sub.get_one::<PathBuf>("cas"),
+        sub.get_one::<PathBuf>("out"),
+    ) else {
+        return 3;
+    };
+    let digest = match parse_digest(digest_text) {
+        Ok(d) => d,
+        Err(error) => return fail(&error, json),
+    };
+    let task_filter = sub.get_one::<String>("task").map(String::as_str);
+    let force = sub.get_flag("force");
+    match verirun_cli::cmd_inspect::extract(cas, &digest, out_dir, task_filter, force) {
+        Ok(outcome) => {
+            if json {
+                let files: Vec<serde_json::Value> = outcome
+                    .files
+                    .iter()
+                    .map(|f| {
+                        serde_json::json!({
+                            "task_id": f.task_id,
+                            "path": f.path,
+                            "digest": f.digest.to_hex(),
+                            "bytes": f.bytes,
+                            "executable": f.executable,
+                        })
+                    })
+                    .collect();
+                println!(
+                    "{}",
+                    serde_json::json!({
+                        "manifest": outcome.manifest_digest.to_hex(),
+                        "merkle_root": outcome.merkle_root.to_hex(),
+                        "out_dir": outcome.out_dir.display().to_string(),
+                        "extracted_files": files,
+                        "total_bytes": outcome.total_bytes,
+                    })
+                );
+            } else {
+                println!(
+                    "extracted {} file(s) ({} bytes) from {} to {}",
+                    outcome.files.len(),
+                    outcome.total_bytes,
+                    outcome.manifest_digest.to_hex(),
+                    outcome.out_dir.display()
+                );
+            }
+            0
+        }
+        Err(error) => fail(&error, json),
+    }
 }
 
 fn pin_command(sub: &clap::ArgMatches, json: bool) -> i32 {
@@ -785,7 +1133,7 @@ fn verify_bundle_command(sub: &clap::ArgMatches, json: bool) -> i32 {
     let Some(bundle) = sub.get_one::<PathBuf>("bundle") else {
         return 3;
     };
-    match verirun_cli::cmd_bundle::verify_bundle(bundle) {
+    match verirun_cli::cmd_bundle::verify_bundle_summary(bundle) {
         Ok(verified) => {
             if json {
                 println!(
@@ -793,7 +1141,7 @@ fn verify_bundle_command(sub: &clap::ArgMatches, json: bool) -> i32 {
                     serde_json::json!({
                         "manifest": verified.manifest_digest.to_hex(),
                         "merkle_root": verified.manifest.merkle_root.to_hex(),
-                        "blob_count": verified.blobs.len(),
+                        "blob_count": verified.blob_count,
                         "verified": true,
                     })
                 );
@@ -802,7 +1150,7 @@ fn verify_bundle_command(sub: &clap::ArgMatches, json: bool) -> i32 {
                     "verified bundle {} (merkle root {}, {} blobs)",
                     verified.manifest_digest.to_hex(),
                     verified.manifest.merkle_root.to_hex(),
-                    verified.blobs.len()
+                    verified.blob_count
                 );
             }
             0

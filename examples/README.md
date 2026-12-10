@@ -1,6 +1,6 @@
 # Runnable verirun examples
 
-Self-contained examples demonstrating `verirun` from both the typed Python 3.10+ SDK and the POSIX command line interface. All three scripts run inside temporary directories, clean up after themselves on exit, and execute on every pull request in `.github/workflows/ci.yml`.
+Self-contained examples demonstrating `verirun` from both the typed Python 3.10+ SDK and the POSIX command line interface. All four scripts run inside temporary directories, clean up after themselves on exit, and execute on every pull request in `.github/workflows/ci.yml`.
 
 ## Prerequisites
 
@@ -44,13 +44,9 @@ sh examples/run_and_verify.sh
 Captured output:
 
 ```text
-seed: 0
 [1/4] run --pin --json:    {"exit_code":0,"failures":[],"manifest":"423f867f88c0d32cb9c5add81f60ae579b7c93186c249f66469a4fb397b4a0ee","pinned":true,"tasks":[{"exit_code":0,"status":"succeeded","task_id":"line_count"},{"exit_code":0,"status":"succeeded","task_id":"normalize"}]}
-seed: 0
 [2/4] show --json:         {"manifest":"423f867f88c0d32cb9c5add81f60ae579b7c93186c249f66469a4fb397b4a0ee","merkle_root":"bc914d26ad0a84979c6e0e059d7b1042fa958f2a3cb34f7a616e9dc86e672d23","tasks":[{"artifacts":[{"bytes":2,"digest":"4b96537429a67ce6fe102bd129861e298afdf279768df669cf8a286608c3338f","executable":false,"path":"lines.txt"}],"exec_digest":"4afbd7bb272fd812a5a8af21a9464861f641bdabfbd629c1f931e73b14ea6f6a","exit_code":0,"status":"succeeded","stderr":"c3dff712aede7ebba7f46332df054028d907425b80e8aff38caf8117e1d58e1f","stdout":"c3dff712aede7ebba7f46332df054028d907425b80e8aff38caf8117e1d58e1f","task_id":"line_count"},{"artifacts":[{"bytes":17,"digest":"5eec37b85b8f285e57f433a1c20bc6afe2177b4e53c9b3e63ee322c0437b4b17","executable":false,"path":"upper.txt"}],"exec_digest":"6b2ca56541f4a27027d1dec302d3a5ef511d35f0e041672532d6a10cb8a1db27","exit_code":0,"status":"succeeded","stderr":"c3dff712aede7ebba7f46332df054028d907425b80e8aff38caf8117e1d58e1f","stdout":"c3dff712aede7ebba7f46332df054028d907425b80e8aff38caf8117e1d58e1f","task_id":"normalize"}]}
-seed: 0
 [3/4] verify --json:       {"manifest":"423f867f88c0d32cb9c5add81f60ae579b7c93186c249f66469a4fb397b4a0ee","merkle_root":"bc914d26ad0a84979c6e0e059d7b1042fa958f2a3cb34f7a616e9dc86e672d23","verified":true}
-seed: 0
 [4/4] gc --dry-run --json: {"dry_run":true,"object_bytes":0,"objects":0,"reachable":6,"tmp_bytes":0,"tmp_files":0}
 ```
 
@@ -68,7 +64,7 @@ Captured output:
       diff A vs B:         {"differences":[],"equivalent":true,"first":"423f867f88c0d32cb9c5add81f60ae579b7c93186c249f66469a4fb397b4a0ee","second":"423f867f88c0d32cb9c5add81f60ae579b7c93186c249f66469a4fb397b4a0ee"}
 ```
 
-Or run all three together alongside the crate-level Rust examples via `Makefile`:
+Or run all four together alongside the crate-level Rust examples via `Makefile`:
 
 ```sh
 make examples

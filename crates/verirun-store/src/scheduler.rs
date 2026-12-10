@@ -40,9 +40,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
-use std::io::{self, Write};
+use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, mpsc};
 
 use verirun_core::canonical;
@@ -51,9 +50,8 @@ use verirun_core::dag::ValidatedDag;
 use verirun_core::digest::{self, Digest, HasherFactory, TaskStatus};
 use verirun_core::manifest::{Manifest, TaskRecord};
 use verirun_core::paths::NormalizedPath;
-use verirun_platform::rename_replace;
 
-use crate::cas_fs::{Cas, process_nonce, sync_directory};
+use crate::cas_fs::Cas;
 use crate::error::{RunError, StoreError, StoreStep};
 use crate::runner::{FIXED_ENV, Runner};
 
@@ -828,90 +826,13 @@ fn lookup_cache(cas: &Cas, item: &WorkItem) -> Result<Option<TaskRecord>, RunErr
     Ok(Some(cached))
 }
 
-/// Publishes a succeeded task's cache entry: the record's
-/// canonical bytes go into the store as a blob, and the entry
-/// file in `by-exec/` is written holding that blob's digest as
-/// hex text, through the same temp, sync, rename, directory sync
-/// discipline as the put protocol (section 6.2).
+/// Publishes a succeeded task's cache entry via [`Cas::write_by_exec_entry`].
 fn store_cache_entry(cas: &Cas, record: &TaskRecord) -> Result<(), RunError> {
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
     let mut bytes = Vec::new();
     canonical::encode(&record.to_value(), &mut bytes)
         .map_err(|source| canonical_failure(cas.root(), &source))?;
-    let record_digest = cas.put_bytes(&bytes)?;
-
-    let entry_path = cas.root().join(by_exec_relative_path(&record.exec_digest));
-    let shard = entry_path
-        .parent()
-        .expect("a by-exec entry path has a shard parent")
-        .to_path_buf();
-    // One create call, as in the put protocol (F7): the call
-    // that creates the shard owes by-exec/ a sync once the entry
-    // lands, and a check first would race the same way.
-    let shard_created = match fs::create_dir(&shard) {
-        Ok(()) => true,
-        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => false,
-        Err(source) => {
-            return Err(RunError::from(StoreError::Io {
-                path: shard,
-                step: StoreStep::CreateShard,
-                source,
-            }));
-        }
-    };
-
-    let unique = COUNTER.fetch_add(1, Ordering::SeqCst);
-    let nonce = process_nonce();
-    let temp_path = cas.root().join("tmp").join(format!(
-        "by-exec-{}-{}-{unique}-{nonce:016x}.tmp",
-        std::process::id(),
-        record.exec_digest
-    ));
-    let write_temp = |temp_path: &PathBuf| -> Result<(), RunError> {
-        let mut file = fs::File::create_new(temp_path).map_err(|source| {
-            RunError::from(StoreError::Io {
-                path: temp_path.clone(),
-                step: StoreStep::CreateTemp,
-                source,
-            })
-        })?;
-        file.write_all(record_digest.to_hex().as_bytes())
-            .map_err(|source| {
-                RunError::from(StoreError::Io {
-                    path: temp_path.clone(),
-                    step: StoreStep::Write,
-                    source,
-                })
-            })?;
-        file.sync_all().map_err(|source| {
-            RunError::from(StoreError::Io {
-                path: temp_path.clone(),
-                step: StoreStep::SyncFile,
-                source,
-            })
-        })?;
-        Ok(())
-    };
-    if let Err(error) = write_temp(&temp_path) {
-        let _ = fs::remove_file(&temp_path);
-        return Err(error);
-    }
-    rename_replace(&temp_path, &entry_path).map_err(|source| {
-        RunError::from(StoreError::Io {
-            path: entry_path.clone(),
-            step: StoreStep::Rename,
-            source,
-        })
-    })?;
-    sync_directory(&shard, StoreStep::SyncShard)?;
-    if shard_created {
-        // The shard's own directory entry lives in by-exec/,
-        // and only the call that created the shard can owe it
-        // this sync (F7).
-        let by_exec = cas.root().join("by-exec");
-        sync_directory(&by_exec, StoreStep::SyncByExec)?;
-    }
-    Ok(())
+    cas.write_by_exec_entry(&record.exec_digest, &bytes)
+        .map_err(RunError::from)
 }
 
 /// The work root lock (INV-RUN-8), on the same `create_new` and

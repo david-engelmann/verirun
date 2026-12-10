@@ -25,7 +25,7 @@ use crate::CliError;
 ///
 /// Never panics in the implementation.
 pub fn gc(cas_root: &Path, grace_secs: u64, dry_run: bool) -> Result<GcReport, CliError> {
-    let cas = Cas::open(cas_root).map_err(|source| CliError::Store { source })?;
+    let cas = Cas::open_existing(cas_root).map_err(|source| CliError::Store { source })?;
     verirun_store::gc::collect(&cas, grace_secs, dry_run, clock::now())
         .map_err(|source| CliError::Gc { source })
 }

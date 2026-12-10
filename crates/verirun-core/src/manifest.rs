@@ -672,6 +672,155 @@ pub struct TaskDiff {
     pub difference: TaskDifference,
 }
 
+/// Options controlling manifest comparison in [`diff_manifests_with_options`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DiffOptions {
+    /// Treat `Succeeded` and `Cached` terminal statuses as equivalent.
+    pub ignore_cache_status: bool,
+}
+
+/// Classification of one artifact difference between two versions of a task.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ArtifactDeltaKind {
+    /// Artifact appears only in the second manifest.
+    Added,
+    /// Artifact appears only in the first manifest.
+    Removed,
+    /// Artifact content digest (and possibly length or executable flag) changed.
+    Changed,
+    /// Artifact content digest matched, but length or executable metadata changed.
+    MetadataChanged,
+}
+
+impl ArtifactDeltaKind {
+    /// Canonical lowercase label rendered in `--json` diff payloads.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Added => "added",
+            Self::Removed => "removed",
+            Self::Changed => "changed",
+            Self::MetadataChanged => "metadata_changed",
+        }
+    }
+}
+
+/// Per-artifact difference between two versions of a task.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArtifactDelta {
+    /// Normalized sandbox-relative artifact path.
+    pub path: String,
+    /// Classification of the delta.
+    pub kind: ArtifactDeltaKind,
+    /// Digest recorded in the first manifest, when present.
+    pub first_digest: Option<Digest>,
+    /// Digest recorded in the second manifest, when present.
+    pub second_digest: Option<Digest>,
+    /// Byte length recorded in the first manifest, when present.
+    pub first_bytes: Option<u64>,
+    /// Byte length recorded in the second manifest, when present.
+    pub second_bytes: Option<u64>,
+    /// Executable bit recorded in the first manifest, when present.
+    pub first_executable: Option<bool>,
+    /// Executable bit recorded in the second manifest, when present.
+    pub second_executable: Option<bool>,
+}
+
+/// Rich per-task difference details matching one entry in [`diff_manifests_with_options`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TaskDiffDetail {
+    /// Task id in ascending key order.
+    pub task_id: String,
+    /// High-level difference classification.
+    pub difference: TaskDifference,
+    /// Whether `exec_digest` changed (false when only present on one side).
+    pub exec_digest_changed: bool,
+    /// Execution digest in the first manifest, when present.
+    pub first_exec_digest: Option<Digest>,
+    /// Execution digest in the second manifest, when present.
+    pub second_exec_digest: Option<Digest>,
+    /// Terminal status in the first manifest, when present.
+    pub first_status: Option<TaskStatus>,
+    /// Terminal status in the second manifest, when present.
+    pub second_status: Option<TaskStatus>,
+    /// Per-artifact deltas in normalized path order.
+    pub artifact_deltas: Vec<ArtifactDelta>,
+}
+
+#[must_use]
+const fn statuses_equal(left: TaskStatus, right: TaskStatus, ignore_cache_status: bool) -> bool {
+    let same = matches!(
+        (left, right),
+        (TaskStatus::Succeeded, TaskStatus::Succeeded)
+            | (TaskStatus::Cached, TaskStatus::Cached)
+            | (TaskStatus::Failed, TaskStatus::Failed)
+            | (TaskStatus::TimedOut, TaskStatus::TimedOut)
+            | (TaskStatus::Skipped, TaskStatus::Skipped)
+    );
+    same || (ignore_cache_status
+        && matches!(
+            (left, right),
+            (TaskStatus::Succeeded, TaskStatus::Cached)
+                | (TaskStatus::Cached, TaskStatus::Succeeded)
+        ))
+}
+
+fn compute_artifact_deltas(
+    left: &[ArtifactRecord],
+    right: &[ArtifactRecord],
+) -> Vec<ArtifactDelta> {
+    let left_map: std::collections::BTreeMap<&str, &ArtifactRecord> =
+        left.iter().map(|a| (a.path.as_str(), a)).collect();
+    let right_map: std::collections::BTreeMap<&str, &ArtifactRecord> =
+        right.iter().map(|a| (a.path.as_str(), a)).collect();
+    let paths: std::collections::BTreeSet<&str> =
+        left_map.keys().chain(right_map.keys()).copied().collect();
+    let mut deltas = Vec::new();
+    for path in paths {
+        match (left_map.get(path), right_map.get(path)) {
+            (None, Some(r)) => deltas.push(ArtifactDelta {
+                path: path.to_string(),
+                kind: ArtifactDeltaKind::Added,
+                first_digest: None,
+                second_digest: Some(r.digest),
+                first_bytes: None,
+                second_bytes: Some(r.bytes),
+                first_executable: None,
+                second_executable: Some(r.executable),
+            }),
+            (Some(l), None) => deltas.push(ArtifactDelta {
+                path: path.to_string(),
+                kind: ArtifactDeltaKind::Removed,
+                first_digest: Some(l.digest),
+                second_digest: None,
+                first_bytes: Some(l.bytes),
+                second_bytes: None,
+                first_executable: Some(l.executable),
+                second_executable: None,
+            }),
+            (Some(l), Some(r)) if l != r => {
+                let kind = if l.digest == r.digest {
+                    ArtifactDeltaKind::MetadataChanged
+                } else {
+                    ArtifactDeltaKind::Changed
+                };
+                deltas.push(ArtifactDelta {
+                    path: path.to_string(),
+                    kind,
+                    first_digest: Some(l.digest),
+                    second_digest: Some(r.digest),
+                    first_bytes: Some(l.bytes),
+                    second_bytes: Some(r.bytes),
+                    first_executable: Some(l.executable),
+                    second_executable: Some(r.executable),
+                });
+            }
+            _ => {}
+        }
+    }
+    deltas
+}
+
 /// Compares two manifests record by record, by task id
 /// (section 9.4; INV-CLI-4).
 ///
@@ -680,12 +829,43 @@ pub struct TaskDiff {
 /// differ. An empty result means the runs are equivalent in
 /// every compared field. Both manifests are assumed verified
 /// by the caller; comparison itself is pure.
-#[allow(
-    clippy::missing_const_for_fn,
-    reason = "the implementation walks both manifests' records; it cannot be const"
-)]
 #[must_use]
 pub fn diff_manifests(first: &Manifest, second: &Manifest) -> Vec<TaskDiff> {
+    diff_manifests_with_options(first, second, DiffOptions::default())
+}
+
+/// Compares two verified manifests record by record under explicit [`DiffOptions`].
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "walks both manifests' records; cannot be const"
+)]
+#[must_use]
+pub fn diff_manifests_with_options(
+    first: &Manifest,
+    second: &Manifest,
+    options: DiffOptions,
+) -> Vec<TaskDiff> {
+    diff_task_details(first, second, options)
+        .into_iter()
+        .map(|detail| TaskDiff {
+            task_id: detail.task_id,
+            difference: detail.difference,
+        })
+        .collect()
+}
+
+/// Compares two verified manifests and returns full per-task and per-artifact deltas
+/// in ascending `task_id` order.
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "walks both manifests' records; cannot be const"
+)]
+#[must_use]
+pub fn diff_task_details(
+    first: &Manifest,
+    second: &Manifest,
+    options: DiffOptions,
+) -> Vec<TaskDiffDetail> {
     let first_by_id: std::collections::BTreeMap<&str, &TaskRecord> = first
         .tasks
         .iter()
@@ -701,34 +881,78 @@ pub fn diff_manifests(first: &Manifest, second: &Manifest) -> Vec<TaskDiff> {
         .chain(second_by_id.keys())
         .copied()
         .collect();
-    let mut differences = Vec::new();
+    let mut details = Vec::new();
     for task_id in ids {
         match (first_by_id.get(task_id), second_by_id.get(task_id)) {
-            (Some(_), None) => differences.push(TaskDiff {
+            (Some(left), None) => details.push(TaskDiffDetail {
                 task_id: task_id.to_string(),
                 difference: TaskDifference::OnlyInFirst,
+                exec_digest_changed: false,
+                first_exec_digest: Some(left.exec_digest),
+                second_exec_digest: None,
+                first_status: Some(left.status),
+                second_status: None,
+                artifact_deltas: left
+                    .artifacts
+                    .iter()
+                    .map(|a| ArtifactDelta {
+                        path: a.path.clone(),
+                        kind: ArtifactDeltaKind::Removed,
+                        first_digest: Some(a.digest),
+                        second_digest: None,
+                        first_bytes: Some(a.bytes),
+                        second_bytes: None,
+                        first_executable: Some(a.executable),
+                        second_executable: None,
+                    })
+                    .collect(),
             }),
-            (None, Some(_)) => differences.push(TaskDiff {
+            (None, Some(right)) => details.push(TaskDiffDetail {
                 task_id: task_id.to_string(),
                 difference: TaskDifference::OnlyInSecond,
+                exec_digest_changed: false,
+                first_exec_digest: None,
+                second_exec_digest: Some(right.exec_digest),
+                first_status: None,
+                second_status: Some(right.status),
+                artifact_deltas: right
+                    .artifacts
+                    .iter()
+                    .map(|a| ArtifactDelta {
+                        path: a.path.clone(),
+                        kind: ArtifactDeltaKind::Added,
+                        first_digest: None,
+                        second_digest: Some(a.digest),
+                        first_bytes: None,
+                        second_bytes: Some(a.bytes),
+                        first_executable: None,
+                        second_executable: Some(a.executable),
+                    })
+                    .collect(),
             }),
             (Some(left), Some(right)) => {
                 let fields = ChangedFields {
-                    status: left.status != right.status,
+                    status: !statuses_equal(left.status, right.status, options.ignore_cache_status),
                     exit_code: left.exit_code != right.exit_code,
                     artifacts: left.artifacts != right.artifacts,
                     stdout: left.stdout_digest != right.stdout_digest,
                     stderr: left.stderr_digest != right.stderr_digest,
                 };
                 if fields.any() {
-                    differences.push(TaskDiff {
+                    details.push(TaskDiffDetail {
                         task_id: task_id.to_string(),
                         difference: TaskDifference::Changed(fields),
+                        exec_digest_changed: left.exec_digest != right.exec_digest,
+                        first_exec_digest: Some(left.exec_digest),
+                        second_exec_digest: Some(right.exec_digest),
+                        first_status: Some(left.status),
+                        second_status: Some(right.status),
+                        artifact_deltas: compute_artifact_deltas(&left.artifacts, &right.artifacts),
                     });
                 }
             }
             (None, None) => {}
         }
     }
-    differences
+    details
 }

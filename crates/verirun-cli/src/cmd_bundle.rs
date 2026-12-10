@@ -5,8 +5,9 @@ use std::path::Path;
 use verirun_core::bundle::VerifiedBundle;
 use verirun_core::digest::Digest;
 use verirun_store::bundle::{
-    ExportOutcome, ImportOutcome, StoreBundleError, export_bundle as store_export,
-    verify_bundle as store_verify,
+    ExportOutcome, ImportOutcome, StoreBundleError, VerifiedBundleSummary,
+    export_bundle as store_export, import_bundle as store_import, verify_bundle as store_verify,
+    verify_bundle_summary as store_verify_summary,
 };
 use verirun_store::cas_fs::Cas;
 
@@ -45,28 +46,27 @@ pub fn verify_bundle(bundle_path: &Path) -> Result<VerifiedBundle, CliError> {
     store_verify(bundle_path).map_err(map_bundle_err)
 }
 
-/// Verifies a `"VRB1"` bundle completely and imports its manifest and blobs into `cas_root`.
+/// Streams and verifies a standalone `"VRB1"` bundle file without loading blob
+/// payloads into memory.
+///
+/// # Errors
+///
+/// Returns [`CliError::BundleIo`] if reading `bundle_path` fails and
+/// [`CliError::Bundle`] if any framing or integrity check fails.
+pub fn verify_bundle_summary(bundle_path: &Path) -> Result<VerifiedBundleSummary, CliError> {
+    store_verify_summary(bundle_path).map_err(map_bundle_err)
+}
+
+/// Verifies a `"VRB1"` bundle completely before opening `cas_root` and imports its
+/// manifest, blobs, and `by-exec` cache entries into `cas_root`.
 ///
 /// # Errors
 ///
 /// Returns [`CliError`] if bundle verification or store persistence fails.
 pub fn import(bundle_path: &Path, cas_root: &Path, pin: bool) -> Result<ImportOutcome, CliError> {
-    let verified = store_verify(bundle_path).map_err(map_bundle_err)?;
+    // Stream-verify the bundle before creating or opening the destination CAS so
+    // any tampered or truncated bundle leaves an absent destination untouched (INV-BND-3).
+    let _ = store_verify_summary(bundle_path).map_err(map_bundle_err)?;
     let cas = Cas::open(cas_root).map_err(|source| CliError::Store { source })?;
-    for bytes in verified.blobs.values() {
-        cas.put_bytes(bytes)
-            .map_err(|source| CliError::Store { source })?;
-    }
-    cas.put_bytes(&verified.manifest_bytes)
-        .map_err(|source| CliError::Store { source })?;
-    if pin {
-        cas.pin_manifest(&verified.manifest_digest)
-            .map_err(|source| CliError::Store { source })?;
-    }
-    Ok(ImportOutcome {
-        manifest_digest: verified.manifest_digest,
-        merkle_root: verified.manifest.merkle_root,
-        blob_count: verified.blobs.len(),
-        pinned: pin,
-    })
+    store_import(bundle_path, &cas, pin).map_err(map_bundle_err)
 }
