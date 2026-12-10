@@ -1111,8 +1111,10 @@ class VerirunSdkTests(unittest.TestCase):
                     "summarize",
                     """
                     import json, pathlib
-                    vals = json.loads(pathlib.Path("inputs/doubled.json").read_text())
-                    pathlib.Path("outputs/total.txt").write_text(f"{sum(vals)}\\n")
+                    vals = json.loads(pathlib.Path("inputs/doubled.json").read_text(encoding="utf-8"))
+                    pathlib.Path("outputs/total.txt").write_bytes(
+                        f"{sum(vals)}\\n".encode("utf-8")
+                    )
                     """,
                     inputs=["doubled.json"],
                     outputs=["total.txt"],
