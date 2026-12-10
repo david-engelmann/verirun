@@ -2,6 +2,14 @@
 
 Every notable change to verirun is recorded here. Versions follow the semantic versioning policy in `CONTRIBUTING.md`.
 
+## 0.4.0
+
+SLSA/in-toto provenance attestation (`attest`), dry-run DAG cache planning (`explain`), DAG graph rendering (`graph`), live event streaming (`run --events`), streaming `"VRB1"` bundles + artifact extraction (`cat`, `logs`, `extract`), and Python pipeline ergonomics (`infer_dependencies`, `add_python_script`).
+
+- Added `verirun attest [--dsse]`, `verirun explain`, `verirun graph [--format mermaid|dot]`, and `verirun run --events` NDJSON streaming (`run_with_observer`), alongside Python SDK wrappers (`attest`, `explain`, `graph`, `RunEvent`, `PipelineBuilder.infer_dependencies`, `PipelineBuilder.add_python_script`) and `examples/ml_eval_provenance.py`.
+- Added bounded-memory streaming `"VRB1"` bundle encode/decode (`import --hydrate-cache`), `verirun cat`, `verirun logs`, `verirun extract`, and `verirun diff --ignore-cache-status`.
+- Tightened `"VRB1"` bundle decoding to reject truncated/corrupt/unsorted/extraneous blob frames with fail-closed validation and updated interactive browser WASM workbench (`playground/`).
+
 ## 0.3.0
 
 Portable `"VRB1"` run bundles (`export`, `verify-bundle`, `import`), interactive browser WASM RFC 8785 and Merkle playground, Criterion benchmark workflow, ML regression gate example, and repository Linguist/Dependabot hygiene.
