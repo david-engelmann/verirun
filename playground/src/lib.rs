@@ -600,6 +600,8 @@ fn read_header_fields(bytes: &[u8]) -> (String, u16, u16, String, u64, u64) {
     )
 }
 
+const SAMPLE_CSV: &str = "candidate,score\nalice,92\nbob,78\ncarol,85\n";
+
 /// Interactive WASM session backing the 3-tab `verirun` playground.
 #[wasm_bindgen]
 pub struct DagSession {
@@ -645,7 +647,8 @@ impl DagSession {
     ///
     /// Never returns an unhandled JS exception; validation errors are returned in JSON.
     #[wasm_bindgen]
-    pub fn run_pipeline(&mut self, raw_csv: &str, threshold: i64, host_profile: &str) -> String {
+    pub fn run_pipeline(&mut self, raw_csv: &str, threshold: i32, host_profile: &str) -> String {
+        let threshold = i64::from(threshold);
         let spec_json = build_spec_json(threshold);
         let parsed = match parse(spec_json.as_bytes()) {
             Ok(v) => v,
@@ -864,7 +867,10 @@ impl DagSession {
     /// with real `verirun_core::bundle::verify_bundle_bytes`.
     #[must_use]
     #[wasm_bindgen]
-    pub fn inspect_vrb1_attack(&self, attack: &str) -> String {
+    pub fn inspect_vrb1_attack(&mut self, attack: &str) -> String {
+        if self.history.is_empty() {
+            let _ = self.run_pipeline(SAMPLE_CSV, 80, "laptop");
+        }
         let Some(latest) = self.history.last() else {
             return "{\"ok\":false,\"error\":\"Run the DAG first to materialize a VRB1 bundle.\"}"
                 .to_string();
@@ -999,8 +1005,6 @@ pub fn verify_vrb1_bytes(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    const SAMPLE_CSV: &str = "candidate,score\nalice,92\nbob,78\ncarol,85\n";
 
     #[test]
     fn canonical_json_handles_jcs_equivalence_and_rejects_bad_inputs() {
