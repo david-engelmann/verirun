@@ -598,14 +598,19 @@ fn run_with_events_emits_ndjson_to_stderr_while_preserving_stdout_json() {
     );
     remove_tree(&plain_root);
 
+    remove_tree(&root);
+}
+
+#[test]
+fn run_with_events_marks_skipped_dependent_without_starting_it() {
     // A task skipped after an upstream failure never starts:
     // it emits only its task_completed, with status skipped
     // (INV-CLI-9).
-    let fail_root = fresh_dir("events-skipped");
-    let fail_cas = fail_root.join("cas");
-    let fail_spec = fail_root.join("pipeline.json");
+    let root = fresh_dir("events-skipped");
+    let cas = root.join("cas");
+    let spec_path = root.join("pipeline.json");
     fs::write(
-        &fail_spec,
+        &spec_path,
         serde_json::json!({
             "tasks": [
                 {
@@ -631,32 +636,30 @@ fn run_with_events_emits_ndjson_to_stderr_while_preserving_stdout_json() {
         .to_string(),
     )
     .expect("write spec");
-    let fail_out = invoke(&[
+    let out = invoke(&[
         "run",
-        fail_spec.to_str().expect("utf8"),
+        spec_path.to_str().expect("utf8"),
         "--cas",
-        fail_cas.to_str().expect("utf8"),
+        cas.to_str().expect("utf8"),
         "--work",
-        fail_root.join("work").to_str().expect("utf8"),
+        root.join("work").to_str().expect("utf8"),
         "--events",
         "--json",
     ]);
-    assert_eq!(code(&fail_out), 1, "stderr: {}", stderr(&fail_out));
-    let fail_events: Vec<serde_json::Value> = stderr(&fail_out)
+    assert_eq!(code(&out), 1, "stderr: {}", stderr(&out));
+    let events: Vec<serde_json::Value> = stderr(&out)
         .lines()
         .filter(|line| line.trim_start().starts_with('{'))
         .map(|line| serde_json::from_str(line).expect("ndjson event line"))
         .collect();
-    assert_eq!(fail_events.len(), 3);
-    assert_eq!(fail_events[0]["event"], "task_started");
-    assert_eq!(fail_events[0]["task_id"], "boom");
-    assert_eq!(fail_events[1]["event"], "task_completed");
-    assert_eq!(fail_events[1]["task_id"], "boom");
-    assert_eq!(fail_events[1]["status"], "failed");
-    assert_eq!(fail_events[2]["event"], "task_completed");
-    assert_eq!(fail_events[2]["task_id"], "downstream");
-    assert_eq!(fail_events[2]["status"], "skipped");
-    remove_tree(&fail_root);
-
+    assert_eq!(events.len(), 3);
+    assert_eq!(events[0]["event"], "task_started");
+    assert_eq!(events[0]["task_id"], "boom");
+    assert_eq!(events[1]["event"], "task_completed");
+    assert_eq!(events[1]["task_id"], "boom");
+    assert_eq!(events[1]["status"], "failed");
+    assert_eq!(events[2]["event"], "task_completed");
+    assert_eq!(events[2]["task_id"], "downstream");
+    assert_eq!(events[2]["status"], "skipped");
     remove_tree(&root);
 }

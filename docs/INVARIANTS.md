@@ -432,7 +432,7 @@ Enforcement key: P property test, F fault oracle, V unit or vector test, B bench
 | INV-CLI-6 | F | `cli_p1::attest_emits_deterministic_in_toto_and_dsse_and_detects_tamper` | Perfection 6 |
 | INV-CLI-7 | F | `cli_p1::explain_reports_hits_input_changes_cascades_new_and_removed_without_cas_writes`, `cli_p1::explain_reports_uncached_same_digest_for_a_failed_baseline_task` | Perfection 6 |
 | INV-CLI-8 | F | `cli_p1::graph_renders_mermaid_dot_and_json_and_rejects_cycles` | Perfection 6 |
-| INV-CLI-9 | F | `cli_p1::run_with_events_emits_ndjson_to_stderr_while_preserving_stdout_json` | Perfection 6 |
+| INV-CLI-9 | F | `cli_p1::run_with_events_emits_ndjson_to_stderr_while_preserving_stdout_json`, `cli_p1::run_with_events_marks_skipped_dependent_without_starting_it` | Perfection 6 |
 | INV-CLI-10 | F | `cli_inspect::cat_streams_and_verifies_blobs_and_artifacts`, `cli_inspect::extract_writes_files_preserves_exec_and_convicts_tamper` | Perfection 6 |
 | INV-LAT-1 | B | `canonical_bench::bench_encode_throughput`, `cas_bench::bench_hash_throughput` in the owning crates' `benches/` | M4 |
 | INV-LAT-2 | F | `runner_pipes::stress_unbounded_output_under_deadline`, `runner_pipes::stress_never_closes_pipes_at_full_size` | M4, R3 |
