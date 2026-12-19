@@ -408,19 +408,18 @@ fn build_cli() -> Command {
         )
 }
 
-/// The active seed when explicitly supplied via `--seed` or `SIM_SEED`.
-fn resolve_seed(matches: &clap::ArgMatches) -> Result<Option<u64>, CliError> {
+/// The active seed: `--seed`, else `SIM_SEED`, else the
+/// default 0 (INV-CLI-3). Resolution always yields a seed,
+/// so every store command prints its seed line.
+fn resolve_seed(matches: &clap::ArgMatches) -> Result<u64, CliError> {
     if let Some(seed) = matches.get_one::<u64>("seed") {
-        return Ok(Some(*seed));
+        return Ok(*seed);
     }
     match std::env::var("SIM_SEED") {
-        Ok(text) => text
-            .parse::<u64>()
-            .map(Some)
-            .map_err(|_| CliError::Argument {
-                detail: format!("the SIM_SEED value {text:?} is not an unsigned integer"),
-            }),
-        Err(std::env::VarError::NotPresent) => Ok(None),
+        Ok(text) => text.parse::<u64>().map_err(|_| CliError::Argument {
+            detail: format!("the SIM_SEED value {text:?} is not an unsigned integer"),
+        }),
+        Err(std::env::VarError::NotPresent) => Ok(0),
         Err(_) => Err(CliError::Argument {
             detail: "the SIM_SEED environment variable is not valid UTF-8".to_string(),
         }),
@@ -488,9 +487,7 @@ fn real_main() -> i32 {
         Ok(seed) => seed,
         Err(error) => return fail(&error, json),
     };
-    if let Some(seed) = seed {
-        eprintln!("seed: {seed}");
-    }
+    eprintln!("seed: {seed}");
     match name {
         "run" => run_command(sub, json),
         "verify" => verify_command(sub, json),

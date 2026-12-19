@@ -23,7 +23,7 @@ Two facts about the sandbox matter when writing tasks. A task runs in its own di
 verirun run --cas cas --work work build.json
 ```
 
-The program prints the manifest digest to standard output (and prints `seed: <N>` to standard error only when `--seed <N>` or `SIM_SEED` is explicitly set).
+The program prints the manifest digest to standard output and prints `seed: <N>` to standard error on every run, where the seed comes from `--seed <N>`, else `SIM_SEED`, else 0.
 
 ```text
 e63fe409816ad93c944a2043c6c0dba09adf4686ceaf2a1e230c84096223f84a

@@ -479,7 +479,7 @@ fn run_with_events_emits_ndjson_to_stderr_while_preserving_stdout_json() {
 
     let events: Vec<serde_json::Value> = stderr(&out)
         .lines()
-        .filter(|line| !line.trim().is_empty())
+        .filter(|line| line.trim_start().starts_with('{'))
         .map(|line| serde_json::from_str(line).expect("ndjson event line"))
         .collect();
     assert_eq!(events.len(), 4);

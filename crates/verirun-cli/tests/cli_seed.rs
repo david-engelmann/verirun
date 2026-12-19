@@ -76,3 +76,26 @@ proptest! {
         fs::remove_dir_all(&dir).ok();
     }
 }
+
+/// With no seed supplied by flag or environment, the active
+/// seed is the default 0 and the seed line still prints
+/// (INV-CLI-3). The unsupplied trace is byte-identical to the
+/// trace at an explicit seed of 0 from either source.
+#[test]
+fn seed_defaults_to_zero_and_prints_when_unsupplied() {
+    let dir = fresh_dir();
+    let unsupplied = trace(&dir, None, None);
+    assert!(unsupplied.status.success());
+    let stderr = String::from_utf8(unsupplied.stderr.clone()).expect("utf8 stderr");
+    assert!(
+        stderr.contains("seed: 0"),
+        "stderr names the default seed: {stderr}"
+    );
+    let by_flag = trace(&dir, Some(0), None);
+    assert_eq!(&unsupplied.stdout, &by_flag.stdout);
+    assert_eq!(&unsupplied.stderr, &by_flag.stderr);
+    let by_env = trace(&dir, None, Some(0));
+    assert_eq!(&unsupplied.stdout, &by_env.stdout);
+    assert_eq!(&unsupplied.stderr, &by_env.stderr);
+    fs::remove_dir_all(&dir).ok();
+}
