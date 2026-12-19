@@ -35,10 +35,16 @@ Prebuilt release archives also include `cargo-binstall` metadata.
 ## Commands
 
 ```text
-verirun run <run-file> --cas <dir> --work <dir> [--jobs <n>] [--input <rel>=<file>] [--pin] [--seed <u64>] [--json]
+verirun run <run-file> --cas <dir> --work <dir> [--jobs <n>] [--input <rel>=<file>]... [--pin] [--events] [--seed <u64>] [--json]
 verirun verify <manifest-digest> --cas <dir> [--json]
 verirun show <manifest-digest> --cas <dir> [--json]
-verirun diff <manifest-a> <manifest-b> --cas <dir> [--json]
+verirun diff <manifest-a> <manifest-b> --cas <dir> [--ignore-cache-status] [--json]
+verirun attest <manifest-digest> --cas <dir> [--builder-id <uri>] [--dsse] [--output <file>] [--json]
+verirun explain <run-file> --cas <dir> --against <manifest-digest> [--input <rel>=<file>]... [--json]
+verirun graph <run-file> [--format <format>] [--json]
+verirun cat <digest> --cas <dir> [--task <task-id> --artifact <rel-path>] [--output <file>]
+verirun logs <manifest-digest> --cas <dir> --task <task-id> [--stream <stream>] [--json]
+verirun extract <manifest-digest> --cas <dir> --out <dir> [--task <task-id>] [--force] [--json]
 verirun pin <manifest-digest> --cas <dir> [--json]
 verirun unpin <manifest-digest> --cas <dir> [--json]
 verirun export <manifest-digest> --cas <dir> --output <file> [--json]
