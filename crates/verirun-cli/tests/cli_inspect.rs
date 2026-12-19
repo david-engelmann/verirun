@@ -130,7 +130,10 @@ fn cat_streams_and_verifies_blobs_and_artifacts() {
     let raw_cat = invoke(&["cat", &report_digest, "--cas", cas.to_str().unwrap()]);
     assert_eq!(raw_cat.status.code(), Some(0));
     assert_eq!(raw_cat.stdout, b"data123");
-    assert!(raw_cat.stderr.is_empty(), "default stderr must stay quiet");
+    assert_eq!(
+        raw_cat.stderr, b"seed: 0\n",
+        "stderr carries the seed line and nothing else"
+    );
 
     let art_cat = invoke(&[
         "cat",
