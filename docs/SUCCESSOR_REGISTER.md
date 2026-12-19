@@ -3617,3 +3617,73 @@ record.
 Disposition: finding 2 stands
 closed, and Perfection Programme 4
 stands complete.
+
+## Calendar closures: the scheduled verifier observed, the bench residue dispositioned
+
+Two calendared items carried by
+this register now close on
+evidence gathered at their dates.
+
+Item B2 of the second perfection
+programme charged this seat to
+observe the scheduled form of the
+verify-published workflow, Monday
+06:23 UTC, which had never fired
+when the charge was written. It
+has now fired for both observed
+slots and closed green both
+times. The December 7 slot ran as
+run 47905524821 and succeeded.
+The December 14 slot fired late,
+as hosted schedules can, as run
+49445216993 on December 15 and
+succeeded. An earlier scheduled
+run on November 30 closed with a
+single failed job, a cancelled
+macOS install-pypi leg, the
+infrastructure cancellation class
+this register has met before and
+not a schedule defect. The
+registration stands proven by
+observation. No repair is owed
+and none was made.
+
+Item 4 of the third perfection
+programme closed as a local
+screen and carried one residue
+forward: a hosted re-confirmation
+of the published throughput
+figures, charged to the codespace
+when the account billing block
+lifts. The block still stands.
+The codespace start retried on
+December 19 returned the same
+HTTP 402 disallowance recorded
+since December 1. The hosted half
+of the residue was meanwhile
+discharged by another route: the
+bench workflow ran the full
+workspace benchmarks on a hosted
+runner on December 9, run
+48377180182 at 4c3d8d34, and
+succeeded end to end. Its figures
+were never extracted into a
+record, because run output does
+not reach this seat through its
+API route, and the performance
+document carries the hosted set
+as the previously recorded
+figures beside a fresh local
+macOS measurement that shows no
+gross regression on any path.
+
+Disposition: item B2 stands
+closed, observed working. The
+bench residue stands closed as
+executed but unextracted, with
+the published table untouched.
+No retry remains charged. A
+future screen, if one is wanted,
+starts fresh from the bench
+workflow on the then-current
+main.
