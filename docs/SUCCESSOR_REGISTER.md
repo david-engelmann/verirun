@@ -3687,3 +3687,74 @@ future screen, if one is wanted,
 starts fresh from the bench
 workflow on the then-current
 main.
+
+## Perfection programme, fifth round: opening
+
+The fifth perfection programme
+opens on the tree as it stands at
+version 0.4.0, main 1bdc7b30, on
+the pattern of the third and
+fourth rounds: a whole-surface
+audit, every finding dispositioned
+on measured evidence, the forever
+surfaces fenced. The baseline is
+the reconciliation banked in this
+register: programmes two, three,
+and four complete, both
+calendared items closed on
+evidence, the bench residue
+discharged as executed but
+unextracted.
+
+First probe, the traceability
+matrix: intact. The document
+defines 72 invariants and carries
+72 matrix rows in exact one-to-one
+correspondence, with 141 unique
+citations, and every citation
+resolves to a live test or
+benchmark in the current tree.
+
+Finding 1: the feature waves that
+built versions 0.3.0 and 0.4.0
+added two test modules the matrix
+cites nowhere. The inspect suite
+covers the cat, logs, and extract
+commands, and the P1 suite covers
+attest, explain, graph, and the
+run command's events flag, seven
+tests between them. The document's
+own rule from the fourth round
+applies unchanged: a test with no
+invariant is decoration. The
+recorded scale exception was
+re-examined in the same pass and
+stands unchanged: its module
+still holds the one scale test
+the exception names. Each test is
+charged the fourth round's
+treatment: read against the
+invariant statements, cited where
+a stated claim covers it, and
+recorded where the claim it pins
+is new and unstated.
+
+Finding 2: the book's CLI chapter
+carries a subcommand synopsis
+that omits three commands the CLI
+ships. Attest, explain, and graph
+appear nowhere in the synopsis,
+and the run line does not show
+the events flag, though the
+commands stand in the README and
+the binary's own parser. A reader
+of the book gets an incomplete
+map of the surface. The repair is
+documentation only.
+
+Disposition: the audit stands
+open with two findings charged.
+Each slice lands through the
+three checkpoint reviews, and
+the audit continues to its next
+surface from there.
