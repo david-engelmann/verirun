@@ -298,6 +298,26 @@ Edge cases: a task present on one side only, a status change with identical dige
 `verirun show` renders a manifest only after the verification of section 9.3 has passed over it in full. A manifest that fails any check, or is absent from the store, is never rendered in whole or in part; the command reports the verification failure and exits 2. A malformed digest argument exits 3, like every argument error.
 Edge cases: a tampered artifact blob under a sound manifest (exit 2, empty stdout), an absent manifest (exit 2), a malformed digest (exit 3).
 
+### INV-CLI-6. Attestation form and determinism
+`verirun attest` verifies the manifest before attesting it, and emits the attestation deterministically: two invocations over the same manifest and store produce byte-identical output. By default the attestation is an in-toto Statement v1 whose predicate is SLSA Provenance v1.0, over the manifest and its task artifacts. With `--dsse` the same statement is wrapped in a DSSE envelope with payload type `application/vnd.in-toto+json` and an empty signatures list. `--builder-id` names the builder in the predicate, and a blank builder id is an argument error.
+Edge cases: a corrupted manifest blob (exit 2, no attestation), a blank `--builder-id` (exit 3), the same manifest attested twice (byte-identical output).
+
+### INV-CLI-7. Explain predicts without writing
+`verirun explain` reports, for every task in the given run file, a disposition from a closed vocabulary: `cache_hit`, `spec_or_input_changed`, `upstream_changed`, `new_task`, or `uncached_same_digest`, computed against the baseline manifest named by `--against`, and names the baseline tasks the run file no longer contains as removed. The command is read-only against the store: it opens the store without creating it and writes no object, so the store's object count is unchanged by any explain invocation. A missing `--input` binding exits 3, and a baseline that fails verification is an integrity failure.
+Edge cases: an identical run file and inputs (every task `cache_hit`), a changed input (the task `spec_or_input_changed`, its dependents `upstream_changed`), a task absent from the baseline (`new_task`), a baseline task dropped from the run file (named removed), a matching digest with no valid cache entry (`uncached_same_digest`), a missing input binding (exit 3), a corrupted baseline (exit 2).
+
+### INV-CLI-8. Graph renders the validated DAG
+`verirun graph` renders a run file's DAG only after the run file validates, in three forms over the same validated structure: Mermaid flowchart text, Graphviz DOT text, and a JSON form naming the format, the task order, and the edges with the artifacts each edge carries. A cyclic run file is rejected with exit 3, as INV-DAG-1 requires of every DAG consumer.
+Edge cases: a two-task chain in all three forms (the edge names the artifact it carries), a cyclic run file (exit 3).
+
+### INV-CLI-9. Events ride stderr, output unchanged
+With `--events`, `verirun run` emits each task's lifecycle as one NDJSON object per line on stderr, `task_started` then `task_completed` with the task's final status, in the order the tasks start and complete. A task skipped because an upstream task failed never starts, and emits only its `task_completed`, with status `skipped`. Stdout carries exactly the run's ordinary output, so under `--json` the summary object parses from stdout exactly as it does without the flag. The seed line and any diagnostics share stderr with the events; event consumers take the lines that open a JSON object, as the Python SDK's parser does.
+Edge cases: a two-task chain (four events, started and completed in task order), a task skipped after an upstream failure (a lone `task_completed`), `--events` with `--json` (the stdout summary unchanged).
+
+### INV-CLI-10. Inspection verifies before output
+`verirun cat` and `verirun extract` emit only verified content. Each reads its blobs through the store's verifying path, so a blob whose bytes no longer match its digest is convicted with exit 2 and the corrupted bytes are never written to stdout, to a `--output` file, or to the extraction directory. `cat` streams a whole blob by digest, or one task's artifact when `--task` and `--artifact` are given together, one without the other being an argument error. `extract` materializes every artifact of a manifest, preserving executable bits where the platform has them, and refuses to overwrite an existing destination unless `--force` is passed.
+Edge cases: a tampered artifact blob under `cat` and under `extract` (exit 2 in both), `--task` without `--artifact` (exit 3), extraction over an existing destination without `--force` (exit 3), an extracted script keeping its executable bit.
+
 ## 10. Latency and resource invariants (LAT)
 
 ### INV-LAT-1. Streaming throughput shape
@@ -409,6 +429,11 @@ Enforcement key: P property test, F fault oracle, V unit or vector test, B bench
 | INV-CLI-3 | P, F | `cli_seed::prop_seed_trace_reproducibility`, `cli_seed::seed_defaults_to_zero_and_prints_when_unsupplied` | M3, Perfection 6 |
 | INV-CLI-4 | F, V | `cli_diff::fault_diff_semantics_table`, `gc_plan::diff_reports_presence_status_and_digest_changes_in_id_order` and `gc_plan::diff_of_identical_manifests_is_empty_and_exec_only_changes_do_not_count` in `crates/verirun-core/tests/` | M3, Perfection 4 |
 | INV-CLI-5 | F | `cli_show::fault_show_verifies_before_display` | R5 |
+| INV-CLI-6 | F | `cli_p1::attest_emits_deterministic_in_toto_and_dsse_and_detects_tamper` | Perfection 6 |
+| INV-CLI-7 | F | `cli_p1::explain_reports_hits_input_changes_cascades_new_and_removed_without_cas_writes`, `cli_p1::explain_reports_uncached_same_digest_for_a_failed_baseline_task` | Perfection 6 |
+| INV-CLI-8 | F | `cli_p1::graph_renders_mermaid_dot_and_json_and_rejects_cycles` | Perfection 6 |
+| INV-CLI-9 | F | `cli_p1::run_with_events_emits_ndjson_to_stderr_while_preserving_stdout_json` | Perfection 6 |
+| INV-CLI-10 | F | `cli_inspect::cat_streams_and_verifies_blobs_and_artifacts`, `cli_inspect::extract_writes_files_preserves_exec_and_convicts_tamper` | Perfection 6 |
 | INV-LAT-1 | B | `canonical_bench::bench_encode_throughput`, `cas_bench::bench_hash_throughput` in the owning crates' `benches/` | M4 |
 | INV-LAT-2 | F | `runner_pipes::stress_unbounded_output_under_deadline`, `runner_pipes::stress_never_closes_pipes_at_full_size` | M4, R3 |
 | INV-LAT-3 | F, B | `manifest_faults::fault_verify_single_pass_counting_reader`, benchmark `cas_bench::bench_verify_throughput` | M4 |

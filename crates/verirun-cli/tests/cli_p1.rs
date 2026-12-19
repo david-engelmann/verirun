@@ -211,6 +211,30 @@ fn attest_emits_deterministic_in_toto_and_dsse_and_detects_tamper() {
     assert!(envelope["payload"].as_str().is_some_and(|s| !s.is_empty()));
     assert_eq!(envelope["signatures"], serde_json::json!([]));
 
+    // The DSSE form is deterministic too: the identical
+    // invocation a second time produces byte-identical
+    // summary output and a byte-identical envelope.
+    let first_envelope = fs::read(&out_file).expect("read dsse");
+    let dsse_out2 = invoke(&[
+        "attest",
+        manifest_hex,
+        "--cas",
+        cas.to_str().expect("utf8"),
+        "--dsse",
+        "--builder-id",
+        "https://example.org/ci/runner",
+        "--output",
+        out_file.to_str().expect("utf8"),
+        "--json",
+    ]);
+    assert_eq!(code(&dsse_out2), 0, "stderr: {}", stderr(&dsse_out2));
+    assert_eq!(dsse_out.stdout, dsse_out2.stdout);
+    assert_eq!(
+        first_envelope,
+        fs::read(&out_file).expect("read dsse again"),
+        "DSSE envelope must be deterministic"
+    );
+
     let bad_builder = invoke(&[
         "attest",
         manifest_hex,
@@ -398,6 +422,63 @@ fn explain_reports_hits_input_changes_cascades_new_and_removed_without_cas_write
 }
 
 #[test]
+fn explain_reports_uncached_same_digest_for_a_failed_baseline_task() {
+    let root = fresh_dir("explain-failed");
+    let cas = root.join("cas");
+    let spec_path = root.join("pipeline.json");
+    fs::write(
+        &spec_path,
+        serde_json::json!({
+            "tasks": [
+                {
+                    "task_id": "boom",
+                    "executable": "sh",
+                    "args": ["-c", "exit 3"],
+                    "env": {},
+                    "inputs": [],
+                    "outputs": [],
+                    "depends_on": []
+                }
+            ]
+        })
+        .to_string(),
+    )
+    .expect("write spec");
+
+    let run_out = invoke(&[
+        "run",
+        spec_path.to_str().expect("utf8"),
+        "--cas",
+        cas.to_str().expect("utf8"),
+        "--work",
+        root.join("work").to_str().expect("utf8"),
+        "--json",
+    ]);
+    assert_eq!(code(&run_out), 1, "stderr: {}", stderr(&run_out));
+    let run_json: serde_json::Value = serde_json::from_str(&stdout(&run_out)).expect("run json");
+    let baseline = run_json["manifest"].as_str().expect("baseline");
+
+    // The baseline task failed, so no by-exec cache entry covers
+    // its digest: the predicted digest matches the baseline and
+    // the disposition is uncached_same_digest, not cache_hit.
+    let exp = invoke(&[
+        "explain",
+        spec_path.to_str().expect("utf8"),
+        "--cas",
+        cas.to_str().expect("utf8"),
+        "--against",
+        baseline,
+        "--json",
+    ]);
+    assert_eq!(code(&exp), 0, "stderr: {}", stderr(&exp));
+    let exp_json: serde_json::Value = serde_json::from_str(&stdout(&exp)).expect("json");
+    assert_eq!(exp_json["tasks"][0]["task_id"], "boom");
+    assert_eq!(exp_json["tasks"][0]["disposition"], "uncached_same_digest");
+
+    remove_tree(&root);
+}
+
+#[test]
 fn graph_renders_mermaid_dot_and_json_and_rejects_cycles() {
     let root = fresh_dir("graph");
     let spec_path = root.join("pipeline.json");
@@ -489,6 +570,93 @@ fn run_with_events_emits_ndjson_to_stderr_while_preserving_stdout_json() {
     assert_eq!(events[2]["event"], "task_started");
     assert_eq!(events[3]["event"], "task_completed");
     assert_eq!(events[3]["status"], "succeeded");
+
+    // Stdout is byte-identical to the same run without
+    // --events: the flag adds the stderr stream and changes
+    // nothing else.
+    let plain_root = fresh_dir("events-plain");
+    let plain_cas = plain_root.join("cas");
+    let plain_raw = plain_root.join("raw.txt");
+    fs::write(&plain_raw, "hello\n").expect("write raw");
+    let plain_spec = plain_root.join("pipeline.json");
+    fs::write(&plain_spec, two_stage_spec_json()).expect("write spec");
+    let plain = invoke(&[
+        "run",
+        plain_spec.to_str().expect("utf8"),
+        "--cas",
+        plain_cas.to_str().expect("utf8"),
+        "--work",
+        plain_root.join("work").to_str().expect("utf8"),
+        "--input",
+        &format!("raw.txt={}", plain_raw.display()),
+        "--json",
+    ]);
+    assert_eq!(code(&plain), 0, "stderr: {}", stderr(&plain));
+    assert_eq!(
+        out.stdout, plain.stdout,
+        "stdout must not change when --events is added"
+    );
+    remove_tree(&plain_root);
+
+    // A task skipped after an upstream failure never starts:
+    // it emits only its task_completed, with status skipped
+    // (INV-CLI-9).
+    let fail_root = fresh_dir("events-skipped");
+    let fail_cas = fail_root.join("cas");
+    let fail_spec = fail_root.join("pipeline.json");
+    fs::write(
+        &fail_spec,
+        serde_json::json!({
+            "tasks": [
+                {
+                    "task_id": "boom",
+                    "executable": "sh",
+                    "args": ["-c", "exit 3"],
+                    "env": {},
+                    "inputs": [],
+                    "outputs": [],
+                    "depends_on": []
+                },
+                {
+                    "task_id": "downstream",
+                    "executable": "sh",
+                    "args": ["-c", "true"],
+                    "env": {},
+                    "inputs": [],
+                    "outputs": [],
+                    "depends_on": ["boom"]
+                }
+            ]
+        })
+        .to_string(),
+    )
+    .expect("write spec");
+    let fail_out = invoke(&[
+        "run",
+        fail_spec.to_str().expect("utf8"),
+        "--cas",
+        fail_cas.to_str().expect("utf8"),
+        "--work",
+        fail_root.join("work").to_str().expect("utf8"),
+        "--events",
+        "--json",
+    ]);
+    assert_eq!(code(&fail_out), 1, "stderr: {}", stderr(&fail_out));
+    let fail_events: Vec<serde_json::Value> = stderr(&fail_out)
+        .lines()
+        .filter(|line| line.trim_start().starts_with('{'))
+        .map(|line| serde_json::from_str(line).expect("ndjson event line"))
+        .collect();
+    assert_eq!(fail_events.len(), 3);
+    assert_eq!(fail_events[0]["event"], "task_started");
+    assert_eq!(fail_events[0]["task_id"], "boom");
+    assert_eq!(fail_events[1]["event"], "task_completed");
+    assert_eq!(fail_events[1]["task_id"], "boom");
+    assert_eq!(fail_events[1]["status"], "failed");
+    assert_eq!(fail_events[2]["event"], "task_completed");
+    assert_eq!(fail_events[2]["task_id"], "downstream");
+    assert_eq!(fail_events[2]["status"], "skipped");
+    remove_tree(&fail_root);
 
     remove_tree(&root);
 }

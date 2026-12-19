@@ -286,6 +286,10 @@ fn extract_writes_files_preserves_exec_and_convicts_tamper() {
 
     let tampered_cat = invoke(&["cat", &report_digest, "--cas", cas.to_str().unwrap()]);
     assert_eq!(tampered_cat.status.code(), Some(2));
+    assert!(
+        tampered_cat.stdout.is_empty(),
+        "cat must emit no bytes for a blob that fails verification"
+    );
     let tampered_ext = invoke(&[
         "extract",
         &manifest,
