@@ -3841,3 +3841,72 @@ spec fidelity and standards
 passed, and the red team's hold
 produced the removal and the
 charge above.
+
+## Perfection programme, fifth round: the surface honestly mapped, a seed divergence charged
+
+Finding 2's repair widened twice
+under review, and the widening is
+the story. The book's synopsis
+gained the attest, explain, and
+graph lines and the run line's
+events flag. The red team then
+found the normative list in the
+architecture document staler than
+the book: section 12.1 named
+eleven commands where the parser
+ships seventeen, its run line
+missing the events flag and the
+input repeat marker, its diff
+line missing the cache status
+flag. That list now names all
+seventeen in its own idiom, and
+the same repair reached the CLI
+crate's own README, whose
+Commands block carried the same
+eleven, and the book chapter's
+SDK table, which omitted the
+three features' functions, its
+JSON shapes section, which
+described none of their output
+contracts, and its exit-code
+table, whose attributions stopped
+at the older surface. The
+chapter's opening sentence also
+claimed a JSON form for every
+command. Cat takes none, and the
+sentence now says so.
+
+One divergence the reviews
+surfaced stands charged rather
+than repaired, as finding 4.
+Three texts agree that every
+store command prints its active
+seed on every run: section 12.1's
+prose, the seed invariant's
+statement, and the crate README's
+summary sentence. The binary
+prints the seed line only when a
+seed is supplied, through the
+flag or the environment. With
+neither present, nothing prints.
+The prose matches the invariant,
+and the invariant is the stated
+contract, so no text was weakened
+to fit the binary. The divergence
+is charged by name: either the
+binary grows the unconditional
+printing the contract promises,
+or the contract is restated on
+the record. It is not this
+slice's to settle silently in
+either direction.
+
+Disposition: finding 2 stands
+closed by this repair, and
+finding 4 stands charged. The
+reviews ran in two passes over
+the widening scope: spec fidelity
+and standards passed on both, and
+the red teams' holds produced
+each widening and the charge
+above.
