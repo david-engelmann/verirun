@@ -3758,3 +3758,86 @@ Each slice lands through the
 three checkpoint reviews, and
 the audit continues to its next
 surface from there.
+
+## Perfection programme, fifth round: the new suites credited, the unstated claims charged
+
+Finding 1's repair has landed its
+citations. Three matrix rows gain
+the inspect and P1 suites: the
+CLI-1 row now cites all three
+inspect tests and the attest,
+explain, and graph tests as the
+code totality enforcement for six
+commands that previously had none
+credited, the CLI-2 row cites the
+logs test for its JSON parity
+assertions, and the DAG-1 row
+cites the graph test beside the
+core cycle table. The matrix now
+carries 147 unique citations
+against the 141 it held, with no
+pre-existing citation lost.
+
+The red team's hold produced one
+removal and this round's third
+finding. The events test cites
+under no row: it makes one
+invocation and compares no output
+forms, so a violation of the
+parity claim could not move it.
+What it pins, that the events
+stream rides stderr without
+corrupting the stdout JSON, is
+stated by no invariant.
+
+That is finding 3, and it is
+wider than one test. The suites'
+distinctive claims stand stated
+nowhere in the document:
+attestation determinism and the
+in-toto and DSSE formats,
+explain's disposition vocabulary
+and its read-only guarantee
+against the store, the graph
+renderings in their three forms,
+the events stream separation, and
+verify-before-output for cat and
+extract, where the show
+invariant's statement is
+show-specific and the tamper
+cases assert exit codes only,
+never the empty output the
+property promises. The claims are
+real, the tests pin them in part,
+and the document does not make
+them. They are charged forward by
+name to be stated as invariants
+or dispositioned on the record,
+on the fourth round's precedent,
+where the exit-code fidelity gap
+closed as INV-RUN-9 rather than
+as a citation that could not
+touch it.
+
+Two divisions stand recorded.
+The graph citation under DAG-1
+pins the rejection and its code
+at the CLI surface. The error
+listing clause rests as before on
+the core cycle table. The logs
+parity citation compares the
+default text stream against the
+both-streams JSON form. The
+content matches, and the
+same-configuration comparison is
+noted as the stronger form the
+row does not yet hold.
+
+Disposition: finding 1 stands
+closed by this repair, and
+finding 3 stands charged. The
+three reviews ran on the slice:
+spec fidelity and standards
+passed, and the red team's hold
+produced the removal and the
+charge above.
