@@ -568,10 +568,16 @@ Exit code mapping is total. Every error the CLI can surface maps to exactly one 
 ### 12.1 Commands
 
 ```text
-verirun run <run-file> --cas <dir> --work <dir> [--jobs <n>] [--input <rel>=<file>] [--pin] [--seed <u64>] [--json]
+verirun run <run-file> --cas <dir> --work <dir> [--jobs <n>] [--input <rel>=<file>]... [--pin] [--events] [--seed <u64>] [--json]
 verirun verify <manifest-digest> --cas <dir> [--json]
 verirun show <manifest-digest> --cas <dir> [--json]
-verirun diff <run-a> <run-b> --cas <dir> [--json]
+verirun diff <manifest-a> <manifest-b> --cas <dir> [--ignore-cache-status] [--json]
+verirun attest <manifest-digest> --cas <dir> [--builder-id <uri>] [--dsse] [--output <file>] [--json]
+verirun explain <run-file> --cas <dir> --against <manifest-digest> [--input <rel>=<file>]... [--json]
+verirun graph <run-file> [--format <format>] [--json]
+verirun cat <digest> --cas <dir> [--task <task-id> --artifact <rel-path>] [--output <file>]
+verirun logs <manifest-digest> --cas <dir> --task <task-id> [--stream <stream>] [--json]
+verirun extract <manifest-digest> --cas <dir> --out <dir> [--task <task-id>] [--force] [--json]
 verirun pin <manifest-digest> --cas <dir> [--json]
 verirun unpin <manifest-digest> --cas <dir> [--json]
 verirun export <manifest-digest> --cas <dir> --output <file> [--json]
@@ -583,7 +589,7 @@ verirun completions <shell> [--json]
 
 `run` prints the manifest digest on stdout on success. Every store command prints the active seed to stderr on every run, where the seed comes from `--seed`, else the `SIM_SEED` environment variable, else the default 0. Execution itself does not consume randomness today. The seed governs property runners, simulation tooling, and any future randomized scheduling experiments, and printing it always keeps the reproduction habit in place before it is needed. `--json` renders a structured result object with the same information content as the text output, including malformed digest and invalid `SIM_SEED` failures. `completions` is the exception to the seed rule. It prints a static shell completion script, needs no store, and resolves no seed, so it prints no seed line and a malformed `SIM_SEED` cannot fail it.
 
-The `--seed` argument is global. It may appear before or after the subcommand, and for the store commands the seed line prints after argument parsing and seed resolution succeed, before the command runs. A `SIM_SEED` value that is not an unsigned integer is a configuration error and exits 3. Help and version output exit 0. A run that produces a manifest prints the manifest digest on stdout even when tasks failed, with the failed tasks named on stderr and the exit code carrying the verdict. Repeatable `--input <rel>=<file>` flags validate `<rel>` under section 8.4 and open each host file before touching the store, then stream each file into the store as a caller input binding, while a declared input that neither a dependency nor `--input` satisfies fails as a missing input and exits 3. Passing `--pin` on `run` pins the resulting manifest before exiting.
+The `--seed` argument is global. It may appear before or after the subcommand, and for the store commands the seed line prints after argument parsing and seed resolution succeed, before the command runs. A `SIM_SEED` value that is not an unsigned integer is a configuration error and exits 3. Help and version output exit 0. A run that produces a manifest prints the manifest digest on stdout even when tasks failed, with the failed tasks named on stderr and the exit code carrying the verdict. On `run`, repeatable `--input <rel>=<file>` flags validate `<rel>` under section 8.4 and open each host file before touching the store, then stream each file into the store as a caller input binding, while a declared input that neither a dependency nor `--input` satisfies fails as a missing input and exits 3. Passing `--pin` on `run` pins the resulting manifest before exiting.
 
 ### 12.2 Exit codes
 
