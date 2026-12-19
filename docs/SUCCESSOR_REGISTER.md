@@ -3910,3 +3910,68 @@ and standards passed on both, and
 the red teams' holds produced
 each widening and the charge
 above.
+
+## Perfection programme, sixth round: the seed line prints on every run
+
+The sixth round opens on the two
+findings the fifth left standing.
+This slice settles finding 4, and
+the direction was settled with
+it: the binary grows the
+unconditional seed printing the
+invariant states, and the
+contract is not restated down to
+fit the binary.
+
+Seed resolution now always yields
+a seed. The flag wins, the
+environment stands second, and
+with neither present the active
+seed is the default 0. Every
+store command prints its seed
+line on every run, as INV-CLI-3
+has always stated, and the
+completions exception stands
+untouched, because that command
+resolves no seed and touches no
+store. The change is confined to
+resolution and the print: no
+command's work changes, and an
+invalid environment value still
+fails before any printing, as
+the architecture document's
+ordering promises.
+
+A new test pins the unsupplied
+case. With no seed from either
+source, the trace names seed 0
+and is byte-identical to the
+trace at an explicit seed of 0
+from the flag and from the
+environment. It stands cited
+under INV-CLI-3 beside the
+reproducibility property, whose
+volume already covered the
+supplied cases.
+
+The red team proved two standing
+tests asserted the old stderr
+shape and failed against the
+repaired binary, and both are
+repaired in this slice: the cat
+test now expects the seed line
+and nothing else on stderr, and
+the events test now takes only
+the lines that open an event
+object, the same rule the SDK's
+own events parser already
+applies. The tutorial's sentence
+teaching the conditional
+behaviour is restated to the
+unconditional rule.
+
+Disposition: finding 4 stands
+closed. Finding 3, the unstated
+claims of the inspect and P1
+suites, is this round's second
+slice.
