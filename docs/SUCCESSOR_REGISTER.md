@@ -4281,3 +4281,69 @@ stand closed, with the INV-BND-3
 coverage item. Finding 1, the
 import function's second pass,
 is next.
+
+## Perfection programme, seventh round: the import commit pass checked
+
+Finding 1 is settled. The import
+function's second pass no longer
+trusts the file it re-reads: the
+verified summary now retains every
+blob record's digest in wire
+order, and the commit pass checks
+its re-read against that summary
+at each step. The header's digest,
+manifest length, and blob count
+must match. The re-read manifest
+bytes are hashed and their digest
+compared. Each blob record's
+digest must stand at its verified
+position before its content is
+committed under it. And trailing
+bytes after the last record are
+rejected before the manifest is
+written. The doc comment is
+restated to the guarantee the code
+now makes, including its caveat:
+a failure during the commit pass
+itself can leave already-committed
+blobs in place, every one of them
+verified, with the manifest
+written only after the last record
+matches. A test drives the commit
+pass against files changed after
+verification and convicts both a
+manifest byte flip and a record
+digest flip.
+
+Finding 4's cap half is settled.
+The 64 MiB manifest cap the
+streaming verifier enforced is
+now a shared constant, and the
+in-memory verifier rejects an
+over-cap manifest length with the
+same error kind and stage, ahead
+of decoding. Its precedence half
+stands accepted as recorded at
+the opening.
+
+The reviews strengthened two of
+the slice's own tests before it
+stood. The cap test as first
+written could not fail for the
+reason it named, since a short
+input with an over-cap length
+field draws the same error from
+the decoder's own truncation, so
+it gained a case whose manifest
+section is genuinely present over
+the cap. And the commit test
+gained the whole-record swap only
+the positional check can convict,
+with the good path now asserting
+the committed store holds the
+manifest and every blob.
+
+Disposition: findings 1 and 4
+stand closed. Finding 5, the
+SDK's error message shape, is
+next.
