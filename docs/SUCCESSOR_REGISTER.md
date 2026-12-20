@@ -4834,3 +4834,46 @@ are charged together as the
 first slice. Findings 2, 7, and
 8, the producer's session
 bookkeeping, are the second.
+
+## Perfection programme, ninth round: the host page renders honestly
+
+Findings 1, 3, 4, 5, and 6 are
+settled. A one-sided diff row
+now renders its absent status as
+the word absent, the JSON null
+standing unchanged behind it.
+The page gains one escape
+helper, ampersand first, and it
+stands at every sink the audit
+charged: the drop verifier's
+verdict line, file name, magic,
+and task ids, the validation
+panel's order and error, the
+canonical panels' forms and
+errors, the diff row's task id
+and artifact paths, and the
+task preview, whose entity-shaped
+bytes now stay literal. The
+flags value prints in the padded
+form in both VRB1 panels.
+
+The reviews stand as follows:
+the spec axis passes with no
+findings. The standards axis
+passes with one Nit and the red
+team passes with one Nit, both
+on the helper's quote escaping,
+and both are answered by the
+same repair in this slice: the
+helper no longer escapes the
+double quote, no charged sink
+being an attribute value, so
+safe inputs render byte for byte
+as they did, canonical JSON
+among them, while markup-shaped
+values stay escaped.
+
+Disposition: findings 1, 3, 4,
+5, and 6 stand closed. Findings
+2, 7, and 8, the producer's
+session bookkeeping, are next.
