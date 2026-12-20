@@ -160,6 +160,8 @@ jobs:
               ("install.ps1", r"-Version v([0-9][^\s]*)"),
               (".github/workflows/verify-published.yml", r'default: "([0-9.]+)"'),
               (".github/workflows/verify-published.yml", r"\|\| '([0-9.]+)'"),
+              ("docs/ARCHITECTURE.md", r"current through version ([0-9]+\.[0-9]+\.[0-9]+)(?![0-9]|\.[0-9])"),
+              ("docs/INVARIANTS.md", r"Current through version ([0-9]+\.[0-9]+\.[0-9]+)(?![0-9]|\.[0-9])"),
           ]
           for home, shape in literal_homes:
               found = re.findall(shape, pathlib.Path(home).read_text(encoding="utf-8"))
