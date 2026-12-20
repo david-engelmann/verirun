@@ -4745,7 +4745,7 @@ one-sided diff row's absent
 status renders as the literal
 word null. The JSON null is the
 honest value and matches the CLI
-diff shape; the defect is the
+diff shape. The defect is the
 page rendering an absence as a
 word. Through the page's own
 session the defect is latent,
