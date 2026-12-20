@@ -1013,6 +1013,11 @@ class VerirunSdkTests(unittest.TestCase):
             dst_verified = verirun.verify(run_res.manifest, cas=cas_dst)
             self.assertTrue(dst_verified.verified)
 
+            cas_plain = root / "cas-plain"
+            imported_plain = verirun.import_bundle(bundle_path, cas=cas_plain)
+            self.assertEqual(imported_plain.manifest, run_res.manifest)
+            self.assertFalse(imported_plain.pinned)
+
             bad_bundle = root / "tampered.vrb"
             raw = bytearray(bundle_path.read_bytes())
             raw[-1] ^= 0x01
@@ -1021,6 +1026,34 @@ class VerirunSdkTests(unittest.TestCase):
                 verirun.import_bundle(bad_bundle, cas=cas_bad)
             self.assertEqual(ctx.exception.exit_code, 2)
             self.assertFalse(cas_bad.exists())
+            with self.assertRaises(verirun.VerirunError) as ctx:
+                verirun.verify_bundle(bad_bundle)
+            self.assertEqual(ctx.exception.exit_code, 2)
+
+    def test_read_blob_failure_message_carries_no_seed_line(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cas = root / "cas"
+            seed = root / "seed.txt"
+            seed.write_text("payload\n", encoding="utf-8")
+            exe, args = _shell_copy_cmd("seed.txt", "copied.txt")
+            (
+                verirun.PipelineBuilder()
+                .add_task(
+                    task_id="copy",
+                    executable=exe,
+                    args=args,
+                    inputs=["seed.txt"],
+                    outputs=["copied.txt"],
+                )
+                .run(cas=cas, work=root / "work", inputs={"seed.txt": seed})
+            )
+            with self.assertRaises(verirun.VerirunError) as ctx:
+                verirun.read_blob("0" * 64, cas=cas)
+            self.assertEqual(ctx.exception.exit_code, 2)
+            message = str(ctx.exception)
+            self.assertTrue(message.startswith("error:"))
+            self.assertNotIn("seed:", message)
 
     def test_read_blob_artifact_logs_extract_and_diff_ignore_cache_status(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -1154,6 +1187,10 @@ class VerirunSdkTests(unittest.TestCase):
 
             att = verirun.attest(cold.manifest, cas=cas)
             self.assertEqual(att.format, "in-toto")
+            self.assertEqual(
+                att.builder_id,
+                "https://github.com/david-engelmann/verirun/attest/v1",
+            )
             self.assertEqual(att.subject_count, 3)
             self.assertIsNotNone(att.attestation)
             assert att.attestation is not None
@@ -1170,6 +1207,7 @@ class VerirunSdkTests(unittest.TestCase):
                 output=dsse_file,
             )
             self.assertEqual(dsse.format, "dsse")
+            self.assertEqual(dsse.builder_id, "https://example.org/py-sdk")
             self.assertEqual(dsse.output, str(dsse_file))
             envelope = json.loads(dsse_file.read_text(encoding="utf-8"))
             self.assertEqual(
@@ -1193,6 +1231,27 @@ class VerirunSdkTests(unittest.TestCase):
                 [t.disposition for t in exp_changed.tasks],
                 ["spec_or_input_changed", "upstream_changed"],
             )
+            self.assertEqual(exp_changed.removed_tasks, ())
+
+            prepare_only = (
+                verirun.PipelineBuilder()
+                .add_python_script(
+                    "prepare",
+                    """
+                    import json, pathlib
+                    data = json.loads(pathlib.Path("inputs/raw.json").read_text())
+                    pathlib.Path("outputs/doubled.json").write_text(
+                        json.dumps([x * 2 for x in data["values"]])
+                    )
+                    """,
+                    inputs=["raw.json"],
+                    outputs=["doubled.json"],
+                )
+            )
+            exp_removed = prepare_only.explain(
+                cas=cas, against=cold.manifest, inputs={"raw.json": seed}
+            )
+            self.assertEqual(exp_removed.removed_tasks, ("summarize",))
 
     def test_manual_infer_dependencies_wires_explicit_sh_tasks(self) -> None:
         exe, args = _shell_copy_cmd("a.txt", "b.txt")
