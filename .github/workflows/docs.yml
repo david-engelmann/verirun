@@ -44,8 +44,10 @@ jobs:
         run: which mdbook-mermaid || cargo install mdbook-mermaid --locked --version 0.14.1
       - name: Install wasm-pack
         run: command -v wasm-pack >/dev/null || cargo install wasm-pack --locked
+      - name: Test playground on the host target
+        run: cargo test --manifest-path playground/Cargo.toml --locked
       - name: Build WASM playground
-        run: wasm-pack build playground --target web --out-dir pkg --no-opt
+        run: wasm-pack build playground --target web --out-dir pkg --no-opt --locked
       - name: Stage public docs into book/src/docs
         run: bash book/sync-docs.sh
       - name: Build site and run dead-link check
