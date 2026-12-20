@@ -170,6 +170,7 @@ dave,94</textarea>
   } from "./pkg/verirun_playground.js";
 
   const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
   let session = null;
 
   for (const btn of document.querySelectorAll(".tab")) {
@@ -191,8 +192,8 @@ dave,94</textarea>
       ? `<span class="badge ok">EQUIVALENT (exit 0)</span>`
       : `<span class="badge warn">DIFFERENT (exit 1)</span>`;
     const rows = d.differences.map((row) => {
-      const arts = row.artifact_deltas.map((a) => `${a.path}: ${a.kind}${a.byte_delta == null ? "" : ` (${a.byte_delta >= 0 ? "+" : ""}${a.byte_delta}B)`}`).join("; ");
-      return `${row.task_id}: ${row.kind} [${row.first_status} -> ${row.second_status}]${row.exec_changed ? " exec_digest CHANGED" : ""}${arts ? " | " + arts : ""}`;
+      const arts = row.artifact_deltas.map((a) => `${esc(a.path)}: ${a.kind}${a.byte_delta == null ? "" : ` (${a.byte_delta >= 0 ? "+" : ""}${a.byte_delta}B)`}`).join("; ");
+      return `${esc(row.task_id)}: ${row.kind} [${row.first_status ?? "absent"} -> ${row.second_status ?? "absent"}]${row.exec_changed ? " exec_digest CHANGED" : ""}${arts ? " | " + arts : ""}`;
     }).join("<br>");
     el.innerHTML = `${badge}<br>first=${d.first.slice(0, 16)}.. second=${d.second.slice(0, 16)}..<br>${rows || "No task or artifact differences."}`;
   }
@@ -207,7 +208,7 @@ dave,94</textarea>
     let tbl = "<table><thead><tr><th>Task</th><th>Status</th><th>exec_digest</th><th>Artifact</th><th>Output Preview</th></tr></thead><tbody>";
     for (const t of res.tasks) {
       const b = t.status === "cached" ? "cached" : "ok";
-      tbl += `<tr><td>${t.task_id}</td><td><span class="badge ${b}">${t.status}</span></td><td>${t.exec_digest.slice(0, 14)}..</td><td>${t.artifact_path} (${t.artifact_bytes}B)</td><td>${t.preview.trim().replaceAll("<", "&lt;")}</td></tr>`;
+      tbl += `<tr><td>${t.task_id}</td><td><span class="badge ${b}">${t.status}</span></td><td>${t.exec_digest.slice(0, 14)}..</td><td>${t.artifact_path} (${t.artifact_bytes}B)</td><td>${esc(t.preview.trim())}</td></tr>`;
     }
     tbl += "</tbody></table>";
     $("dagTasksHost").innerHTML = tbl;
@@ -228,20 +229,20 @@ dave,94</textarea>
   function renderSpecValidation() {
     const r = JSON.parse(validate_spec_json($("specBox").value));
     if (r.ok) {
-      $("specVerdict").innerHTML = `<span class="badge ok">VALID (exit 0)</span> Kahn topological order: [${r.order.join(", ")}]`;
+      $("specVerdict").innerHTML = `<span class="badge ok">VALID (exit 0)</span> Kahn topological order: [${r.order.map(esc).join(", ")}]`;
     } else {
-      $("specVerdict").innerHTML = `<span class="badge err">REJECTED (exit 3)</span> ${r.error}`;
+      $("specVerdict").innerHTML = `<span class="badge err">REJECTED (exit 3)</span> ${esc(r.error)}`;
     }
   }
 
   function renderJcs() {
     const r = JSON.parse(inspect_canonical_json($("jsonA").value, $("jsonB").value));
     $("jcsOutA").innerHTML = r.ok_a
-      ? `<span class="badge ok">RFC 8785 OK</span><br>JCS: ${r.canonical_a}<br>SHA-256: ${r.digest_a}`
-      : `<span class="badge err">REJECTED (exit 3)</span><br>${r.error_a}`;
+      ? `<span class="badge ok">RFC 8785 OK</span><br>JCS: ${esc(r.canonical_a)}<br>SHA-256: ${r.digest_a}`
+      : `<span class="badge err">REJECTED (exit 3)</span><br>${esc(r.error_a)}`;
     $("jcsOutB").innerHTML = r.ok_b
-      ? `<span class="badge ok">RFC 8785 OK</span><br>JCS: ${r.canonical_b}<br>SHA-256: ${r.digest_b}`
-      : `<span class="badge err">REJECTED (exit 3)</span><br>${r.error_b}`;
+      ? `<span class="badge ok">RFC 8785 OK</span><br>JCS: ${esc(r.canonical_b)}<br>SHA-256: ${r.digest_b}`
+      : `<span class="badge err">REJECTED (exit 3)</span><br>${esc(r.error_b)}`;
     const v = $("jcsVerdict");
     if (!r.ok_a || !r.ok_b) {
       v.innerHTML = `<span class="badge err">PARSE ERROR (exit 3)</span> Strict RFC 8785 check refused invalid JSON input.`;
@@ -256,9 +257,9 @@ dave,94</textarea>
     const buf = new Uint8Array(await file.arrayBuffer());
     const r = JSON.parse(verify_vrb1_bytes(buf));
     const cls = r.verified ? "ok" : "err";
-    let html = `<span class="badge ${cls}">${r.verdict}</span><br>file=${file.name} (${r.wire_bytes}B) magic=${r.magic} v=${r.version} flags=0x${r.flags.toString(16)}`;
+    let html = `<span class="badge ${cls}">${esc(r.verdict)}</span><br>file=${esc(file.name)} (${r.wire_bytes}B) magic=${esc(r.magic)} v=${r.version} flags=0x${r.flags.toString(16).padStart(4, "0")}`;
     if (r.verified && r.tasks.length > 0) {
-      html += "<br>tasks: " + r.tasks.map((t) => `${t.task_id}(${t.status})`).join(", ");
+      html += "<br>tasks: " + r.tasks.map((t) => `${esc(t.task_id)}(${t.status})`).join(", ");
     }
     $("dropOut").innerHTML = html;
     $("dropSvgHost").innerHTML = r.svg || "";
