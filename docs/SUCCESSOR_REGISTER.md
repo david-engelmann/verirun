@@ -4075,3 +4075,147 @@ claim is repaired in the binary
 under the ruling, and the audit
 of its neighbours is on this
 record.
+
+## Perfection programme, seventh round: the wave audited
+
+The seventh round opens on the
+surface that landed outside this
+programme's earlier audits: the
+0.3.0 and 0.4.0 wave of bundles,
+hydration, the attest, explain,
+graph, and events commands, the
+Python SDK's newer wrappers, the
+book, and the performance record.
+Three read-only audit lanes swept
+bundles and the store, the SDK,
+and the prose. The owner verified
+the headline findings firsthand.
+No blockers and no majors stand.
+The wave's cryptography and its
+CLI shapes are sound. What the
+audit found is a tail of claims,
+citations, and coverage that the
+wave outran, charged below.
+
+Finding 1. The store's import
+function documents that a failed
+verification commits zero objects.
+Its first pass does verify the
+whole bundle before any write,
+and every blob it commits is
+verified against its own digest,
+but the second pass commits
+incrementally and re-checks only
+the manifest digest and length
+against the verified summary. A
+failure midway leaves the earlier
+blobs committed, and the comment's
+absolute wording overclaims the
+isolation the code provides. The
+CLI-level claim holds, since the
+command verifies before opening
+the store at all. Charged: the
+second pass gains its cross-checks
+against the verified summary, and
+the comment is restated to the
+guarantee the code then makes.
+
+Finding 2. The bundle format's
+strictness is stated more fully
+than it is tested. INV-BND-2 names
+out-of-order and duplicate blob
+digests among its rejections, and
+both verifiers do reject them, but
+no test builds either case on
+either verifier, the test the
+matrix cites for the claim carries
+order in its name and not in its
+body, and the streaming verifier
+that verify-bundle and import
+actually run has no tests of its
+own. Charged: order and duplicate
+cases on both verifiers, and a
+test module for the streaming
+verifier.
+
+Finding 3. The diff flag
+--ignore-cache-status is a shipped,
+tested behaviour with no invariant.
+INV-CLI-4 states the diff contract
+without it, and the matrix does not
+cite its test. The behaviour itself
+is narrow and sound: only succeeded
+and cached equate, in both
+directions, and only under the
+flag. Charged on the sixth round's
+pattern: the statement gains the
+flag's semantics and the row its
+citation.
+
+Finding 4. The two bundle verifiers
+diverge in two corners. The
+streaming verifier caps the
+manifest at 64 MiB and the
+in-memory verifier does not, so
+verdict parity fails for an
+oversized manifest on the library
+path. And on a bundle corrupt in
+two ways the two verifiers surface
+different error kinds, though both
+reject. Charged: the cap aligns.
+The precedence divergence is
+accepted with its reason recorded:
+INV-BND-2 claims rejection, not
+precedence, and both verifiers
+reject.
+
+Finding 5. The SDK's byte-reading
+wrappers build their error message
+from the whole of stderr, so since
+the sixth round made the seed line
+unconditional, a failed cat now
+raises with the seed line prefixed
+to the error. The exit code and
+kind are unaffected. The message
+surface of read_blob and
+read_artifact drifted as a side
+effect, unpinned by any test.
+Charged: the message restores its
+earlier shape and a test pins it.
+The SDK audit's remaining items
+are coverage: removed_tasks,
+the attest builder id, the
+unpinned import default, and the
+fault suite's absence from the
+wave commands. Charged with it.
+
+Finding 6. The prose record has
+three repairs of its own. The
+README's scope table cites
+INV-CLI-1..5 where the catalog
+now runs to INV-CLI-10. The
+hosted throughput figures carry
+no provenance in either document
+that prints them, while the
+README twice promises exact
+runner and commit provenance in
+docs/PERFORMANCE.md. The figures
+themselves are honestly framed
+and consistent, and this seat's
+records hold the runs they came
+from. And a residue of wording:
+the CAS family cited two ways,
+the retired streaming verb still
+attached to cat in four places,
+two task statuses spelled in a
+case the program never prints,
+and a workflow job named for a
+benchmark framework the benches
+do not use. Charged together.
+
+Disposition: the seventh round
+stands open on these six
+findings. Its slices land in the
+order charged, each through the
+three reviews, and the round
+reports at its checkpoint.
