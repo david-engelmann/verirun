@@ -18,6 +18,13 @@ wasm-opt = false
 [workspace]
 members = ["."]
 
+[lints.rust]
+missing_docs = "deny"
+
 [lints.clippy]
 all = "deny"
 pedantic = "deny"
+nursery = "deny"
+todo = "deny"
+unimplemented = "deny"
+allow_attributes_without_reason = "deny"

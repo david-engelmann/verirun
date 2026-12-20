@@ -206,6 +206,10 @@ fn build_merkle_levels(leaves: &[Digest]) -> Vec<Vec<Digest>> {
     levels
 }
 
+#[expect(
+    clippy::suboptimal_flops,
+    reason = "the layout keeps its plain two-step rounding so the rendered coordinates stay as they are, the fused form rounding once instead of twice"
+)]
 fn merkle_node_coord(rows: usize, lvl_idx: usize, node_idx: usize, count: usize) -> (f64, f64) {
     let svg_w = 880.0_f64;
     let row_h = 68.0_f64;
@@ -324,6 +328,10 @@ fn render_merkle_svg(tasks: &[TaskRecord], tamper_leaf: Option<usize>) -> String
     svg
 }
 
+#[expect(
+    clippy::suboptimal_flops,
+    reason = "the layout keeps its plain two-step rounding so the rendered coordinates stay as they are, the fused form rounding once instead of twice"
+)]
 fn render_dag_svg(tasks: &[TaskRecord]) -> String {
     let svg_w = 880.0_f64;
     let svg_h = 122.0_f64;
@@ -513,7 +521,7 @@ fn run_task_summarize(scores_json: &[u8]) -> Vec<u8> {
     format!("passed_candidates={passed_count}\n").into_bytes()
 }
 
-fn difference_label(diff: TaskDifference) -> &'static str {
+const fn difference_label(diff: TaskDifference) -> &'static str {
     match diff {
         TaskDifference::OnlyInFirst => "only_in_first",
         TaskDifference::OnlyInSecond => "only_in_second",
@@ -621,6 +629,10 @@ impl DagSession {
     /// Create an empty virtual CAS + `by-exec` session.
     #[must_use]
     #[wasm_bindgen(constructor)]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "wasm_bindgen accepts only non-const functions"
+    )]
     pub fn new() -> Self {
         Self {
             by_exec: BTreeMap::new(),
