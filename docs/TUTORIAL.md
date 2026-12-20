@@ -88,7 +88,7 @@ task greet: changed (status)
 
 ## Inspect outputs, extract artifacts, and share `.vrb` proof bundles
 
-Verify and stream an artifact directly from the CAS (`verirun cat`), read verified task logs (`verirun logs`), materialize all outputs into a folder (`verirun extract`), or package the run into a single self-contained `"VRB1"` bundle (`verirun export` / `verirun verify-bundle`):
+Verify an artifact and write it directly from the CAS (`verirun cat`), read verified task logs (`verirun logs`), materialize all outputs into a folder (`verirun extract`), or package the run into a single self-contained `"VRB1"` bundle (`verirun export` / `verirun verify-bundle`):
 
 ```sh
 verirun cat   --cas cas e63fe409816ad93c944a2043c6c0dba09adf4686ceaf2a1e230c84096223f84a --task greet --artifact greeting.txt

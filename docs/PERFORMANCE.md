@@ -14,7 +14,7 @@ cargo bench --workspace --locked -- --test
 
 ## Hosted Linux Runner Baselines
 
-Previously recorded on hosted GitHub Actions Ubuntu Linux runners (documented in the root `README.md`):
+Previously recorded on hosted GitHub Actions Ubuntu Linux runners (documented in the root `README.md`). Provenance: GitHub Actions runs `45612720915` and `45613022911`, the recorded hosted benchmark runs behind these figures.
 
 | Workload | Benchmark | Throughput |
 | --- | --- | --- |
