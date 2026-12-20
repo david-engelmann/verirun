@@ -4654,3 +4654,66 @@ Disposition: findings 1 and 2
 stand closed. Findings 3 to 6,
 the playground and examples
 slice, are next.
+
+## Perfection programme, eighth round: the playground gains its gates
+
+Findings 3 to 6 are settled,
+and the round closes. The docs
+workflow now runs the
+playground's tests on the host
+target before the wasm build,
+the same command, manifest, and
+lock the local proof runs, and
+the build consumes the committed
+lock in the workflow and in the
+book alike. The playground's
+lint tables equal the
+workspace's. Under the widened
+set the crate's first clippy
+pass convicted seven items: one
+function is now const, the
+session constructor carries a
+reasoned allow where wasm_bindgen
+accepts only non-const
+functions, and the diagram
+layout's five multiply-and-add
+sites carry an expect attribute
+each on the two layout
+functions, in the file's own
+idiom, the layout keeping its
+plain two-step rounding so the
+rendered coordinates stay as
+they are. The examples README
+counts its five scripts, and
+the host page renders an absent
+byte delta as the kind alone,
+present deltas exactly as
+before.
+
+The reviews stand as follows:
+the spec and standards axes
+pass with no findings. The red
+team passes with one Nit,
+repaired here: the layout allow
+first stood at crate scope with
+a reason claiming more than the
+semantics carry, and it now
+stands on the two layout
+functions with the exact reason.
+The red team also records an
+observation outside this
+round's charge: the host page
+renders a one-sided row's
+absent status as the literal
+word null, three lines from the
+delta repair. It stands named
+here for the next round's
+charge, unchanged in this one.
+
+Disposition: findings 3 to 6
+stand closed, and with them the
+eighth round. Its two slices
+settled all six findings, with
+three items accepted at the
+opening for their stated
+reasons.

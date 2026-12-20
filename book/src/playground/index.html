@@ -191,7 +191,7 @@ dave,94</textarea>
       ? `<span class="badge ok">EQUIVALENT (exit 0)</span>`
       : `<span class="badge warn">DIFFERENT (exit 1)</span>`;
     const rows = d.differences.map((row) => {
-      const arts = row.artifact_deltas.map((a) => `${a.path}: ${a.kind} (${a.byte_delta >= 0 ? "+" : ""}${a.byte_delta}B)`).join("; ");
+      const arts = row.artifact_deltas.map((a) => `${a.path}: ${a.kind}${a.byte_delta == null ? "" : ` (${a.byte_delta >= 0 ? "+" : ""}${a.byte_delta}B)`}`).join("; ");
       return `${row.task_id}: ${row.kind} [${row.first_status} -> ${row.second_status}]${row.exec_changed ? " exec_digest CHANGED" : ""}${arts ? " | " + arts : ""}`;
     }).join("<br>");
     el.innerHTML = `${badge}<br>first=${d.first.slice(0, 16)}.. second=${d.second.slice(0, 16)}..<br>${rows || "No task or artifact differences."}`;

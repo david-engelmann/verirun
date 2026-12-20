@@ -19,7 +19,7 @@ Drive `verirun-core` directly in your browser via WebAssembly compiled from Rust
 ## Building Locally
 
 ```sh
-wasm-pack build playground --target web --out-dir pkg --no-opt
+wasm-pack build playground --target web --out-dir pkg --no-opt --locked
 bash book/sync-docs.sh
 mdbook serve book
 ```

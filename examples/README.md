@@ -66,7 +66,7 @@ Captured output:
       diff A vs B:         {"differences":[],"equivalent":true,"first":"423f867f88c0d32cb9c5add81f60ae579b7c93186c249f66469a4fb397b4a0ee","second":"423f867f88c0d32cb9c5add81f60ae579b7c93186c249f66469a4fb397b4a0ee"}
 ```
 
-Or run all four together alongside the crate-level Rust examples via `Makefile`:
+Or run all five together alongside the crate-level Rust examples via `Makefile`:
 
 ```sh
 make examples
