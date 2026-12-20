@@ -32,6 +32,11 @@ pub const BUNDLE_VERSION: u16 = 1;
 /// Fixed header size in bytes (`4 + 2 + 2 + 32 + 8 + 8`).
 pub const BUNDLE_HEADER_BYTES: usize = 56;
 
+/// Largest manifest a verifier accepts, in bytes. Every
+/// verifier enforces the same cap, so a bundle too large for
+/// one is too large for all (`INV-BND-4`).
+pub const MAX_MANIFEST_BYTES: u64 = 64 * 1024 * 1024;
+
 /// Error returned while decoding or verifying a `VRB1` bundle.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BundleError {
@@ -390,6 +395,18 @@ pub fn verify_bundle_bytes(
     input: &[u8],
     factory: &dyn HasherFactory,
 ) -> Result<VerifiedBundle, BundleError> {
+    if input.len() >= BUNDLE_HEADER_BYTES {
+        let mut raw_len = [0_u8; 8];
+        raw_len.copy_from_slice(&input[BUNDLE_HEADER_BYTES - 16..BUNDLE_HEADER_BYTES - 8]);
+        let manifest_len = u64::from_le_bytes(raw_len);
+        if manifest_len > MAX_MANIFEST_BYTES {
+            return Err(BundleError::Truncated {
+                stage: "manifest bytes",
+                expected: usize::try_from(manifest_len).unwrap_or(usize::MAX),
+                actual: input.len() - BUNDLE_HEADER_BYTES,
+            });
+        }
+    }
     let decoded = decode_bundle(input)?;
 
     let actual_manifest_digest = hash_bytes(factory, DomainTag::Blob, &decoded.manifest_bytes);
@@ -651,6 +668,41 @@ mod tests {
         assert!(matches!(
             verify_bundle_bytes(&with_duplicate, &f),
             Err(BundleError::DuplicateBlob { .. })
+        ));
+    }
+
+    #[test]
+    fn verify_rejects_a_manifest_over_the_cap() {
+        let f = TeachingFactory;
+        let (_, _, _, mut oversized) = sample_bundle();
+        let len_field = BUNDLE_HEADER_BYTES - 16..BUNDLE_HEADER_BYTES - 8;
+        oversized[len_field].copy_from_slice(&(MAX_MANIFEST_BYTES + 1).to_le_bytes());
+        assert!(matches!(
+            verify_bundle_bytes(&oversized, &f),
+            Err(BundleError::Truncated {
+                stage: "manifest bytes",
+                ..
+            })
+        ));
+
+        // A manifest section genuinely present over the cap: without
+        // the cap this input decodes and fails on the manifest
+        // digest instead, so this case pins the cap itself.
+        let over_cap = usize::try_from(MAX_MANIFEST_BYTES + 1).expect("cap fits usize");
+        let mut full = Vec::with_capacity(BUNDLE_HEADER_BYTES + over_cap);
+        full.extend_from_slice(&BUNDLE_MAGIC);
+        full.extend_from_slice(&BUNDLE_VERSION.to_le_bytes());
+        full.extend_from_slice(&0_u16.to_le_bytes());
+        full.extend_from_slice(&[0_u8; 32]);
+        full.extend_from_slice(&(MAX_MANIFEST_BYTES + 1).to_le_bytes());
+        full.extend_from_slice(&0_u64.to_le_bytes());
+        full.resize(BUNDLE_HEADER_BYTES + over_cap, 0);
+        assert!(matches!(
+            verify_bundle_bytes(&full, &f),
+            Err(BundleError::Truncated {
+                stage: "manifest bytes",
+                ..
+            })
         ));
     }
 
