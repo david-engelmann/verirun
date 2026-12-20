@@ -1258,6 +1258,21 @@ def _probe_version(exe: Path) -> str | None:
     return None
 
 
+def _strip_seed_line(text: str) -> str:
+    """Drop the binary's leading ``seed: N`` report line, if present.
+
+    Since the seed line became unconditional, a failed command's
+    stderr opens with it; it is a run report, not part of the
+    error that follows, so error messages built from stderr must
+    not carry it.
+    """
+    stripped = text.strip()
+    first, _, rest = stripped.partition("\n")
+    if first.startswith("seed: ") and first[6:].isdigit():
+        return rest.strip()
+    return stripped
+
+
 def _invoke_bytes(
     args: Sequence[str],
     *,
@@ -1276,9 +1291,9 @@ def _invoke_bytes(
             exit_code=3,
         ) from None
     if proc.returncode != 0:
-        stderr_text = proc.stderr.decode("utf-8", errors="replace").strip()
+        stderr_text = proc.stderr.decode("utf-8", errors="replace")
         raise VerirunError(
-            stderr_text or "verirun failed",
+            _strip_seed_line(stderr_text) or "verirun failed",
             exit_code=proc.returncode,
         )
     return proc.stdout
@@ -1308,7 +1323,7 @@ def _invoke_json_with_stderr(
                 kind=payload.get("kind"),
                 payload=payload,
             )
-        message = stderr_text.strip() or stdout or "verirun failed"
+        message = _strip_seed_line(stderr_text) or stdout or "verirun failed"
         probed = _probe_version(exe)
         if probed is not None:
             message = f"{message} (binary version {probed}, SDK version {__version__})"
