@@ -4219,3 +4219,65 @@ findings. Its slices land in the
 order charged, each through the
 three reviews, and the round
 reports at its checkpoint.
+
+## Perfection programme, seventh round: strictness tested, the diff flag stated
+
+Finding 2 is settled. The bundle
+format's order and duplicate
+rejections now have live tests on
+every verifier that carries them:
+the core decoder and its in-memory
+verifier reject reversed and
+duplicated record framings built
+by an explicit-order encoder, and
+the streaming verifier behind
+verify-bundle and import has its
+first test module, exercised
+against a production-hasher bundle
+whose valid form verifies. The
+matrix row for INV-BND-2 cites
+both, and the statement now names
+the streaming verifier in the
+rejecting subject it always
+belonged to.
+
+Finding 3 is settled on the sixth
+round's pattern. INV-CLI-4 states
+the --ignore-cache-status rule:
+a status difference between
+succeeded and cached, in either
+direction, does not by itself make
+two runs differ, and every other
+compared field still decides. Its
+row cites the flag's test beside
+the standing diff citations.
+
+The existing-tree half of
+INV-BND-3 is tested as well: a
+tampered import against a store
+already holding the bundle's tree
+exits 2 and leaves that tree
+byte-for-byte unchanged, snapshot
+compared over every file and its
+contents.
+
+Three review nits stand recorded:
+the snapshot helper does not see
+empty directories or metadata, a
+class the verify-before-open path
+makes unreachable here. The store
+test's explicit-order encoder can
+drift from the wire format it
+mirrors, the cost of testing a
+streaming verifier across the
+crate boundary. And the core pair
+of assertions observes one check
+through two public entry points,
+which is the surface the invariant
+names.
+
+Disposition: findings 2 and 3
+stand closed, with the INV-BND-3
+coverage item. Finding 1, the
+import function's second pass,
+is next.
