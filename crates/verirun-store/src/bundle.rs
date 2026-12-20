@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use verirun_core::bundle::{
-    BUNDLE_HEADER_BYTES, BUNDLE_MAGIC, BUNDLE_VERSION, BundleError, VerifiedBundle,
-    manifest_blob_references, verify_bundle_bytes,
+    BUNDLE_HEADER_BYTES, BUNDLE_MAGIC, BUNDLE_VERSION, BundleError, MAX_MANIFEST_BYTES,
+    VerifiedBundle, manifest_blob_references, verify_bundle_bytes,
 };
 use verirun_core::canonical;
 use verirun_core::cas::STREAM_BUFFER_BYTES;
@@ -28,7 +28,6 @@ mod verirun_store_error {
 }
 
 static EXPORT_TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
-const MAX_MANIFEST_BYTES: u64 = 64 * 1024 * 1024;
 
 /// Summary returned after exporting a manifest and its blob closure to a `"VRB1"` bundle.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,6 +53,11 @@ pub struct VerifiedBundleSummary {
     pub manifest: Manifest,
     /// Number of distinct blobs carried and verified inside the bundle.
     pub blob_count: usize,
+    /// Every blob record's digest in wire order, as verified.
+    /// The commit pass of an import checks its re-read against
+    /// this list before writing anything under a digest the
+    /// summary did not verify.
+    pub blob_digests: Vec<Digest>,
 }
 
 /// Summary returned after verifying and importing a `"VRB1"` bundle into a CAS store.
@@ -564,14 +568,21 @@ fn stream_hash_blob_entry(
     Ok(hasher.finalize())
 }
 
+struct StreamVerifiedRecords {
+    digests: Vec<Digest>,
+    sizes: BTreeMap<Digest, u64>,
+    first_extraneous: Option<Digest>,
+}
+
 fn stream_verify_blob_records(
     reader: &mut BufReader<File>,
     bundle_path: &Path,
     blob_count: u64,
     ref_map: &BTreeMap<Digest, (&str, &str)>,
     buffer: &mut [u8],
-) -> Result<(BTreeMap<Digest, u64>, Option<Digest>), StoreBundleError> {
+) -> Result<StreamVerifiedRecords, StoreBundleError> {
     let mut prev_digest: Option<Digest> = None;
+    let mut record_digests: Vec<Digest> = Vec::new();
     let mut verified_sizes: BTreeMap<Digest, u64> = BTreeMap::new();
     let mut first_extraneous: Option<Digest> = None;
 
@@ -579,6 +590,7 @@ fn stream_verify_blob_records(
         let mut raw_digest = [0_u8; 32];
         read_exact_or_truncated(reader, bundle_path, &mut raw_digest, "blob digest")?;
         let digest = Digest::from_bytes(raw_digest);
+        record_digests.push(digest);
         if let Some(prev) = prev_digest {
             if digest == prev {
                 return Err(BundleError::DuplicateBlob { digest }.into());
@@ -612,7 +624,11 @@ fn stream_verify_blob_records(
         prev_digest = Some(digest);
     }
 
-    Ok((verified_sizes, first_extraneous))
+    Ok(StreamVerifiedRecords {
+        digests: record_digests,
+        sizes: verified_sizes,
+        first_extraneous,
+    })
 }
 
 /// Stream and cryptographically verify a `"VRB1"` bundle file in `64 KiB`
@@ -673,7 +689,7 @@ pub fn verify_bundle_summary(
         .map(|(digest, task_id, path)| (*digest, (task_id.as_str(), path.as_str())))
         .collect();
     let mut buffer = vec![0_u8; STREAM_BUFFER_BYTES];
-    let (verified_sizes, first_extraneous) = stream_verify_blob_records(
+    let records = stream_verify_blob_records(
         &mut reader,
         bundle_path,
         header.blob_count,
@@ -687,7 +703,7 @@ pub fn verify_bundle_summary(
     }
 
     for (digest, task_id, path) in &references {
-        if !verified_sizes.contains_key(digest) {
+        if !records.sizes.contains_key(digest) {
             return Err(VerifyError::BlobMissing {
                 digest: *digest,
                 task_id: task_id.clone(),
@@ -697,9 +713,9 @@ pub fn verify_bundle_summary(
         }
     }
 
-    verify_artifact_lengths(&manifest, &verified_sizes)?;
+    verify_artifact_lengths(&manifest, &records.sizes)?;
 
-    if let Some(digest) = first_extraneous {
+    if let Some(digest) = records.first_extraneous {
         return Err(BundleError::ExtraneousBlob { digest }.into());
     }
 
@@ -707,7 +723,8 @@ pub fn verify_bundle_summary(
         manifest_digest: header.manifest_digest,
         manifest_bytes,
         manifest,
-        blob_count: verified_sizes.len(),
+        blob_count: records.sizes.len(),
+        blob_digests: records.digests,
     })
 }
 
@@ -730,7 +747,17 @@ pub fn verify_bundle(bundle_path: &Path) -> Result<VerifiedBundle, StoreBundleEr
 /// Verify a `"VRB1"` bundle in streaming fashion before writing its manifest, blobs,
 /// and `by-exec/` cache entries into `cas`.
 ///
-/// If verification fails, zero objects are committed to `cas`.
+/// Verification completes in full before any object is
+/// committed. The commit pass then re-reads the bundle against
+/// the verified summary (the header, the manifest bytes, and
+/// every blob record's digest in wire order) and commits each
+/// blob only after its content verifies under its digest, so a
+/// bundle file changed between the two passes is rejected
+/// rather than imported. A failure during the commit pass
+/// itself, such as an I/O error, can leave already-committed
+/// blobs in place; every committed blob is verified, and the
+/// manifest is written only after the last blob record
+/// matches the summary.
 ///
 /// # Errors
 ///
@@ -741,7 +768,15 @@ pub fn import_bundle(
     pin: bool,
 ) -> Result<ImportOutcome, StoreBundleError> {
     let summary = verify_bundle_summary(bundle_path)?;
+    commit_verified_bundle(bundle_path, cas, &summary, pin)
+}
 
+fn commit_verified_bundle(
+    bundle_path: &Path,
+    cas: &Cas,
+    summary: &VerifiedBundleSummary,
+    pin: bool,
+) -> Result<ImportOutcome, StoreBundleError> {
     let file = File::open(bundle_path).map_err(|source| StoreBundleError::Io {
         path: bundle_path.to_path_buf(),
         source,
@@ -750,6 +785,7 @@ pub fn import_bundle(
     let header = read_bundle_header(&mut reader, bundle_path)?;
     if header.manifest_digest != summary.manifest_digest
         || header.manifest_len != summary.manifest_bytes.len() as u64
+        || header.blob_count != summary.blob_digests.len() as u64
     {
         return Err(BundleError::Truncated {
             stage: "manifest bytes",
@@ -758,13 +794,21 @@ pub fn import_bundle(
         }
         .into());
     }
-    let mut discard_manifest = vec![0_u8; summary.manifest_bytes.len()];
+    let mut reread_manifest = vec![0_u8; summary.manifest_bytes.len()];
     read_exact_or_truncated(
         &mut reader,
         bundle_path,
-        &mut discard_manifest,
+        &mut reread_manifest,
         "manifest bytes",
     )?;
+    let reread_digest = hash_bytes(&Sha256Factory, DomainTag::Blob, &reread_manifest);
+    if reread_digest != summary.manifest_digest {
+        return Err(VerifyError::ManifestDigestMismatch {
+            expected: summary.manifest_digest,
+            actual: reread_digest,
+        }
+        .into());
+    }
 
     let references = manifest_blob_references(&summary.manifest);
     let ref_map: BTreeMap<Digest, (&str, &str)> = references
@@ -772,10 +816,20 @@ pub fn import_bundle(
         .map(|(digest, task_id, path)| (*digest, (task_id.as_str(), path.as_str())))
         .collect();
 
-    for _ in 0..header.blob_count {
+    for expected_digest in &summary.blob_digests {
         let mut raw_digest = [0_u8; 32];
         read_exact_or_truncated(&mut reader, bundle_path, &mut raw_digest, "blob digest")?;
         let digest = Digest::from_bytes(raw_digest);
+        if digest != *expected_digest {
+            let (task_id, path) = ref_map.get(expected_digest).copied().unwrap_or(("", ""));
+            return Err(VerifyError::BlobMismatch {
+                expected: *expected_digest,
+                actual: digest,
+                task_id: task_id.to_string(),
+                path: path.to_string(),
+            }
+            .into());
+        }
 
         let mut raw_len = [0_u8; 8];
         read_exact_or_truncated(&mut reader, bundle_path, &mut raw_len, "blob length")?;
@@ -804,6 +858,12 @@ pub fn import_bundle(
             }
             .into());
         }
+    }
+
+    let mut buffer = vec![0_u8; STREAM_BUFFER_BYTES];
+    let trailing = count_trailing_bytes(&mut reader, bundle_path, &mut buffer)?;
+    if trailing > 0 {
+        return Err(BundleError::TrailingBytes { count: trailing }.into());
     }
 
     cas.put_bytes(&summary.manifest_bytes)?;
@@ -847,4 +907,158 @@ fn hydrate_by_exec_entries(cas: &Cas, manifest: &Manifest) -> Result<(), StoreBu
         cas.write_by_exec_entry(&cache_record.exec_digest, &bytes)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{commit_verified_bundle, export_bundle, verify_bundle_summary};
+    use crate::cas_fs::Cas;
+    use crate::sha256::Sha256Factory;
+    use std::fs;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicU64, Ordering};
+    use verirun_core::bundle::BUNDLE_HEADER_BYTES;
+    use verirun_core::digest::{DomainTag, TaskStatus, hash_bytes};
+    use verirun_core::manifest::{ArtifactRecord, Manifest, TaskRecord};
+
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    fn fresh_dir(tag: &str) -> PathBuf {
+        let n = COUNTER.fetch_add(1, Ordering::SeqCst);
+        let dir = std::env::temp_dir().join(format!(
+            "verirun-bundle-commit-{tag}-{}-{n}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).expect("create temp dir");
+        dir
+    }
+
+    /// Builds a real bundle in a fresh directory and returns the
+    /// directory, the bundle path, its verified summary, and the
+    /// bundle's bytes.
+    fn verified_fixture(tag: &str) -> (PathBuf, PathBuf, super::VerifiedBundleSummary, Vec<u8>) {
+        let root = fresh_dir(tag);
+        let src = Cas::open(root.join("src")).expect("open source cas");
+        let factory = Sha256Factory;
+        let artifact_bytes = b"bundle commit fixture\n".to_vec();
+        let artifact_digest = hash_bytes(&factory, DomainTag::Blob, &artifact_bytes);
+        let empty_digest = hash_bytes(&factory, DomainTag::Blob, &[]);
+        let exec_digest = hash_bytes(&factory, DomainTag::Exec, b"fixture exec");
+        let record = TaskRecord::new(
+            "a".to_string(),
+            exec_digest,
+            TaskStatus::Succeeded,
+            Some(0),
+            empty_digest,
+            empty_digest,
+            vec![ArtifactRecord {
+                path: "out.txt".to_string(),
+                digest: artifact_digest,
+                bytes: artifact_bytes.len() as u64,
+                executable: false,
+            }],
+        );
+        let manifest = Manifest::build(&factory, vec![record]);
+        let manifest_bytes = manifest.canonical_bytes().expect("encode manifest");
+        let manifest_digest = hash_bytes(&factory, DomainTag::Blob, &manifest_bytes);
+        src.put_bytes(&artifact_bytes).expect("put artifact");
+        src.put_bytes(&[]).expect("put empty blob");
+        src.put_bytes(&manifest_bytes).expect("put manifest");
+        let bundle_path = root.join("fixture.vrb");
+        export_bundle(&src, &manifest_digest, &bundle_path).expect("export bundle");
+        let summary = verify_bundle_summary(&bundle_path).expect("verify bundle");
+        let good_bytes = fs::read(&bundle_path).expect("read bundle");
+        (root, bundle_path, summary, good_bytes)
+    }
+
+    #[test]
+    fn commit_pass_rejects_a_bundle_changed_after_verification() {
+        let (root, bundle_path, summary, good_bytes) = verified_fixture("diverge");
+
+        let dst = Cas::open(root.join("dst")).expect("open destination cas");
+        commit_verified_bundle(&bundle_path, &dst, &summary, false)
+            .expect("commit of the verified file succeeds");
+        assert!(
+            dst.contains(&summary.manifest_digest),
+            "the committed store holds the verified manifest"
+        );
+        for digest in &summary.blob_digests {
+            assert!(dst.contains(digest), "the committed store holds every blob");
+        }
+
+        let mut manifest_flip = good_bytes.clone();
+        manifest_flip[BUNDLE_HEADER_BYTES] ^= 0x01;
+        let flip_path = root.join("manifest-flip.vrb");
+        fs::write(&flip_path, &manifest_flip).expect("write flipped bundle");
+        let dst2 = Cas::open(root.join("dst2")).expect("open second destination");
+        assert!(matches!(
+            commit_verified_bundle(&flip_path, &dst2, &summary, false),
+            Err(super::StoreBundleError::Bundle {
+                source: verirun_core::bundle::BundleError::Verify {
+                    source: verirun_core::error::VerifyError::ManifestDigestMismatch { .. },
+                },
+            })
+        ));
+
+        let mut record_flip = good_bytes;
+        let records_start = BUNDLE_HEADER_BYTES + summary.manifest_bytes.len();
+        record_flip[records_start] ^= 0x01;
+        let record_path = root.join("record-flip.vrb");
+        fs::write(&record_path, &record_flip).expect("write record-flipped bundle");
+        let dst3 = Cas::open(root.join("dst3")).expect("open third destination");
+        match commit_verified_bundle(&record_path, &dst3, &summary, false) {
+            Err(super::StoreBundleError::Bundle {
+                source:
+                    verirun_core::bundle::BundleError::Verify {
+                        source: verirun_core::error::VerifyError::BlobMismatch { expected, .. },
+                    },
+            }) => assert_eq!(expected, summary.blob_digests[0]),
+            other => panic!("record flip must fail at the positional check, got {other:?}"),
+        }
+
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn commit_pass_rejects_a_whole_record_swap() {
+        let (root, _, summary, good_bytes) = verified_fixture("swap");
+        let records_start = BUNDLE_HEADER_BYTES + summary.manifest_bytes.len();
+
+        // A whole-record swap is self-consistent under each record's
+        // own digest, so only the positional check can convict it.
+        let first_len = usize::try_from(u64::from_le_bytes(
+            good_bytes[records_start + 32..records_start + 40]
+                .try_into()
+                .expect("length field"),
+        ))
+        .expect("first record length fits usize");
+        let first_end = records_start + 40 + first_len;
+        let second_len = usize::try_from(u64::from_le_bytes(
+            good_bytes[first_end + 32..first_end + 40]
+                .try_into()
+                .expect("length field"),
+        ))
+        .expect("second record length fits usize");
+        let second_end = first_end + 40 + second_len;
+        let mut swapped = Vec::with_capacity(good_bytes.len());
+        swapped.extend_from_slice(&good_bytes[..records_start]);
+        swapped.extend_from_slice(&good_bytes[first_end..second_end]);
+        swapped.extend_from_slice(&good_bytes[records_start..first_end]);
+        swapped.extend_from_slice(&good_bytes[second_end..]);
+        let swap_path = root.join("record-swap.vrb");
+        fs::write(&swap_path, &swapped).expect("write record-swapped bundle");
+        let dst = Cas::open(root.join("dst")).expect("open swap destination");
+        match commit_verified_bundle(&swap_path, &dst, &summary, false) {
+            Err(super::StoreBundleError::Bundle {
+                source:
+                    verirun_core::bundle::BundleError::Verify {
+                        source: verirun_core::error::VerifyError::BlobMismatch { expected, .. },
+                    },
+            }) => assert_eq!(expected, summary.blob_digests[0]),
+            other => panic!("record swap must fail at the positional check, got {other:?}"),
+        }
+
+        let _ = fs::remove_dir_all(&root);
+    }
 }
