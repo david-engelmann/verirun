@@ -599,6 +599,61 @@ mod tests {
         ));
     }
 
+    /// Encodes a bundle from an explicit record order, so tests
+    /// can build the framings `encode_bundle`'s `BTreeMap` order
+    /// cannot produce.
+    fn encode_records(
+        manifest_digest: &Digest,
+        manifest_bytes: &[u8],
+        records: &[(Digest, Vec<u8>)],
+    ) -> Vec<u8> {
+        let mut out = Vec::new();
+        out.extend_from_slice(&BUNDLE_MAGIC);
+        out.extend_from_slice(&BUNDLE_VERSION.to_le_bytes());
+        out.extend_from_slice(&0_u16.to_le_bytes());
+        out.extend_from_slice(manifest_digest.as_bytes());
+        out.extend_from_slice(&(manifest_bytes.len() as u64).to_le_bytes());
+        out.extend_from_slice(&(records.len() as u64).to_le_bytes());
+        out.extend_from_slice(manifest_bytes);
+        for (digest, bytes) in records {
+            out.extend_from_slice(digest.as_bytes());
+            out.extend_from_slice(&(bytes.len() as u64).to_le_bytes());
+            out.extend_from_slice(bytes);
+        }
+        out
+    }
+
+    #[test]
+    fn rejects_out_of_order_and_duplicate_blob_records() {
+        let f = TeachingFactory;
+        let (digest, manifest_bytes, blobs, _) = sample_bundle();
+        let ordered: Vec<(Digest, Vec<u8>)> = blobs.iter().map(|(d, b)| (*d, b.clone())).collect();
+        assert_eq!(ordered.len(), 2, "sample bundle carries two blobs");
+
+        let mut reversed = ordered.clone();
+        reversed.reverse();
+        let out_of_order = encode_records(&digest, &manifest_bytes, &reversed);
+        assert!(matches!(
+            decode_bundle(&out_of_order),
+            Err(BundleError::UnsortedBlobs { .. })
+        ));
+        assert!(matches!(
+            verify_bundle_bytes(&out_of_order, &f),
+            Err(BundleError::UnsortedBlobs { .. })
+        ));
+
+        let duplicated = vec![ordered[0].clone(), ordered[0].clone(), ordered[1].clone()];
+        let with_duplicate = encode_records(&digest, &manifest_bytes, &duplicated);
+        assert!(matches!(
+            decode_bundle(&with_duplicate),
+            Err(BundleError::DuplicateBlob { .. })
+        ));
+        assert!(matches!(
+            verify_bundle_bytes(&with_duplicate, &f),
+            Err(BundleError::DuplicateBlob { .. })
+        ));
+    }
+
     #[test]
     fn rejects_single_byte_tamper_in_manifest_or_blob() {
         let f = TeachingFactory;

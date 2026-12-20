@@ -21,6 +21,29 @@ fn invoke(args: &[&str]) -> Output {
         .expect("spawn verirun")
 }
 
+/// Collects every file under `root` as (relative path, bytes)
+/// pairs in sorted order, so a store tree can be compared
+/// byte-for-byte across an operation.
+fn snapshot_tree(root: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+    fn walk(dir: &Path, base: &Path, out: &mut Vec<(PathBuf, Vec<u8>)>) {
+        if let Ok(entries) = std::fs::read_dir(dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                if path.is_dir() && !path.is_symlink() {
+                    walk(&path, base, out);
+                } else if let Ok(bytes) = std::fs::read(&path) {
+                    let rel = path.strip_prefix(base).expect("under root").to_path_buf();
+                    out.push((rel, bytes));
+                }
+            }
+        }
+    }
+    let mut out = Vec::new();
+    walk(root, root, &mut out);
+    out.sort();
+    out
+}
+
 fn remove_tree(root: &Path) {
     fn clear(path: &Path) {
         if let Ok(entries) = std::fs::read_dir(path) {
@@ -187,6 +210,73 @@ fn export_verify_bundle_and_import_across_stores_with_pin_and_tamper_isolation()
         "--json",
     ]);
     assert_eq!(missing_out.status.code(), Some(3));
+
+    remove_tree(&root);
+}
+
+#[test]
+fn tampered_import_leaves_existing_store_untouched() {
+    let root = temp_dir("tamper-existing");
+    let cas_src = root.join("cas-src");
+    let work = root.join("work");
+    let cas_dst = root.join("cas-dst");
+    let spec = root.join("spec.json");
+    let bundle = root.join("run.vrb");
+    let tampered = root.join("tampered.vrb");
+    write_portable_spec(&spec);
+
+    let run_out = invoke(&[
+        "run",
+        spec.to_str().unwrap(),
+        "--cas",
+        cas_src.to_str().unwrap(),
+        "--work",
+        work.to_str().unwrap(),
+        "--json",
+    ]);
+    assert_eq!(run_out.status.code(), Some(0));
+    let run_json: serde_json::Value = serde_json::from_slice(&run_out.stdout).expect("run json");
+    let manifest_digest = run_json["manifest"].as_str().expect("manifest digest");
+
+    let exp_out = invoke(&[
+        "export",
+        manifest_digest,
+        "--cas",
+        cas_src.to_str().unwrap(),
+        "--output",
+        bundle.to_str().unwrap(),
+        "--json",
+    ]);
+    assert_eq!(exp_out.status.code(), Some(0));
+
+    let imp_out = invoke(&[
+        "import",
+        bundle.to_str().unwrap(),
+        "--cas",
+        cas_dst.to_str().unwrap(),
+        "--json",
+    ]);
+    assert_eq!(imp_out.status.code(), Some(0));
+
+    let mut corrupted = std::fs::read(&bundle).unwrap();
+    let last = corrupted.len() - 1;
+    corrupted[last] ^= 0x01;
+    std::fs::write(&tampered, &corrupted).unwrap();
+
+    let before = snapshot_tree(&cas_dst);
+    let bad_imp = invoke(&[
+        "import",
+        tampered.to_str().unwrap(),
+        "--cas",
+        cas_dst.to_str().unwrap(),
+        "--json",
+    ]);
+    assert_eq!(bad_imp.status.code(), Some(2));
+    assert_eq!(
+        snapshot_tree(&cas_dst),
+        before,
+        "INV-BND-3: tampered import must leave an existing store untouched"
+    );
 
     remove_tree(&root);
 }
