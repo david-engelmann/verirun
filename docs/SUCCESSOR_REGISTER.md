@@ -4455,3 +4455,133 @@ closed, and with it the seventh
 round's charge. The programme's
 standing items carry forward as
 recorded.
+
+## Perfection programme, eighth round: opening audit
+
+The eighth round audits the
+surfaces the seventh did not
+reach: the WASM playground and
+the wave-era examples, the
+installers and release surfaces
+against the 0.4.0 tree, and the
+architecture document's
+printed-form claims. Three
+read-only lanes reported. No
+Blockers and no Majors. The
+playground is an honest adapter
+over the real core, its digests,
+exit codes, and error kinds the
+core's own values, and both
+shell examples reproduce their
+captured output byte for byte
+against the current binary. The
+installers' verification order,
+asset names, and version pins
+all check out. The architecture
+document's normative core holds
+against the code at every point
+checked. Six findings are
+charged.
+
+Finding 1: both normative
+documents claim currency through
+version 0.3.0 on a 0.4.0 tree,
+and no parity gate covers either
+status line, which is how the
+bump passed without them.
+Disposition: both lines are
+restated to the current version,
+and both join the version
+literal homes the hygiene checks
+scan, in the Makefile and in CI
+alike, so the next bump cannot
+pass without them.
+
+Finding 2: the architecture
+document's furniture has drifted
+from the crates it describes.
+One sentence states what a task
+record shows in the enum's
+variant name where the record
+carries the lowercase string
+form. The CLI module table omits
+six command modules, the core
+and store tables omit the bundle
+module each, and the platform
+table omits a re-export the
+document's own protocol section
+runs through. Two passages
+understate what the code does,
+on diff's exec digest output and
+on the seed line's reach.
+Disposition: the furniture is
+brought current, item by item.
+
+Finding 3: the playground's unit
+tests run in no gate. They pin
+the session's cache, diff, and
+tamper behaviour the book
+advertises, and only a wasm
+compile ever touches the crate.
+Disposition: the docs workflow
+runs the playground's tests on
+the host target before the wasm
+build.
+
+Finding 4: the playground's
+documented build does not use
+its own lock, passing no locked
+flag, so a fresh build resolves
+the newest compatible versions
+rather than the pinned ones.
+Disposition: the locked flag
+joins the build command in the
+workflow and in the book.
+
+Finding 5: the playground's lint
+set stands one tier below the
+workspace's, missing the nursery
+set and three denied lints the
+workspace carries. Disposition:
+the playground's manifest aligns
+to the workspace set, and its
+build proves it clean.
+
+Finding 6: two counts and one
+rendering. The examples README
+says four scripts where its own
+directory and first paragraph
+say five. And the playground's
+host page renders an absent byte
+delta as a null figure beside
+the artifact's kind.
+Disposition: the count is
+corrected, and the page renders
+an absent delta as the kind
+alone.
+
+Three items stand accepted with
+their reasons. The playground
+carries no README of its own,
+its documentation living in the
+book chapter and the module doc,
+and no link expects one. The
+binstall fallback URL names a
+label form no template variable
+can express, and every shipped
+target carries an exact override,
+so the line is dead rather than
+wrong. The release workflow's
+notes file write is sound inside
+the workflow and stands as a
+caution for rehearsals outside
+it. The playground and fuzz
+manifests' version numbers are
+not release homes and state
+nothing about the product's
+version.
+
+Disposition: findings 1 and 2
+are charged together as the
+first slice, findings 3 to 6 as
+the second.
