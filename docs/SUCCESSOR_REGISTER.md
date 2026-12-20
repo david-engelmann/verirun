@@ -4585,3 +4585,72 @@ Disposition: findings 1 and 2
 are charged together as the
 first slice, findings 3 to 6 as
 the second.
+
+## Perfection programme, eighth round: the normative documents brought current
+
+Findings 1 and 2 are settled.
+Both normative documents now
+state their currency through
+version 0.4.0, and both status
+lines stand in the version
+literal homes the hygiene checks
+scan, in the Makefile and in CI
+alike, each in its own escaping
+idiom and each proven by a
+mutation test in review: a
+status line regressed to the old
+version fails the gate by name.
+The next bump cannot pass
+without them.
+
+The architecture document's
+furniture is current. The task
+record sentence in section 8.3
+shows the status as the record
+carries it, in the lowercase
+string form. The CLI module
+table names all sixteen module
+files, the six command modules
+of the 0.3.0 and 0.4.0 waves
+among them. The core and store
+tables carry the bundle module,
+and the platform table names the
+directory sync re-export. The
+diff section names the execution
+digest the output surfaces for a
+changed task, and the seed
+passage states the line's reach
+exactly: every command except
+completions, including the one
+that takes no store.
+
+The reviews stand as follows:
+the spec axis passes with one
+Nit recorded, that the core and
+store tables carry no lib row,
+a standing convention of those
+tables the charge did not name,
+and the standards axis passes
+with no findings. The red team
+passes with one Minor and one
+Nit, both repaired here. The
+Minor: the new shapes anchored
+nothing past the version's end,
+so a four-component status line
+would have passed both gates.
+Both shapes now refuse a digit
+or a further component past the
+version while allowing the
+sentence's own full stop, and
+the mutation is convicted in
+both homes. The Nit: the diff
+sentence claimed the two digests
+of both output forms alike,
+where the text form prints their
+identifying prefixes. The
+sentence now says so.
+
+Disposition: findings 1 and 2
+stand closed. Findings 3 to 6,
+the playground and examples
+slice, are next.

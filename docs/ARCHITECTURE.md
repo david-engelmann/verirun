@@ -1,6 +1,6 @@
 # verirun Architecture
 
-Status. Normative design for verirun, current through version 0.3.0. Where implementation experience forces a design change, the change lands in this document in the same pull request as the code, with the reason recorded.
+Status. Normative design for verirun, current through version 0.4.0. Where implementation experience forces a design change, the change lands in this document in the same pull request as the code, with the reason recorded.
 
 Normative words: MUST and MUST NOT state rules an implementation has to follow to claim conformance. SHOULD states a strong default that needs a recorded reason to deviate from.
 
@@ -43,6 +43,7 @@ Modules
 | `dag` | `TaskSpec`, graph validation (Kahn), ready-set scheduling order, output collision checks. Section 7. |
 | `paths` | Sandbox relative path validation. Pure checks over path components and declared metadata. Section 8.4. |
 | `manifest` | `Manifest`, `TaskRecord`, `ArtifactRecord`, Merkle tree construction and verification planning. Section 9. |
+| `bundle` | The `VRB1` portable bundle format. Header framing, encoding, and strict verification of bundle bytes. Section 9.5. |
 | `error` | All core error types with diagnostic context fields. Section 11. |
 
 ### 2.2 verirun-platform
@@ -53,7 +54,7 @@ Modules
 
 | Module | Contents |
 | --- | --- |
-| `lib` | Public re-exports of `ProcessGroup`, `DirHandle`, `rename_replace`, and the shared `TraversalError` enum. |
+| `lib` | Public re-exports of `ProcessGroup`, `DirHandle`, `rename_replace`, `sync_directory`, and the shared `TraversalError` enum. |
 | `unix` | Unix process group (`libc::kill` with `SIGKILL` on `-pid` at timeout and on `Drop`), `openat` no-follow `DirHandle` mapping `ELOOP`, FreeBSD `EMLINK`, and NetBSD `EFTYPE` to `TraversalError::Link`, and atomic `rename_replace`. |
 | `windows` | Windows job object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, handle-relative `NtCreateFile` `DirHandle` with reparse point rejection, and `MoveFileExW` `rename_replace` with `MOVEFILE_REPLACE_EXISTING` and `MOVEFILE_WRITE_THROUGH`. |
 
@@ -67,6 +68,7 @@ Modules
 | --- | --- |
 | `sha256` | `Sha256Hasher` and `Sha256Factory`, the `StreamingHasher` implementation backed by `sha2`. The only module in the workspace that names a hash implementation. |
 | `cas_fs` | The filesystem content-addressed store. The 4-step atomic put protocol, sized streaming puts, streaming verified reads, pin files, and `by-exec` cache paths. Section 6. |
+| `bundle` | Bundle export, streaming verification, and import against a filesystem store, with `by-exec` cache hydration on import. Section 9.5. |
 | `runner` | Hermetic subprocess execution. Environment construction, spawn, concurrent pipe drains, timeout enforcement, and handle-relative output collection. Sections 7 and 8. |
 | `scheduler` | Worker pool over the validated DAG. Lexicographic ready order, failure propagation, validated `by-exec` cache lookup and publication, work-root locking, and manifest construction. Section 7.3. |
 | `gc` | Garbage collection execution. Pinned manifest verification, mark from pins, sweep with grace and lock staleness rules, and dry run reporting. Section 10. |
@@ -90,6 +92,12 @@ Modules
 | `cmd_pin` | `verirun pin` implementation (verifies before writing pin). |
 | `cmd_unpin` | `verirun unpin` implementation. |
 | `cmd_gc` | `verirun gc` implementation. |
+| `cmd_attest` | `verirun attest` implementation. In-toto statements and DSSE envelopes over a verified manifest. |
+| `cmd_bundle` | `verirun export`, `verify-bundle`, and `import` implementations. |
+| `cmd_completions` | `verirun completions` implementation. Static shell completion scripts. |
+| `cmd_explain` | `verirun explain` implementation. Cache dispositions against a baseline manifest. |
+| `cmd_graph` | `verirun graph` implementation. Mermaid and DOT renderings of a validated spec. |
+| `cmd_inspect` | `verirun cat`, `logs`, and `extract` implementations (verify before output). |
 | `spec_io` | Run file loading. Reads bytes and hands them to core `parse` and `validate_run_spec`. |
 
 Boundary rules for the CLI
@@ -469,7 +477,7 @@ The spec's `executable` string is recorded verbatim in the execution digest. Res
 - The child runs with its working directory set to its sandbox, stdin from null, and stdout and stderr piped.
 - Two drains start before the runner waits on the child. Each pipe is read by a small reader thread that forwards chunks over a channel to a drain thread, which streams them through the store's streamed put (section 6.2); reads are 64 KiB. The channel seam is what lets the timeout path cut a stream at the grace bound without losing the bytes already delivered. Raw bytes are preserved exactly, including NUL bytes and invalid UTF-8. Nothing is decoded, trimmed, or line buffered anywhere on this path.
 - Concurrent draining is a correctness rule, not a performance choice. An OS pipe buffer holds a finite amount, typically 64 KiB. A child that fills the stderr buffer while the runner waits for stdout to close blocks forever. The classic deadlock is designed out by construction here, and the stress tests write far past the pipe capacity on both streams at once.
-- Timeout and group lifetime. When `timeout_ms` is present, a supervisor deadline computed via `Instant::checked_add` applies from spawn (budgets that exceed the host platform's maximum representable `Instant` are treated as unreachable deadlines rather than panicking). The child is attached at spawn to its platform's tree mechanism, a process group it leads on Unix and a job object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` on Windows, both held behind the `verirun-platform` seam. On expiry the runner terminates the whole tree (on Unix `ProcessGroup::terminate` calls `libc::kill` directly with `SIGKILL` on `-pid`, and on Windows it terminates the job object), reaps the child with `wait`, and lets the drain threads run to end of stream on the now closed pipes. Dropping `ProcessGroup` at the end of execution likewise terminates any surviving background members on both platforms. A grandchild that escaped the tree by creating its own session on Unix can still hold a pipe open past the kill, whereas under a job object a member cannot leave the job. For the escape that exists on Unix, collection waits a bounded grace past the deadline and then cuts the stream, finalizing its store object from the bytes delivered by then, which are an exact prefix of the full stream. The task record shows `TimedOut`, the run continues with failure propagation, and the final exit code is 1.
+- Timeout and group lifetime. When `timeout_ms` is present, a supervisor deadline computed via `Instant::checked_add` applies from spawn (budgets that exceed the host platform's maximum representable `Instant` are treated as unreachable deadlines rather than panicking). The child is attached at spawn to its platform's tree mechanism, a process group it leads on Unix and a job object with `JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE` on Windows, both held behind the `verirun-platform` seam. On expiry the runner terminates the whole tree (on Unix `ProcessGroup::terminate` calls `libc::kill` directly with `SIGKILL` on `-pid`, and on Windows it terminates the job object), reaps the child with `wait`, and lets the drain threads run to end of stream on the now closed pipes. Dropping `ProcessGroup` at the end of execution likewise terminates any surviving background members on both platforms. A grandchild that escaped the tree by creating its own session on Unix can still hold a pipe open past the kill, whereas under a job object a member cannot leave the job. For the escape that exists on Unix, collection waits a bounded grace past the deadline and then cuts the stream, finalizing its store object from the bytes delivered by then, which are an exact prefix of the full stream. The task record shows `timed_out`, the run continues with failure propagation, and the final exit code is 1.
 - Exit status: a child exit code is recorded as `exit_code`. Death by signal records exit code as absent and status as Failed, with the signal number in the CLI diagnostic output. Nonzero exit means Failed.
 
 ### 8.4 Sandbox and path rules
@@ -526,7 +534,7 @@ Swapping two digest pointers inside a manifest, editing a status, or flipping on
 
 `verirun diff <run_a> <run_b>` loads two manifests, verifies both under section 9.3, then compares records by task id. It reports tasks present on one side only, tasks whose status or exit code changed, and tasks whose artifact or log digests changed, in task id order. Exit code is 0 when the runs are equivalent in all compared fields, 1 when they differ, and 2 when either side fails verification. Machine output with `--json` carries the same comparison as structured data.
 
-Comparison covers exactly the fields named above. Two records whose execution digests differ while every compared field matches are equivalent under diff. The execution digest is a cause, and diff reports effects. The comparison itself is pure core code (`manifest::diff_manifests`); the command verifies both sides first and maps a verification failure to exit 2, never to a mere difference.
+Comparison covers exactly the fields named above. Two records whose execution digests differ while every compared field matches are equivalent under diff. The execution digest is a cause, and diff reports effects. For a task that did change on a compared field, the output names the cause beside the effect: text and JSON both report that the execution digest changed, the JSON form with the two digests in full, the text form by their identifying prefixes. The comparison itself is pure core code (`manifest::diff_manifests`); the command verifies both sides first and maps a verification failure to exit 2, never to a mere difference.
 
 ### 9.5 Portable bundles (`"VRB1"`)
 
@@ -587,9 +595,9 @@ verirun gc --cas <dir> [--grace-secs <u64>] [--dry-run] [--json]
 verirun completions <shell> [--json]
 ```
 
-`run` prints the manifest digest on stdout on success. Every store command prints the active seed to stderr on every run, where the seed comes from `--seed`, else the `SIM_SEED` environment variable, else the default 0. Execution itself does not consume randomness today. The seed governs property runners, simulation tooling, and any future randomized scheduling experiments, and printing it always keeps the reproduction habit in place before it is needed. `--json` renders a structured result object with the same information content as the text output, including malformed digest and invalid `SIM_SEED` failures. `completions` is the exception to the seed rule. It prints a static shell completion script, needs no store, and resolves no seed, so it prints no seed line and a malformed `SIM_SEED` cannot fail it.
+`run` prints the manifest digest on stdout on success. Every command except `completions` prints the active seed to stderr on every run, including `graph`, which takes no store, where the seed comes from `--seed`, else the `SIM_SEED` environment variable, else the default 0. Execution itself does not consume randomness today. The seed governs property runners, simulation tooling, and any future randomized scheduling experiments, and printing it always keeps the reproduction habit in place before it is needed. `--json` renders a structured result object with the same information content as the text output, including malformed digest and invalid `SIM_SEED` failures. `completions` is the exception to the seed rule. It prints a static shell completion script, needs no store, and resolves no seed, so it prints no seed line and a malformed `SIM_SEED` cannot fail it.
 
-The `--seed` argument is global. It may appear before or after the subcommand, and for the store commands the seed line prints after argument parsing and seed resolution succeed, before the command runs. A `SIM_SEED` value that is not an unsigned integer is a configuration error and exits 3. Help and version output exit 0. A run that produces a manifest prints the manifest digest on stdout even when tasks failed, with the failed tasks named on stderr and the exit code carrying the verdict. On `run`, repeatable `--input <rel>=<file>` flags validate `<rel>` under section 8.4 and open each host file before touching the store, then stream each file into the store as a caller input binding, while a declared input that neither a dependency nor `--input` satisfies fails as a missing input and exits 3. Passing `--pin` on `run` pins the resulting manifest before exiting.
+The `--seed` argument is global. It may appear before or after the subcommand, and the seed line prints after argument parsing and seed resolution succeed, before the command runs. A `SIM_SEED` value that is not an unsigned integer is a configuration error and exits 3. Help and version output exit 0. A run that produces a manifest prints the manifest digest on stdout even when tasks failed, with the failed tasks named on stderr and the exit code carrying the verdict. On `run`, repeatable `--input <rel>=<file>` flags validate `<rel>` under section 8.4 and open each host file before touching the store, then stream each file into the store as a caller input binding, while a declared input that neither a dependency nor `--input` satisfies fails as a missing input and exits 3. Passing `--pin` on `run` pins the resulting manifest before exiting.
 
 ### 12.2 Exit codes
 
