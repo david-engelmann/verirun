@@ -4717,3 +4717,120 @@ settled all six findings, with
 three items accepted at the
 opening for their stated
 reasons.
+
+## Perfection programme, ninth round: opening audit
+
+The ninth round audits the
+playground host page's rendering
+surface, the whole of
+book/src/playground/index.html
+read against the JSON the
+playground emits. One read-only
+lane reported. No Blockers and
+no Majors. Three Minors and
+five Nits. The page's shape
+handling is sound throughout:
+every envelope field is present
+on both branches of its
+producer, the digest slices are
+safe against their hex fields,
+and the page makes no network
+call and reads no URL parameter.
+What the lane found is rendering
+fidelity, in three groups.
+
+Finding 1, the item the eighth
+round carried forward: a
+one-sided diff row's absent
+status renders as the literal
+word null. The JSON null is the
+honest value and matches the CLI
+diff shape. The defect is the
+page rendering an absence as a
+word. Through the page's own
+session the defect is latent,
+the fixed pipeline yielding only
+changed rows, and it is live in
+the emitted contract for any
+one-sided row the producer ever
+emits. Disposition: the absent
+side renders as the word absent.
+
+Finding 2: the run badge
+saturates at 3 from the fourth
+run onward, because the producer
+derives the run count from the
+trimmed history's length.
+Disposition: the session keeps
+a true run counter, restarted
+by the cache reset as the count
+honestly restarts there.
+
+Finding 3: the drop verifier
+interpolates file-shaped values
+into innerHTML unescaped, the
+dropped file's name, a verified
+bundle's task ids, and the
+verdict text a crafted bundle
+can shape. This is the one
+surface where another person's
+bytes reach a reader's page.
+Disposition: those values are
+escaped at the sink, in the
+manner the page's own SVG
+renderer already escapes the
+same ids.
+
+Finding 4, a Nit of the same
+class without the trust
+boundary: the validation and
+canonical panels interpolate
+the reader's own text unescaped,
+where three sibling sinks in
+the same file use textContent.
+Disposition: the same escaping,
+applied for consistency.
+
+Finding 5: the task preview
+escapes the less-than sign only,
+so entity-shaped bytes in
+candidate names render decoded
+rather than literal. Disposition:
+the preview uses the same
+escaping as the rest of the
+page.
+
+Finding 6: the flags value
+prints padded in the tamper
+panel and unpadded in the drop
+panel. Disposition: one form,
+the padded one, in both.
+
+Finding 7: the integer preset
+labelled above 2^53 loads
+exactly 2^53. The rejection it
+demonstrates is real, the safe
+bound being one less, but the
+label describes a boundary the
+value does not occupy.
+Disposition: the preset loads
+the value its label states.
+
+Finding 8: the tamper lab's
+empty-history fallback runs the
+sample pipeline and enters that
+run into the session history,
+so a reader's first real run
+diffs against a sample the
+panel never names. Disposition:
+the fallback run no longer
+enters the history. It is a
+means to a bundle, not a reader
+run.
+
+Disposition: findings 1, 3, 4,
+5, and 6, the page's renderers,
+are charged together as the
+first slice. Findings 2, 7, and
+8, the producer's session
+bookkeeping, are the second.
