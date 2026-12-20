@@ -1,9 +1,13 @@
 //! Verified object inspection and extraction (`cat`, `logs`, `extract`).
 //!
-//! All three commands open the store read-only with [`Cas::open_existing`],
-//! verify manifests before consulting records (`logs`, `extract`, and
-//! `cat --task --artifact`), and stream every payload through [`Cas::copy_to`]
-//! so corrupt or missing blobs always exit `2` (`INV-CAS-8`, `INV-CLI-1`).
+//! All three commands open the store read-only with [`Cas::open_existing`]
+//! and verify manifests before consulting records (`logs`, `extract`, and
+//! `cat --task --artifact`). Payloads bound for a caller's writer are read
+//! and verified in full before any byte is written, because the writer
+//! cannot discard what it has taken (INV-CLI-10); payloads bound for a
+//! file go through [`Cas::copy_to_file`], which renames into place only
+//! after verification. Corrupt or missing blobs always exit `2`
+//! (`INV-CAS-8`, `INV-CLI-1`).
 
 use std::fs;
 use std::io::Write;
@@ -13,6 +17,7 @@ use std::str::FromStr;
 use verirun_core::digest::Digest;
 use verirun_core::paths::validate_path;
 use verirun_store::cas_fs::Cas;
+use verirun_store::error::{StoreError, StoreStep};
 
 use crate::{CliError, verify_manifest};
 
@@ -106,6 +111,24 @@ pub struct ExtractOutcome {
     pub total_bytes: u64,
 }
 
+/// Writes one verified blob to a caller's writer. The blob is
+/// read and verified in full first ([`Cas::read_to_vec`]): the
+/// writer cannot discard what it has taken, so no byte may be
+/// written before the digest verdict exists (INV-CLI-10).
+fn write_verified(cas: &Cas, digest: &Digest, writer: &mut impl Write) -> Result<u64, CliError> {
+    let bytes = cas
+        .read_to_vec(digest)
+        .map_err(|source| CliError::Store { source })?;
+    writer.write_all(&bytes).map_err(|source| CliError::Store {
+        source: StoreError::Io {
+            path: cas.object_path(digest),
+            step: StoreStep::WriteDestination,
+            source,
+        },
+    })?;
+    Ok(bytes.len() as u64)
+}
+
 fn write_cat_target(
     cas: &Cas,
     digest: &Digest,
@@ -113,16 +136,17 @@ fn write_cat_target(
     output_path: Option<&Path>,
     mut writer: impl Write,
 ) -> Result<u64, CliError> {
-    output_path
-        .map_or_else(
-            || cas.copy_to(digest, &mut writer),
-            |dest| cas.copy_to_file(digest, dest, executable),
-        )
-        .map_err(|source| CliError::Store { source })
+    output_path.map_or_else(
+        || write_verified(cas, digest, &mut writer),
+        |dest| {
+            cas.copy_to_file(digest, dest, executable)
+                .map_err(|source| CliError::Store { source })
+        },
+    )
 }
 
 /// Resolves a raw blob digest or `(manifest, task_id, artifact_path)` tuple and
-/// streams verified bytes either to `writer` or atomically to `output_path`.
+/// writes verified bytes either to `writer` or atomically to `output_path`.
 ///
 /// # Errors
 ///
@@ -173,7 +197,7 @@ pub fn cat_to(
     }
 }
 
-/// Streams verified `stdout` and/or `stderr` bytes for `task_id` inside `manifest_digest`.
+/// Writes verified `stdout` and/or `stderr` bytes for `task_id` inside `manifest_digest`.
 ///
 /// # Errors
 ///
@@ -198,16 +222,10 @@ pub fn logs_to(
         })?;
     let mut written = 0_u64;
     if matches!(stream, LogStream::Stdout | LogStream::Both) {
-        written = written.saturating_add(
-            cas.copy_to(&record.stdout_digest, &mut writer)
-                .map_err(|source| CliError::Store { source })?,
-        );
+        written = written.saturating_add(write_verified(&cas, &record.stdout_digest, &mut writer)?);
     }
     if matches!(stream, LogStream::Stderr | LogStream::Both) {
-        written = written.saturating_add(
-            cas.copy_to(&record.stderr_digest, &mut writer)
-                .map_err(|source| CliError::Store { source })?,
-        );
+        written = written.saturating_add(write_verified(&cas, &record.stderr_digest, &mut writer)?);
     }
     Ok(written)
 }

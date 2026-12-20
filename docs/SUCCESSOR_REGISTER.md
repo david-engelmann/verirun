@@ -3975,3 +3975,103 @@ closed. Finding 3, the unstated
 claims of the inspect and P1
 suites, is this round's second
 slice.
+
+## Perfection programme, sixth round: the suites' claims stated, one claim repaired in the binary
+
+Finding 3 is settled. The
+distinctive claims of the inspect
+and P1 suites now stand as
+invariants, each with its live
+citations: attestation form and
+determinism as INV-CLI-6, explain
+as INV-CLI-7, the graph renderings
+as INV-CLI-8, the events stream as
+INV-CLI-9, and inspection as
+INV-CLI-10. The register now
+defines 77 invariants, and the
+matrix still maps each one to its
+enforcement.
+
+Stating the claims exactly took
+two completions. Explain's
+disposition vocabulary proved to
+hold five values, not the four
+its suite exercised: a matching
+digest with no valid cache entry
+answers uncached_same_digest. A
+new test reaches that branch
+through a failed baseline task, so
+the citation set covers the whole
+vocabulary the invariant names.
+And the events pairing in
+INV-CLI-9 now names its exception:
+a task skipped after an upstream
+failure never starts, and emits
+only its completion. The cited
+events test exercises that case
+too, a failing task with a
+dependent, after the second
+review round found the clause
+stated but uncited.
+
+One claim did not hold, and it
+was reported before any text was
+shaped to fit, as the round's
+charge requires. INV-CLI-10 as
+first drafted claimed corrupted
+bytes are never written to
+stdout. For files the claim held
+by construction, but cat to
+stdout streamed each chunk while
+hashing it, so the corrupted
+bytes reached the terminal in
+full before the exit 2 verdict.
+The ruling came back for the
+binary: cat's writer path now
+reads and verifies the blob in
+full before any byte is written,
+and the invariant stands as
+written, with no exception
+clause. A regression test asserts
+the tampered case emits zero
+bytes to stdout, where the cited
+test before it asserted only the
+exit code.
+
+The same audit swept every other
+streaming read in the workspace.
+Logs held the same shape and
+takes the same treatment on the
+same principle. The remaining
+callers stand named with their
+reasons: the bundle export writes
+into a staged temporary bundle
+that an error discards, the
+runner's input staging writes
+into a scratch work directory a
+failed run abandons before any
+task executes, and the
+verification reads into a sink,
+a vector, or a temporary file
+discard their destinations by
+construction.
+
+Two wording nits from the
+reviews stand recorded by name:
+doc comments in the explain and
+attest commands claim sorted
+subjects and removed tasks where
+the constructions are in fact
+deterministic in manifest order.
+No invariant claims sortedness,
+and the comments are the feature
+owners' to correct.
+
+Disposition: finding 3 stands
+closed, and the sixth round with
+it. Its five invariants are
+stated and cited, the one false
+claim is repaired in the binary
+under the ruling, and the audit
+of its neighbours is on this
+record.
