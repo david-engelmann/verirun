@@ -4347,3 +4347,62 @@ Disposition: findings 1 and 4
 stand closed. Finding 5, the
 SDK's error message shape, is
 next.
+
+## Perfection programme, seventh round: the SDK's error shape restored
+
+Finding 5 is settled. The bytes
+path behind read_blob and
+read_artifact built its error
+message from the whole of stderr,
+which since the sixth round opens
+with the binary's seed report, so
+a failed read raised a message
+beginning with the seed line
+instead of the error. A shared
+helper now drops a leading seed
+line wherever the SDK builds an
+error message from stderr, on the
+bytes path and on the JSON
+path's fallback alike, and a test
+against the real binary pins the
+restored shape: exit 2, the
+message opening with the error,
+no seed line anywhere in it.
+
+The coverage tail the audit
+charged is closed with it.
+Attest results now assert the
+builder id, the default and a
+custom one. Explain results
+assert the removed task list,
+empty and populated. The bundle
+roundtrip asserts the unpinned
+import default beside the pinned
+form, and verify_bundle's tamper
+rejection beside import's. The
+fault suite gains a bundle case
+asserting the error kind and
+exit code survive from the
+binary's JSON error payload for
+both verify-bundle and import.
+
+Three review nits stand recorded
+without change. The fault suite's
+new stub source sits beside its
+test class rather than in the
+file's top group of stub sources.
+The strip matches the binary's
+seed line in its exact shape, so
+a seed line with trailing space
+or a carriage return would pass
+through, shapes the binary's own
+print cannot produce. And the
+digit test accepts non-ASCII
+digits the binary likewise never
+prints, a widening that cannot
+eat a real error line since the
+literal seed prefix is required.
+
+Disposition: finding 5 stands
+closed. Finding 6, the prose
+record's repairs, is next.

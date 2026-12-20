@@ -302,5 +302,44 @@ class WrongVersionBinaryTests(unittest.TestCase):
         self.assertNotIn("binary version", message)
 
 
+BUNDLE_KIND_SOURCE = '''\
+import json
+import sys
+
+args = sys.argv[1:]
+if args == ["--version"]:
+    print("verirun 0.4.0")
+    raise SystemExit(0)
+if args[0] in ("verify-bundle", "import"):
+    print(json.dumps({
+        "error": "bundle has trailing bytes",
+        "kind": "bundle_trailing_bytes",
+        "exit_code": 2,
+    }))
+    raise SystemExit(2)
+print("error: unexpected argument found", file=sys.stderr)
+raise SystemExit(3)
+'''
+
+
+class BundleErrorKindTests(unittest.TestCase):
+    """Bundle failures surface the binary's error kind unchanged."""
+
+    def test_verify_bundle_and_import_preserve_the_bundle_kind(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            stub = write_stub(root, BUNDLE_KIND_SOURCE, "verirun")
+            bundle = root / "fixture.vrb"
+            bundle.write_bytes(b"not a real bundle")
+            with self.assertRaises(verirun.VerirunError) as ctx:
+                verirun.verify_bundle(bundle, binary=stub)
+            self.assertEqual(ctx.exception.kind, "bundle_trailing_bytes")
+            self.assertEqual(ctx.exception.exit_code, 2)
+            with self.assertRaises(verirun.VerirunError) as ctx:
+                verirun.import_bundle(bundle, cas=root / "cas", binary=stub)
+            self.assertEqual(ctx.exception.kind, "bundle_trailing_bytes")
+            self.assertEqual(ctx.exception.exit_code, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
