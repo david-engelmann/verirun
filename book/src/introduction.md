@@ -20,7 +20,7 @@
 
 - **Upfront validation before side effects (`exit 3`).** Strict JSON parsing, IEEE-754 safe-integer checks (`<= 2^53 - 1`), Kahn cycle detection, case-folded path collision checks, and reserved `env` key checks complete before touching `--cas` or `--work` (`INV-LAT-4`).
 - **Verified `by-exec` cache vs hermetic sandbox.** Cache hits verify every referenced blob and recorded byte length (`status: "cached"`, `INV-RUN-7`); misses execute in a scrubbed environment (`LC_ALL=C`, `TZ=UTC`, `SOURCE_DATE_EPOCH=0`, and a sandbox `TMPDIR`; `INV-RUN-1`, `INV-RUN-2`) inside a Unix `ProcessGroup` or Windows `JobObject` (`INV-RUN-4`) with handle-relative no-follow output collection (`INV-SBX-3`).
-- **4-step atomic CAS commit.** Blobs stream in `64 KiB` chunks into `<cas>/tmp/`, `sync_all`, become read-only (`0o444`), atomically rename to `objects/<xx>/<digest>`, and sync the shard directory (`INV-CAS-1..8`).
+- **4-step atomic CAS commit.** Blobs stream in `64 KiB` chunks into `<cas>/tmp/`, `sync_all`, become read-only (`0o444`), atomically rename to `objects/<xx>/<digest>`, and sync the shard directory (`INV-CAS-1..9`).
 
 ## Domain-Separated Merkle Tamper Conviction
 

@@ -1,6 +1,6 @@
 # CLI and Python SDK
 
-Every `verirun` subcommand but `cat` supports both human-readable output and machine-parsed `--json` output with identical information content (`INV-CLI-2`), backed by a total exit-code contract (`INV-CLI-1`). `cat` streams the verified bytes themselves, or writes them to a file with `--output`, and takes no `--json` flag.
+Every `verirun` subcommand but `cat` supports both human-readable output and machine-parsed `--json` output with identical information content (`INV-CLI-2`), backed by a total exit-code contract (`INV-CLI-1`). `cat` writes the verified bytes themselves to stdout, or to a file with `--output`, and takes no `--json` flag.
 
 ## Exit-code contract
 
@@ -60,7 +60,7 @@ verirun completions <bash|zsh|fish|powershell> [--json]
 - **`verirun attest --json`**: verifies the manifest first, then emits `manifest`, `format`, `builder_id`, `subject_count`, and the attestation document itself (an in-toto Statement v1, or a DSSE envelope with `--dsse`).
 - **`verirun explain --json`**: emits `against`, the per-task `dispositions` (each naming `task_id`, `disposition`, and `reason`), and `removed_tasks`, computed against the baseline manifest without writing to the store.
 - **`verirun graph --json`**: emits `format`, `order`, `edges`, and the rendered `graph` text (Mermaid or Graphviz DOT).
-- **`verirun cat` / `verirun logs` / `verirun extract`**: verifies the manifest/blob before streaming raw artifact bytes (`cat`), reading `stdout`/`stderr` (`logs --json`), or materializing output files (`extract --out <DIR>`).
+- **`verirun cat` / `verirun logs` / `verirun extract`**: verifies the manifest/blob before writing raw artifact bytes (`cat`), reading `stdout`/`stderr` (`logs --json`), or materializing output files (`extract --out <DIR>`).
 - **`verirun export` / `verirun verify-bundle` / `verirun import`**: streams self-contained `"VRB1"` binary bundles in `64 KiB` chunks; `import` verifies before touching `--cas` and hydrates `by-exec` cache entries.
 - **`verirun gc --json`**: emits `dry_run`, `objects`, `object_bytes`, `tmp_files`, `tmp_bytes`, and `reachable`.
 - **Failure payloads (`--json`)**: any exit `2` or `3` error emits `{"error": "...", "exit_code": 2|3, ...}` on standard output in addition to the diagnostic line on standard error. Verification failures include structured `kind` (`blob_mismatch`, `manifest_digest_mismatch`, `root_mismatch`, `blob_missing`, `artifact_size_mismatch`, etc.) and offending digests.
@@ -124,7 +124,7 @@ run_res = builder.run(
 | `verirun.attest(digest, *, cas, builder_id=None, dsse=False, output=None)` | `AttestResult` | Emits an in-toto Statement v1, or a DSSE SLSA Provenance v1.0 envelope with `dsse=True`. |
 | `verirun.explain(run_file, *, cas, against, inputs=None)` | `ExplainResult` | Reports per-task cache dispositions against a baseline manifest without writing to the store. |
 | `verirun.graph(run_file, fmt="mermaid")` | `GraphResult` | Renders a validated run file DAG as Mermaid or Graphviz DOT text. |
-| `verirun.read_blob(digest, *, cas)` / `verirun.read_artifact(...)` | `bytes` | Streams verified blob or task artifact bytes from `cas`. |
+| `verirun.read_blob(digest, *, cas)` / `verirun.read_artifact(...)` | `bytes` | Returns verified blob or task artifact bytes from `cas`. |
 | `verirun.read_logs(digest, task_id, *, cas, stream="stdout")` | `LogsResult` | Verifies the manifest and returns captured `stdout`/`stderr` text and digests. |
 | `verirun.extract(digest, out_dir, *, cas, task_id=None, force=False)` | `ExtractResult` | Extracts verified artifacts to `out_dir`, preserving Unix executable bits. |
 | `verirun.export_bundle(digest, *, cas, output)` / `verify_bundle(bundle)` / `import_bundle(bundle, *, cas, pin=False)` | `ExportResult` / `BundleVerifyResult` / `ImportResult` | Packages, verifies offline, and imports `"VRB1"` bundles with `by-exec` cache hydration. |
