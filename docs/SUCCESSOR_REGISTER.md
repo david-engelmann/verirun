@@ -4406,3 +4406,52 @@ literal seed prefix is required.
 Disposition: finding 5 stands
 closed. Finding 6, the prose
 record's repairs, is next.
+
+## Perfection programme, seventh round: the prose record repaired
+
+Finding 6 is settled. The README's
+scope table now cites the CLI
+invariants to INV-CLI-10, the range
+the sixth round took the catalog
+to. The CAS citation is aligned at
+INV-CAS-1..9 in the two places
+that still said 1..8. The exit
+table spells the statuses as the
+program prints them, timed_out
+and skipped in lowercase.
+
+The hosted throughput figures
+carry their provenance at last:
+docs/PERFORMANCE.md names the two
+recorded hosted benchmark runs
+behind them, closing the promise
+the README twice makes that the
+provenance lives there.
+
+The verb the sixth round retired
+from the code is retired from the
+prose as well: cat and read_blob
+no longer stream in the book or
+the tutorial, they write and
+return verified bytes. The
+reviews caught a fifth instance
+the audit had not named, in
+INV-CLI-10's own statement in the
+catalog, and that word is
+repaired here too. One
+observation stands recorded
+without change: the architecture
+document spells the statuses in
+the enum's own variant names,
+its grammar's register rather
+than a claim about the printed
+form. And the benchmark
+workflow's job no longer names a
+framework the benches do not
+use.
+
+Disposition: finding 6 stands
+closed, and with it the seventh
+round's charge. The programme's
+standing items carry forward as
+recorded.

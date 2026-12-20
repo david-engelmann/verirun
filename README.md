@@ -65,7 +65,7 @@ The workspace solves local hermetic DAG execution, content-addressed artifact st
 | Scrubbed task environments, process-group / Job Object timeouts, and no-follow output collection (`INV-RUN-1..4`, `INV-SBX-3`) | Kernel syscall sandboxing, containers, or network namespaces |
 | 4-step crash-safe local SHA-256 content-addressed storage with verified `by-exec` caching (`INV-CAS-1..9`, `INV-RUN-7`) | Remote HTTP/gRPC cache servers or multi-tenant object stores |
 | Strict JSON parsing, RFC 8785 canonical encoding, and domain-separated Merkle manifests (`INV-CAN-1..7`, `INV-MAN-1..6`) | Floating-point JSON numbers outside IEEE-754 safe integers or cyclic graphs |
-| Pin-aware garbage collection with grace windows and `verirun` CLI + Python 3.10+ SDK (`INV-GC-1..6`, `INV-CLI-1..5`) | Implicit file-watcher rebuilds or ambient host environment inheritance |
+| Pin-aware garbage collection with grace windows and `verirun` CLI + Python 3.10+ SDK (`INV-GC-1..6`, `INV-CLI-1..10`) | Implicit file-watcher rebuilds or ambient host environment inheritance |
 
 ---
 
@@ -138,7 +138,7 @@ verirun gc --cas ./cas --grace-secs 3600 --dry-run --json
 | Exit code | Meaning | Raised when |
 | --- | --- | --- |
 | `0` | Success / verified / equivalent | All tasks succeeded or hit verified cache, `verify` / `verify-bundle` passed every hash check, or `diff` found zero differences. |
-| `1` | Task failure or manifest diff | A task exited nonzero, timed out (`TimedOut`), was skipped after an upstream failure (`Skipped`), or `diff` found changed records. |
+| `1` | Task failure or manifest diff | A task exited nonzero, timed out (`timed_out`), was skipped after an upstream failure (`skipped`), or `diff` found changed records. |
 | `2` | Cryptographic / store integrity failure | Manifest blob mismatch, non-canonical JSON bytes, Merkle root mismatch, missing store/object, blob hash mismatch, or artifact byte-length mismatch. |
 | `3` | Invalid input, spec, or setup | CLI usage error (overriding clap's default `2`), JSON syntax or `> 2^53 - 1` number error, DAG cycle, colliding output path, reserved `env` key, or cross-device `tmp/`. |
 
@@ -156,7 +156,7 @@ verirun gc --cas ./cas --grace-secs 3600 --dry-run --json
 1. **Upfront spec validation before side effects (`INV-LAT-4`).** `verirun-core` parses `run.json` with a strict recursive-descent parser (rejecting duplicate keys, depth `> 128`, lone surrogates, and integral values outside IEEE-754 safe integers `[-9007199254740991, 9007199254740991]`), checks normalized and case-folded path collisions, rejects reserved `env` keys (`PATH`, `HOME`, `TMPDIR`, `TZ`, `LC_ALL`, `SOURCE_DATE_EPOCH`), and runs Kahn cycle detection before opening `--cas` or `--work`.
 2. **Verified `by-exec` cache lookup (`INV-RUN-7`).** Each task's `exec_digest` commits to its executable, ordered args, canonical environment, and sorted input digests and output paths, excluding `--jobs`, host working directory, and temporary directory paths. Before serving a hit from `by-exec/<xx>/<exec_digest>`, `verirun` verifies that every referenced artifact and stream object exists on disk and matches its recorded byte length. Cached runs record `status: "cached"` rather than `"succeeded"` while preserving identical artifact and log digests.
 3. **Scrubbed environment, process-tree containment, and no-follow output collection.** Cache misses execute in an isolated task directory with an empty environment populated only with declared `env` pairs plus `LC_ALL=C`, `TZ=UTC`, `SOURCE_DATE_EPOCH=0`, and a private `TMPDIR`. Timeouts kill the entire Unix process group (`SIGKILL` on `-pgid`) or Windows Job Object (`JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE`, `INV-RUN-4`). Declared outputs are collected component by component relative to open directory handles (`openat` with `O_NOFOLLOW` on Unix, `NtCreateFile` reparse-point rejection on Windows, `INV-SBX-3`).
-4. **4-step crash-safe atomic CAS put (`INV-CAS-1..8`).** Every input, output, `stdout`, `stderr`, and manifest streams in `64 KiB` chunks into `<cas>/tmp/`, calls `sync_all`, sets read-only permissions (`0o444`), atomically renames into `objects/<xx>/<digest>`, and syncs the destination shard directory.
+4. **4-step crash-safe atomic CAS put (`INV-CAS-1..9`).** Every input, output, `stdout`, `stderr`, and manifest streams in `64 KiB` chunks into `<cas>/tmp/`, calls `sync_all`, sets read-only permissions (`0o444`), atomically renames into `objects/<xx>/<digest>`, and syncs the destination shard directory.
 
 ---
 
