@@ -4980,7 +4980,7 @@ Finding 3: the book's diff
 bullet says each difference
 names fields. The fields object
 is emitted only on changed
-rows; the one-sided arms carry
+rows. The one-sided arms carry
 none. Disposition: the bullet
 says so.
 
@@ -5005,7 +5005,7 @@ Finding 6: the ML provenance
 example's docstring says the
 demo passes auto_depends
 explicitly. No call site passes
-it; the behaviour shown is the
+it. The behaviour shown is the
 SDK default's, which is the
 same behaviour. Disposition:
 the docstring says the demo
