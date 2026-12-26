@@ -616,6 +616,7 @@ pub struct DagSession {
     by_exec: BTreeMap<Digest, (TaskRecord, Vec<u8>)>,
     blobs: BTreeMap<Digest, Vec<u8>>,
     history: Vec<BuiltRun>,
+    runs: u64,
 }
 
 impl Default for DagSession {
@@ -638,6 +639,7 @@ impl DagSession {
             by_exec: BTreeMap::new(),
             blobs: BTreeMap::new(),
             history: Vec::new(),
+            runs: 0,
         }
     }
 
@@ -646,6 +648,7 @@ impl DagSession {
         self.by_exec.clear();
         self.blobs.clear();
         self.history.clear();
+        self.runs = 0;
     }
 
     /// Execute the 3-task evaluation DAG inside WASM, consulting the virtual
@@ -707,7 +710,8 @@ impl DagSession {
         let dag_svg = render_dag_svg(&manifest.tasks);
         let merkle_svg = render_merkle_svg(&manifest.tasks, None);
         let tasks_json = format_tasks_json(&manifest.tasks, &self.blobs);
-        let run_count = self.history.len() + 1;
+        self.runs += 1;
+        let run_count = self.runs;
         let bundle_bytes_len = bundle_wire.len();
         let merkle_root_hex = manifest.merkle_root.to_hex();
 
@@ -880,21 +884,32 @@ impl DagSession {
     #[must_use]
     #[wasm_bindgen]
     pub fn inspect_vrb1_attack(&mut self, attack: &str) -> String {
-        if self.history.is_empty() {
+        // The empty-history fallback builds its bundle from a sample run.
+        // That run is a means to a bundle, not a reader run, so it leaves
+        // neither a history entry nor a run count behind.
+        let (mut wire, manifest) = if self.history.is_empty() {
+            let runs_before = self.runs;
             let _ = self.run_pipeline(SAMPLE_CSV, 80, "laptop");
-        }
-        let Some(latest) = self.history.last() else {
-            return "{\"ok\":false,\"error\":\"Run the DAG first to materialize a VRB1 bundle.\"}"
-                .to_string();
+            self.runs = runs_before;
+            let Some(fallback) = self.history.pop() else {
+                return "{\"ok\":false,\"error\":\"Run the DAG first to materialize a VRB1 bundle.\"}"
+                    .to_string();
+            };
+            (fallback.bundle_wire, fallback.manifest)
+        } else {
+            let Some(latest) = self.history.last() else {
+                return "{\"ok\":false,\"error\":\"Run the DAG first to materialize a VRB1 bundle.\"}"
+                    .to_string();
+            };
+            (latest.bundle_wire.clone(), latest.manifest.clone())
         };
-        let mut wire = latest.bundle_wire.clone();
         let mut tamper_leaf = None;
         match attack {
             "flip_artifact" => {
                 if let Some(offset) = find_last_nonzero_blob_payload_offset(&wire) {
                     wire[offset] ^= 0x01;
                 }
-                tamper_leaf = latest.manifest.tasks.len().checked_sub(1);
+                tamper_leaf = manifest.tasks.len().checked_sub(1);
             }
             "corrupt_flags" => {
                 if wire.len() >= 8 {
@@ -917,7 +932,7 @@ impl DagSession {
 
         let (magic, version, flags, hdr_digest, manifest_len, blob_count) =
             read_header_fields(&wire);
-        let merkle_svg = render_merkle_svg(&latest.manifest.tasks, tamper_leaf);
+        let merkle_svg = render_merkle_svg(&manifest.tasks, tamper_leaf);
         let mut hex_preview = String::with_capacity(BUNDLE_HEADER_BYTES * 3);
         for (i, byte) in wire.iter().take(BUNDLE_HEADER_BYTES).enumerate() {
             if i > 0 {
@@ -944,7 +959,7 @@ impl DagSession {
                 escape_json(&err.to_string()),
                 escape_json(&magic),
                 escape_json(&hdr_digest),
-                latest.manifest.merkle_root.to_hex(),
+                manifest.merkle_root.to_hex(),
                 wire.len(),
                 escape_json(&merkle_svg),
             ),
@@ -1130,6 +1145,42 @@ mod tests {
         assert!(
             flip_default.contains("\"blob_mismatch\""),
             "default flip_artifact must hit blob_mismatch: {flip_default}"
+        );
+    }
+
+    #[test]
+    fn run_index_counts_every_run_past_the_history_cap() {
+        let mut session = DagSession::new();
+        let mut fourth = String::new();
+        for _ in 0..4 {
+            fourth = session.run_pipeline(SAMPLE_CSV, 80, "laptop");
+        }
+        assert!(
+            fourth.contains("\"run_index\":4"),
+            "the fourth run must report run_index 4, got: {fourth}"
+        );
+        session.reset_cache();
+        let restarted = session.run_pipeline(SAMPLE_CSV, 80, "laptop");
+        assert!(
+            restarted.contains("\"run_index\":1"),
+            "the count must restart at the cache reset, got: {restarted}"
+        );
+    }
+
+    #[test]
+    fn attack_fallback_leaves_no_history_or_count() {
+        let mut session = DagSession::new();
+        let clean = session.inspect_vrb1_attack("clean");
+        assert!(clean.contains("\"verified\":true"));
+        let first = session.run_pipeline(SAMPLE_CSV, 80, "laptop");
+        assert!(
+            first.contains("\"run_index\":1"),
+            "the first reader run must report run_index 1, got: {first}"
+        );
+        let diff = session.diff_last_two(false);
+        assert!(
+            diff.contains("at least twice"),
+            "one reader run leaves nothing to diff against, got: {diff}"
         );
     }
 }
