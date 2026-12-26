@@ -4928,3 +4928,93 @@ Nits, none accepted without
 change. The playground's page
 and its producer now render and
 count what they claim.
+
+## Perfection programme, tenth round: opening audit
+
+The tenth round audits the book
+beyond the playground chapter,
+the examples, and the fuzz
+package's stated scope, read
+against the 0.4.0 tree and a
+locally built binary. Two
+read-only lanes reported, and
+every printed command in their
+scope was executed as printed.
+No Blockers and no Majors. Two
+Minors and four Nits. The
+chapters' commands, synopses,
+and exit table hold almost
+everywhere, and all five example
+scripts run and match their
+captured outputs byte for byte.
+
+Finding 1: the book's explain
+bullet names a dispositions key
+the JSON does not carry. The
+per-task array stands under the
+key tasks, and each task also
+carries its predicted and
+baseline exec digests, which
+the bullet omits. A reader
+coding against the chapter
+looks for a key no output
+carries. Disposition: the
+bullet names the emitted shape.
+
+Finding 2: the fuzz README omits
+the fourth fuzz target,
+bundle_parse, everywhere: the
+intro names no bundle surface,
+the targets table lists three,
+the campaign commands list
+three, and no seed corpus
+exists for it, so the README's
+own documented flow cannot be
+followed for that target.
+Disposition: the README carries
+the fourth target in all four
+places, and a seed corpus
+stands beside the others.
+
+Finding 3: the book's diff
+bullet says each difference
+names fields. The fields object
+is emitted only on changed
+rows. The one-sided arms carry
+none. Disposition: the bullet
+says so.
+
+Finding 4: the book's attest
+bullet describes only the shape
+without --output. With it, the
+JSON carries an output path and
+does not embed the document.
+Disposition: the bullet covers
+both shapes.
+
+Finding 5: the book's exit-code
+table never names cat or logs,
+though both return its codes,
+proven by execution: one
+flipped blob byte makes both
+exit 2 beside verify.
+Disposition: the table names
+them in the rows they return.
+
+Finding 6: the ML provenance
+example's docstring says the
+demo passes auto_depends
+explicitly. No call site passes
+it. The behaviour shown is the
+SDK default's, which is the
+same behaviour. Disposition:
+the docstring says the demo
+relies on the default.
+
+Disposition: findings 1, 3, 4,
+and 5, the book's CLI chapter,
+are charged together as the
+first slice. Findings 2 and 6,
+the fuzz README, its new seed
+corpus, and the example
+docstring, are the second.
