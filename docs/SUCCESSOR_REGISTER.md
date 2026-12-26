@@ -4877,3 +4877,54 @@ Disposition: findings 1, 3, 4,
 5, and 6 stand closed. Findings
 2, 7, and 8, the producer's
 session bookkeeping, are next.
+
+## Perfection programme, ninth round: the session counts honestly, and closure
+
+Findings 2, 7, and 8 are settled,
+and the ninth round closes. The
+session now keeps a true run
+counter: incremented on each
+pipeline run, read by the page's
+run badge, and restarted by the
+cache reset, where the count
+honestly restarts. The badge no
+longer saturates at 3. The
+integer preset loads 9007199254740993,
+the value its label states. The
+tamper lab's sample fallback
+takes its bundle from the sample
+run without leaving it behind:
+the history entry is popped and
+the counter restored before the
+attack proceeds, so a reader's
+first real run counts as the
+first and diffs against nothing
+unnamed. Two tests carry the new
+behaviour: the fourth run reports
+its true index and the count
+restarts at the reset, and the
+fallback leaves neither history
+nor count, both failing against
+the prior construction.
+
+The reviews stand as follows:
+the spec axis passes with no
+findings, the standards axis
+passes with no findings, and the
+red team passes with one Nit, a
+defensive-shape observation on
+the fallback's count restore,
+answered in this slice by saving
+the count before the sample run
+and restoring it verbatim, so
+the branch is correct by
+construction rather than by the
+invariant it relied on.
+
+Disposition: all eight of the
+ninth round's findings stand
+closed, three Minors and five
+Nits, none accepted without
+change. The playground's page
+and its producer now render and
+count what they claim.
