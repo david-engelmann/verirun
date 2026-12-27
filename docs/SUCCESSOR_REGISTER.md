@@ -5083,3 +5083,82 @@ Nits, none accepted without
 change. The book, the examples,
 and the fuzz package now say
 what the tree does.
+
+## Perfection programme, eleventh round: opening audit
+
+The eleventh round audits the
+citation matrix in section 13
+of the invariants document,
+every citation checked for
+resolution and a sample across
+every family read test body
+against statement. Two read-only
+lanes reported. No Blockers and
+no Majors. One Minor and two
+Nits. All 133 citations in the
+matrix resolve to real tests at
+their cited paths under their
+cited names, the statements and
+rows stand one to one at 77,
+and every deep-read test asserts
+what its row claims.
+
+Finding 1: the INV-CAS-2 row's
+path hint names the wrong crate
+for its first citation. The
+row's single trailing path
+points at the platform tests,
+but fault_put_call_order_recorded
+lives in the store tests. Only
+the directory_sync pair lives
+where the path says. The
+citation resolves, but the row
+directs a reader to the wrong
+crate. Disposition: the row
+scopes each group's path, as
+its neighbours do.
+
+Finding 2: the INV-DAG-11 row's
+middle citation carries no path
+between two scoped groups, and
+its module name exists in two
+crates' test directories. The
+name resolves uniquely, but a
+reader grouping it with the CLI
+group that follows looks in the
+wrong file. Disposition: the
+citation gains its core path.
+
+Finding 3: no row cites the
+playground crate's tests, though
+three of its five tests enforce
+stated invariants on the WASM
+surface: the canonical JSON test
+asserts equivalence and the
+rejection of duplicate keys and
+out-of-range integers, and the
+session test asserts VRB1
+verification against tampered
+bundles. Disposition: those
+tests are cited in the rows
+they enforce, INV-CAN-2 and
+INV-CAN-6 for the first and
+INV-BND-2 for the second. The
+hostile-spec preset test and
+the two session bookkeeping
+tests stand accepted without
+citation, their reasons
+recorded: the presets are the
+page's demonstration fixtures
+over the same validator the DAG
+rows already cite at the core,
+and the bookkeeping tests
+enforce the ninth round's
+session contract, a page
+internal behaviour no invariant
+states.
+
+Disposition: all three findings
+are charged together as one
+slice, five edits in the one
+file.
