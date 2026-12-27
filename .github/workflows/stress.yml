@@ -6,9 +6,9 @@ name: stress
 # version job, which runs the suite at 100 cases. This
 # workflow runs the same suite at
 # ten times the main-push volume on a schedule, with property
-# tests at 100,000 cases and the pipe and timeout stress
-# suite repeated ten times back to back so rare timing windows
-# surface reliably. workflow_dispatch runs the same job on demand.
+# tests at 100,000 cases and the pipe stress suite repeated
+# ten times back to back so rare timing windows surface
+# reliably. workflow_dispatch runs the same job on demand.
 
 on:
   schedule:
