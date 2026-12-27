@@ -5109,7 +5109,7 @@ for its first citation. The
 row's single trailing path
 points at the platform tests,
 but fault_put_call_order_recorded
-lives in the store tests; only
+lives in the store tests. Only
 the directory_sync pair lives
 where the path says. The
 citation resolves, but the row
