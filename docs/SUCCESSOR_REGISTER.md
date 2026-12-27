@@ -5162,3 +5162,50 @@ Disposition: all three findings
 are charged together as one
 slice, five edits in the one
 file.
+
+## Perfection programme, eleventh round: the matrix points where its tests live, and closure
+
+All three findings are settled,
+and the eleventh round closes.
+The INV-CAS-2 row now scopes
+each group's path, the store
+citation under the store tests
+and the directory_sync pair
+under the platform tests. The
+INV-DAG-11 row's middle citation
+carries its core path. The
+playground citations stand in
+the rows they enforce: the
+canonical JSON test in INV-CAN-2
+and INV-CAN-6, the session test
+in INV-BND-2. The hostile-spec
+preset test and the two session
+bookkeeping tests stand accepted
+without citation for the reasons
+the opening entry recorded.
+
+Two review observations are
+answered in the slice. The
+INV-CAN-2 row's enforcement
+class gains V beside P, the
+playground test being a fixed
+example rather than a property.
+And the hostile-spec test's
+cycle preset is recorded here
+at Nit grade: it asserts cycle
+rejection at exit-code depth
+only, never the sorted Kahn
+remnant list the statement
+claims, which the row's core
+and CLI citations carry in
+full, so the acceptance stands
+with its nuance in view.
+
+Disposition: the citation
+matrix now resolves by reading
+as well as by search, all 77
+rows intact, and the round's
+three findings stand closed,
+one Minor and two Nits, none
+accepted without a recorded
+reason.
