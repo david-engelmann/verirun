@@ -5209,3 +5209,79 @@ three findings stand closed,
 one Minor and two Nits, none
 accepted without a recorded
 reason.
+
+## Perfection programme, twelfth round: opening audit
+
+The twelfth round audits the
+nine workflow files against
+the tree they operate on. Two
+read-only lanes reported, one
+over the five release-side
+workflows and one over the
+four CI-side workflows. No
+Blockers and no Majors. One
+Minor and three Nits.
+
+Finding 1: neither publication
+workflow carries the deliberate
+act gate the release workflow
+sets as the tree's standard.
+The release prepare job refuses
+a publish cut from a non-tag
+ref unless its input is set
+deliberately. The crates publish
+job and the PyPI publish job
+both run on a branch dispatch
+in publish mode with no such
+gate, shipping whatever version
+the branch carries. Both jobs
+sit behind GitHub environments
+whose protection rules are
+account-side state, so this is
+a missing in-repo gate measured
+against the repo's own standard,
+not a proven open door.
+Disposition: both publish jobs
+gain the gate in the release
+idiom, an input defaulting to
+false and a refuse step first
+in the job. The tag flow is
+untouched.
+
+Finding 2: the verify-published
+smoke run spells its pin flag
+with the run file as the flag's
+apparent value, though the flag
+takes no value and the file is
+the positional. It works today
+only because the parser assigns
+the path to the positional
+slot. Disposition: the line
+spells the grammar honestly,
+flag first and the file last.
+
+Finding 3: the stress workflow's
+header says the pipe and timeout
+suite repeats ten times. Only
+the pipe suite repeats. The
+timeout suite runs once, inside
+the full suite step. The
+behaviour is sound and the
+comment is not. Disposition:
+the header names the pipe suite
+alone.
+
+Finding 4: the docs workflow
+installs wasm-pack unpinned
+while its two companion tools
+are pinned in both their
+installs and the tools cache
+key. Disposition: wasm-pack is
+pinned to 0.13.1 in both homes,
+its first exercise the next
+docs run.
+
+Disposition: all four findings
+are charged together as one
+slice across five workflow
+files.
