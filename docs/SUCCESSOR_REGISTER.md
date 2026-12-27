@@ -5018,3 +5018,32 @@ first slice. Findings 2 and 6,
 the fuzz README, its new seed
 corpus, and the example
 docstring, are the second.
+
+## Perfection programme, tenth round: the CLI chapter names the emitted shapes
+
+Findings 1, 3, 4, and 5 are
+settled. The explain bullet now
+names the emitted shape: the
+per-task array under the key
+tasks, each task naming its
+predicted and baseline exec
+digests beside its disposition
+and reason, the digests null
+where a side has none. The diff
+bullet now says the fields
+object stands on changed rows
+only. The attest bullet covers
+both shapes, the embedded
+document under attestation and,
+with --output, the path under
+output in its place. The
+exit-code table names cat and
+logs in both rows they return,
+the verified read at 0 and the
+integrity failure at 2.
+
+Disposition: findings 1, 3, 4,
+and 5 stand closed. Findings 2
+and 6, the fuzz README, its new
+seed corpus, and the example
+docstring, are next.

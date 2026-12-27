@@ -6,9 +6,9 @@ Every `verirun` subcommand but `cat` supports both human-readable output and mac
 
 | Exit code | Class | When `verirun` returns it |
 | --- | --- | --- |
-| `0` | Success / verified | All tasks succeeded or hit verified cache (`run`); manifest and blobs verified (`verify`, `show`, `pin`, `attest`, `verify-bundle`); runs are equivalent (`diff`); `unpin`, `gc`, or `completions` completed. |
+| `0` | Success / verified | All tasks succeeded or hit verified cache (`run`); manifest and blobs verified (`verify`, `show`, `pin`, `attest`, `verify-bundle`); a verified blob read (`cat`, `logs`); runs are equivalent (`diff`); `unpin`, `gc`, or `completions` completed. |
 | `1` | Task failure or run diff | One or more tasks failed or timed out (`run`), or two verified manifests differ in status, exit code, streams, or artifacts (`diff`). |
-| `2` | Integrity failure | Corrupt or missing manifest, non-canonical manifest bytes, Merkle root mismatch, corrupt or missing referenced blob, or artifact size mismatch (`verify`, `show`, `diff`, `pin`, `gc`, `run`, `attest`, `extract`, `export`, `import`, `verify-bundle`). |
+| `2` | Integrity failure | Corrupt or missing manifest, non-canonical manifest bytes, Merkle root mismatch, corrupt or missing referenced blob, or artifact size mismatch (`verify`, `show`, `diff`, `pin`, `gc`, `run`, `attest`, `extract`, `export`, `import`, `verify-bundle`, `cat`, `logs`). |
 | `3` | Invalid input or setup | CLI flag error, malformed JSON, duplicate JSON keys, out-of-range integer, DAG cycle, unknown dependency, colliding output, unsafe path, reserved `env` key, missing `--input` host file, or active lock. |
 
 ## CLI subcommands
@@ -56,9 +56,9 @@ verirun completions <bash|zsh|fish|powershell> [--json]
   }
   ```
 - **`verirun show --json`**: verifies the manifest and all referenced blobs first (`INV-CLI-5`), then emits `manifest`, `merkle_root`, and `tasks` (each with `task_id`, `status`, `exit_code`, `exec_digest`, `stdout`, `stderr`, and `artifacts`).
-- **`verirun diff --json`**: verifies both manifests first (`INV-CLI-4`), then emits `first`, `second`, `equivalent`, and `differences` (each naming `task_id`, `kind`, `fields`, `exec_digest`, `status_delta`, and `artifact_deltas`). Pass `--ignore-cache-status` to treat `succeeded` and `cached` with identical outputs as equivalent.
-- **`verirun attest --json`**: verifies the manifest first, then emits `manifest`, `format`, `builder_id`, `subject_count`, and the attestation document itself (an in-toto Statement v1, or a DSSE envelope with `--dsse`).
-- **`verirun explain --json`**: emits `against`, the per-task `dispositions` (each naming `task_id`, `disposition`, and `reason`), and `removed_tasks`, computed against the baseline manifest without writing to the store.
+- **`verirun diff --json`**: verifies both manifests first (`INV-CLI-4`), then emits `first`, `second`, `equivalent`, and `differences` (each naming `task_id`, `kind`, `exec_digest`, `status_delta`, and `artifact_deltas`, with a `fields` object on `changed` rows only). Pass `--ignore-cache-status` to treat `succeeded` and `cached` with identical outputs as equivalent.
+- **`verirun attest --json`**: verifies the manifest first, then emits `manifest`, `format`, `builder_id`, `subject_count`, and the attestation document itself under `attestation` (an in-toto Statement v1, or a DSSE envelope with `--dsse`). With `--output`, the document is written to that path and the JSON carries `output` in place of the embedded document.
+- **`verirun explain --json`**: emits `against`, the per-task `tasks` (each naming `task_id`, `disposition`, `reason`, `predicted_exec_digest`, and `baseline_exec_digest`, the digests null where a side has none), and `removed_tasks`, computed against the baseline manifest without writing to the store.
 - **`verirun graph --json`**: emits `format`, `order`, `edges`, and the rendered `graph` text (Mermaid or Graphviz DOT).
 - **`verirun cat` / `verirun logs` / `verirun extract`**: verifies the manifest/blob before writing raw artifact bytes (`cat`), reading `stdout`/`stderr` (`logs --json`), or materializing output files (`extract --out <DIR>`).
 - **`verirun export` / `verirun verify-bundle` / `verirun import`**: streams self-contained `"VRB1"` binary bundles in `64 KiB` chunks; `import` verifies before touching `--cas` and hydrates `by-exec` cache entries.
