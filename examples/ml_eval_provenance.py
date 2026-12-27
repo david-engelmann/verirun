@@ -3,8 +3,8 @@
 
 Demonstrates:
 1. Building a 3-stage deterministic ML evaluation pipeline using
-   ``PipelineBuilder.add_python_script(..., auto_depends=True)`` without any
-   shell wrapper strings.
+   ``PipelineBuilder.add_python_script`` (whose ``auto_depends`` defaults to
+   ``True``) without any shell wrapper strings.
 2. Streaming live task lifecycle events (``events=True``), verifying the
    manifest, rendering the DAG to Mermaid (``pipeline.graph()``), and emitting
    a deterministic DSSE SLSA Provenance v1.0 attestation (``verirun.attest``).
