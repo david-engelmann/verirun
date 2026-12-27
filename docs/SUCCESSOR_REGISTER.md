@@ -5047,3 +5047,39 @@ and 5 stand closed. Findings 2
 and 6, the fuzz README, its new
 seed corpus, and the example
 docstring, are next.
+
+## Perfection programme, tenth round: the fourth fuzz target stands documented, and closure
+
+Findings 2 and 6 are settled,
+and the tenth round closes. The
+fuzz README now carries the
+fourth target in all four
+places it was missing: the
+intro names the bundle framing
+surface, the targets table
+carries bundle_parse with its
+entry point and the invariants
+it exercises, the campaign
+commands include it, and a seed
+corpus stands at
+fuzz/seeds/bundle_parse, a
+valid bundle exported from a
+successful run of the tree's own
+example pipeline and a corrupt
+companion convicted at exit 2,
+so the README's documented flow
+can be followed for the target
+it names. The ML provenance
+example's docstring now says
+the demo relies on
+add_python_script's default for
+auto_depends, which is the
+behaviour it always showed.
+
+Disposition: all six of the
+tenth round's findings stand
+closed, two Minors and four
+Nits, none accepted without
+change. The book, the examples,
+and the fuzz package now say
+what the tree does.
