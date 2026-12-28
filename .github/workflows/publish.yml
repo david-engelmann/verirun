@@ -20,6 +20,11 @@ on:
         options:
           - publish
           - package-only
+      allow_branch_publish:
+        description: "Publish from a non-tag ref (deliberate only, the publish job refuses otherwise)"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -127,6 +132,11 @@ jobs:
       contents: read
       id-token: write
     steps:
+      - name: Refuse publish from a non-tag ref without the deliberate input
+        if: ${{ !startsWith(github.ref, 'refs/tags/v') && !inputs.allow_branch_publish }}
+        run: |
+          echo "::error::Refusing to publish from ${{ github.ref }}. A dispatch cut from a non-tag ref ships whatever version the branch carries, so it needs the allow_branch_publish input set deliberately."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install the pinned toolchain
         run: |

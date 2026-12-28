@@ -117,7 +117,7 @@ jobs:
           }
           JSON
 
-          MANIFEST="$("$VERIRUN" run --cas "$SMOKE_DIR/cas" --work "$SMOKE_DIR/work" --pin "$SMOKE_DIR/pipeline.json")"
+          MANIFEST="$("$VERIRUN" run --pin --cas "$SMOKE_DIR/cas" --work "$SMOKE_DIR/work" "$SMOKE_DIR/pipeline.json")"
           "$VERIRUN" verify --cas "$SMOKE_DIR/cas" "$MANIFEST"
 
   install-script:
