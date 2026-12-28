@@ -5315,3 +5315,87 @@ round's four findings stand
 closed, one Minor and three
 Nits, none accepted without
 change.
+
+## Perfection programme, thirteenth round: opening audit
+
+The thirteenth round audits the
+front-door documents, the root
+set and the docs index set with
+the crate readmes, against the
+0.4.0 tree and binary. Two
+read-only lanes reported. No
+Blockers and no Majors. Five
+Minors and four Nits.
+
+Finding 1: the security policy
+names the 0.2.x line as the one
+security fixes land on. The
+tree stands at 0.4.0 in every
+version home. Disposition: the
+policy names the current line.
+
+Finding 2: the changelog's
+0.4.0 section names an import
+flag that does not exist. No
+hydrate flag stands in the CLI
+or the SDK. Hydration is
+unconditional and internal to
+import. Disposition: the
+section states the behaviour
+instead of the flag.
+
+Finding 3: the contributing
+guide's property paragraph
+states the thousand and ten
+thousand volumes without the
+qualification the tree itself
+states, that the rust job owns
+the policy while the msrv job
+and the main-push platform jobs
+run one hundred cases.
+Disposition: the paragraph
+carries the qualification.
+
+Finding 4: the contributing
+guide's gate list omits the
+hosted hygiene, audit, deny,
+Python, and examples gates and
+never names the make ci mirror.
+Disposition: the section names
+the full gate set and the
+mirror.
+
+Finding 5: the documentation
+index's invariant family list
+omits the bundle family, eleven
+families named of the twelve
+the catalog holds. Disposition:
+the list names all twelve.
+
+Findings 6 and 7: the core and
+store readmes' module lists
+each omit the public bundle
+module, the one module behind
+three of the CLI's commands.
+Disposition: each list gains
+its bundle bullet.
+
+Finding 8: the FAQ's diff
+sentence blends the two output
+renderings, quoting a text form
+phrase and a JSON field as one
+report. Disposition: the
+sentence separates the forms.
+
+Finding 9: the CLI readme's
+synopsis block shows the seed
+flag on one command of
+seventeen, though it is one
+global argument the binary
+accepts on all seventeen.
+Disposition: every synopsis
+carries it.
+
+Disposition: all nine findings
+are charged together as one
+slice across eight files.
