@@ -12,11 +12,13 @@ license:
   - MIT
   - Apache-2.0
 repository-code: "https://github.com/david-engelmann/verirun"
-url: "https://docs.rs/verirun-core"
+url: "https://david-engelmann.github.io/verirun/"
 keywords:
   - deterministic-execution
   - content-addressed-storage
   - merkle-tree
   - rfc8785
   - reproducibility
+  - provenance
+  - slsa
   - rust

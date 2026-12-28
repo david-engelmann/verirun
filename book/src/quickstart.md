@@ -111,6 +111,9 @@ verirun verify --cas ./cas --json "$MANIFEST"
 The repository ships self-contained runnable scripts in [`examples/`](https://github.com/david-engelmann/verirun/tree/main/examples) that are executed continuously in CI:
 
 - [`examples/reproducible_eval_pipeline.py`](https://github.com/david-engelmann/verirun/blob/main/examples/reproducible_eval_pipeline.py): 3-task evaluation DAG (`prepare_dataset` -> `score_candidates` -> `summarize_report`) proving worker-count determinism, warm `by-exec` caching, manifest diffing, and 1-byte tamper conviction (`exit_code == 2`).
+- [`examples/model_regression_gate.py`](https://github.com/david-engelmann/verirun/blob/main/examples/model_regression_gate.py): portable `"VRB1"` bundle export, offline verification, cross-store import, threshold regression diffing, and 1-byte bundle tamper conviction.
+- [`examples/ml_eval_provenance.py`](https://github.com/david-engelmann/verirun/blob/main/examples/ml_eval_provenance.py): zero-shell `PipelineBuilder.add_python_script` DAG with inferred edges, live `RunEvent` streaming, Mermaid rendering, DSSE SLSA Provenance v1.0 attestation, and `explain` cache planning.
 - [`examples/run_and_verify.sh`](https://github.com/david-engelmann/verirun/blob/main/examples/run_and_verify.sh): POSIX shell CLI walkthrough exercising `run --pin --json`, `show --json`, `verify --json`, and `gc --dry-run --json`.
+- [`examples/repeat_digest.sh`](https://github.com/david-engelmann/verirun/blob/main/examples/repeat_digest.sh): two-store cold repeat-digest check proving identical manifest digests and empty `diff`.
 
 Next, read the [Step-by-step tutorial](docs/TUTORIAL.md) or the [CLI and Python SDK reference](./cli-and-python.md).

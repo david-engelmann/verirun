@@ -29,6 +29,8 @@
 
 `verirun` executes finite task DAGs in scrubbed sandboxes, stores every input, log, and artifact in a crash-safe SHA-256 content-addressed store (CAS), and seals the run in an RFC 8785 canonical Merkle manifest. Export any run into one self-contained `.vrb` proof bundle that anyone can verify offline via the CLI or the zero-upload [browser WASM `.vrb` verifier](https://david-engelmann.github.io/verirun/playground/index.html) with single-byte tamper conviction (`exit 2`).
 
+> **Check this site's own proof in your browser:** Open the [Live WASM Proof & Verifier](https://david-engelmann.github.io/verirun/playground/index.html). It automatically verifies a real `site-proof.vrb` bundle built from two independent cold `verirun` runs (`jobs=1` and `jobs=4`), displays the verified numbers, Merkle tree, and SLSA Provenance v1.0 DSSE envelope, and lets you flip any single byte to watch it turn red (`exit 2`).
+
 Given the same JSON spec, input bytes, and deterministic tasks, `verirun` produces the byte-identical manifest digest from any working directory and any `--jobs` worker count.
 
 ## 30-second run from a clone

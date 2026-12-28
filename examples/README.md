@@ -39,6 +39,24 @@ Captured output:
 [4/4] 1-byte tamper convicted:   exit_code=2, kind=blob_mismatch
 ```
 
+`model_regression_gate.py`:
+
+```text
+[1/4] baseline manifest (jobs=1 & jobs=2): db48f74a94f690a6...
+[2/4] VRB1 bundle exported (1273B), offline verified, pinned in audit CAS
+[3/4] regression diff detected: ['regression_gate', 'score_model']
+[4/4] 1-byte bundle tamper convicted: exit_code=2, kind=bundle_truncated
+```
+
+`ml_eval_provenance.py`:
+
+```text
+[1/4] dag order + edges:   prepare_split, score_predictions, gate_release (2 edges)
+[2/4] cold manifest + events: 81e571f1002130173c301b24384de3faf8053dda6ea3c60512d00040fa61ac9f (6 events, gate=PASS)
+[3/4] dsse slsa provenance: format=dsse, subjects=4
+[4/4] explain + rerun delta: prepare=spec_or_input_changed, gate=FAIL, diff_tasks=3
+```
+
 ```sh
 sh examples/run_and_verify.sh
 ```

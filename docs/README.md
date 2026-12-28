@@ -8,7 +8,8 @@ Normative specifications, step-by-step walkthroughs, and crate references for `v
 | --- | --- |
 | [TUTORIAL.md](TUTORIAL.md) | End-to-end CLI walkthrough covering cold DAG execution, verified `by-exec` caching, `verify`, `show`, `diff`, `pin`, and `gc`. |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Normative specification for crate boundaries, RFC 8785 canonical JSON, `verirun/v1/*` domain-separated hashing, 4-step atomic CAS puts, hermetic sandboxes, and exit codes. |
-| [INVARIANTS.md](INVARIANTS.md) | Formal invariant catalog (`INV-CAN-*`, `INV-HASH-*`, `INV-CAS-*`, `INV-DAG-*`, `INV-RUN-*`, `INV-SBX-*`, `INV-MAN-*`, `INV-GC-*`, `INV-CLI-*`, `INV-LAT-*`, `INV-PLAT-*`) mapped 1-to-1 to tests and fault oracles. |
+| [INVARIANTS.md](INVARIANTS.md) | Formal invariant catalog (`INV-CAN-*`, `INV-HASH-*`, `INV-CAS-*`, `INV-DAG-*`, `INV-RUN-*`, `INV-SBX-*`, `INV-MAN-*`, `INV-BND-*`, `INV-GC-*`, `INV-CLI-*`, `INV-LAT-*`, `INV-PLAT-*`) mapped 1-to-1 to tests and fault oracles. |
+| [PERFORMANCE.md](PERFORMANCE.md) | Throughput baselines with runner and commit provenance (`cargo bench --workspace --locked`). |
 | [COMPARISON.md](COMPARISON.md) | Trade-offs against `make`/`just`, `Bazel`/`Buck2`/`Nix`, container workflow runners, and ad-hoc Python eval scripts. |
 | [FAQ.md](FAQ.md) | Operational answers on cold vs warm manifests (`INV-RUN-7`), IEEE-754 safe-integer bounds, concurrent `--cas` sharing, and garbage collection. |
 | [WHY.md](WHY.md) | Short briefing on the problem, why it matters now, the mechanism, and measured results with captured output. |
@@ -20,7 +21,9 @@ Normative specifications, step-by-step walkthroughs, and crate references for `v
 | [Root README](../README.md) | Python `PipelineBuilder` and CLI quickstart, pipeline and Merkle diagrams, exit-code contract, and throughput baselines. |
 | [verirun-core README](../crates/verirun-core/README.md) | Zero-dependency JSON parser, RFC 8785 encoder, digest framing, DAG validator, and manifest model. |
 | [verirun-platform README](../crates/verirun-platform/README.md) | Unix process groups / Windows Job Objects, no-follow `DirHandle`, and atomic `rename_replace`. |
-| [verirun-store README](../crates/verirun-store/README.md) | Sharded filesystem CAS, subprocess runner, deterministic scheduler, `by-exec` cache, and `gc`. |
+| [verirun-store README](../crates/verirun-store/README.md) | Sharded filesystem CAS, portable `"VRB1"` bundle streaming, subprocess runner, deterministic scheduler, `by-exec` cache, and `gc`. |
+| [verirun-cli README](../crates/verirun-cli/README.md) | CLI installation (`install.sh`, `install.ps1`, `cargo-binstall`), full subcommand summary, shell completions, and exit codes. |
+| [Live WASM Proof Workbench](https://david-engelmann.github.io/verirun/playground/index.html) | Browser Rust/WASM verifier for this site's own `site-proof.vrb`, virtual DAG/cache lab, offline `.vrb` drop verifier, and RFC 8785 checker. |
 | [examples/README.md](../examples/README.md) · [AGENTS.md](../AGENTS.md) | Runnable Python and POSIX shell pipelines plus agent integration rules. |
 
 ## Governance and Programme Records

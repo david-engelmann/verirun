@@ -14,6 +14,7 @@ This crate depends strictly on the Rust standard library and forbids unsafe code
 - `dag` validates `TaskSpec` graphs in a fixed check order and computes deterministic Kahn topological schedules.
 - `paths` validates and normalizes sandbox relative paths without touching the host filesystem.
 - `manifest` builds, encodes, parses, verifies, and diffs `Manifest`, `TaskRecord`, and `ArtifactRecord` values.
+- `bundle` encodes, decodes, and verifies deterministic self-contained `"VRB1"` portable run bundles offline (`INV-BND-1..4`).
 - `error` defines all typed domain errors with full diagnostic context.
 
 ## Usage

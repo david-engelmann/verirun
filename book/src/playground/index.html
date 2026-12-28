@@ -3,64 +3,617 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>verirun Interactive Rust/WASM Workbench</title>
+<title>verirun Live Proof &amp; Interactive Rust/WASM Verifier</title>
 <style>
-  :root { color-scheme: dark; --bg: #0d1117; --card: #161b22; --panel: #0b0f14; --border: #30363d; --fg: #e6edf3; --muted: #8b949e; --ok: #34d399; --info: #38bdf8; --warn: #f59e0b; --err: #f87171; }
+  :root {
+    color-scheme: dark;
+    --bg: #080c12;
+    --bg-elev: #0f1520;
+    --card: #121926;
+    --panel: #0b1018;
+    --border: #263145;
+    --border-strong: #374660;
+    --fg: #e8eef6;
+    --muted: #8fa0b8;
+    --ok: #34d399;
+    --ok-bg: rgba(16, 185, 129, 0.14);
+    --ok-border: rgba(52, 211, 153, 0.55);
+    --info: #38bdf8;
+    --info-bg: rgba(56, 189, 248, 0.14);
+    --warn: #fbbf24;
+    --warn-bg: rgba(245, 158, 11, 0.15);
+    --err: #f87171;
+    --err-bg: rgba(239, 68, 68, 0.16);
+    --err-border: rgba(248, 113, 113, 0.72);
+    --accent: #3b82f6;
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 16px; background: var(--bg); color: var(--fg); font: 13px/1.45 ui-sans-serif, system-ui, -apple-system, sans-serif; }
-  .wrap { max-width: 1020px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
-  .tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--border); padding-bottom: 10px; flex-wrap: wrap; }
-  .tab { background: var(--panel); color: var(--muted); border: 1px solid var(--border); border-radius: 6px; padding: 7px 12px; font-weight: 600; cursor: pointer; }
-  .tab.active { background: #1f6feb; color: #fff; border-color: #388bfd; }
-  .pane { display: none; flex-direction: column; gap: 12px; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: radial-gradient(circle at 20% 0%, #101b2e 0%, var(--bg) 48%);
+    color: var(--fg);
+    font: 13.5px/1.5 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    min-height: 100vh;
+    padding: 16px;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+
+  /* Header */
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-mark {
+    width: 30px; height: 30px; border-radius: 8px;
+    background: linear-gradient(135deg, #10b981 0%, #3b82f6 100%);
+    display: grid; place-items: center;
+    color: #06101a; font: 800 15px ui-monospace, Menlo, monospace;
+    flex-shrink: 0;
+  }
+  .brand-title { font-size: 16px; font-weight: 800; letter-spacing: -0.02em; margin: 0; line-height: 1.2; }
+  .brand-sub { font-size: 12px; color: var(--muted); margin: 0; }
+  .nav-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .nav-link {
+    color: var(--fg);
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 11px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+  }
+  .nav-link:hover { border-color: var(--info); color: #fff; }
+  .nav-link:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--info);
+    outline-offset: 2px;
+  }
+
+  /* Tabs */
+  .tabs {
+    display: flex;
+    gap: 7px;
+    flex-wrap: wrap;
+    background: var(--bg-elev);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 6px;
+  }
+  .tab {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid transparent;
+    border-radius: 7px;
+    padding: 8px 13px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+  }
+  .tab:hover { color: var(--fg); background: rgba(255,255,255,0.04); }
+  .tab.active { background: #1d4ed8; color: #fff; border-color: #60a5fa; }
+
+  .pane { display: none; flex-direction: column; gap: 14px; }
   .pane.active { display: flex; }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
-  h2 { margin: 0; font-size: 12px; text-transform: uppercase; color: var(--muted); letter-spacing: 0.05em; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  @media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+
+  /* Hero status banner */
+  .hero-banner {
+    border-radius: 12px;
+    padding: 18px 20px;
+    border: 1.5px solid var(--border);
+    background: var(--card);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  }
+  .hero-banner.ok {
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, #101925 65%);
+    border-color: var(--ok-border);
+    box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.18), 0 12px 32px rgba(16, 185, 129, 0.08);
+  }
+  .hero-banner.err {
+    background: linear-gradient(135deg, rgba(239, 68, 68, 0.22) 0%, #1c1016 65%);
+    border-color: var(--err-border);
+    box-shadow: 0 0 0 1px rgba(248, 113, 113, 0.28), 0 12px 32px rgba(239, 68, 68, 0.14);
+  }
+  .hero-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  .hero-status {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .hero-dot {
+    width: 12px; height: 12px; border-radius: 99px;
+    background: var(--muted);
+    flex-shrink: 0;
+  }
+  .hero-banner.ok .hero-dot { background: var(--ok); box-shadow: 0 0 12px var(--ok); }
+  .hero-banner.err .hero-dot { background: var(--err); box-shadow: 0 0 14px var(--err); }
+  .hero-title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .hero-banner.ok .hero-title { color: #a7f3d0; }
+  .hero-banner.err .hero-title { color: #fecaca; }
+  .hero-subtitle { margin: 2px 0 0 0; font-size: 12.5px; color: var(--fg); opacity: 0.9; overflow-wrap: anywhere; }
+
+  .digest-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 780px) { .digest-grid { grid-template-columns: 1fr; } }
+  .digest-cell {
+    background: rgba(5, 8, 14, 0.72);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+  .digest-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .digest-value {
+    font: 11.5px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--fg);
+    overflow-wrap: anywhere;
+  }
+
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+  @media (max-width: 780px) { .kpi-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px 13px;
+  }
+  .kpi-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 700; }
+  .kpi-val { font: 800 18px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 2px; color: var(--fg); }
+  .kpi-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+  /* Cards & layout */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+  h2 {
+    margin: 0;
+    font-size: 11.5px;
+    text-transform: uppercase;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+    font-weight: 800;
+  }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 820px) { .grid2 { grid-template-columns: 1fr; } }
   .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  button { font: 12px ui-sans-serif, system-ui, sans-serif; font-weight: 600; padding: 6px 11px; border-radius: 6px; border: 1px solid #388bfd; background: #1f6feb; color: #fff; cursor: pointer; }
-  button.sec { background: #21262d; border-color: var(--border); color: var(--fg); }
-  button.danger { background: #9b1c1c; border-color: #f87171; }
+  .between { justify-content: space-between; }
+
+  /* Buttons & controls */
+  button {
+    font: 12px/1.2 ui-sans-serif, system-ui, sans-serif;
+    font-weight: 700;
+    padding: 7px 12px;
+    border-radius: 7px;
+    border: 1px solid #60a5fa;
+    background: #1d4ed8;
+    color: #fff;
+    cursor: pointer;
+    transition: transform 80ms ease, opacity 120ms ease, border-color 120ms ease, background 120ms ease;
+  }
+  button:hover:not(:disabled) { filter: brightness(1.1); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button.sec { background: #1a2333; border-color: var(--border-strong); color: var(--fg); }
+  button.ok-btn { background: #065f46; border-color: #34d399; color: #ecfdf5; }
+  button.danger { background: #7f1d1d; border-color: #f87171; color: #fef2f2; }
+  button.danger.active-attack { background: #dc2626; border-color: #fecaca; box-shadow: 0 0 0 2px rgba(248, 113, 113, 0.35); }
+  button.ok-btn.active-attack { background: #059669; border-color: #a7f3d0; }
+  button.tiny { font-size: 11px; padding: 4px 8px; border-radius: 5px; font-weight: 600; }
+  button.chip {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    color: var(--fg);
+    font: 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+    padding: 4px 8px;
+    border-radius: 99px;
+  }
+  button.chip:hover { border-color: var(--info); }
+  button.chip.mutated { border-color: var(--err); background: var(--err-bg); color: #fecaca; }
   button:disabled { opacity: 0.45; cursor: default; }
-  textarea, input, select { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; padding: 7px 9px; border-radius: 6px; border: 1px solid var(--border); background: #010409; color: var(--fg); }
-  textarea { width: 100%; min-height: 76px; resize: vertical; }
-  .mono { font: 12px ui-monospace, Menlo, monospace; overflow-wrap: anywhere; word-break: normal; }
-  .box { background: #010409; border: 1px solid var(--border); border-radius: 6px; padding: 9px 10px; }
-  .badge { display: inline-block; padding: 2px 7px; border-radius: 99px; font: 11px ui-monospace, Menlo, monospace; font-weight: 700; }
-  .badge.ok { background: rgba(52,211,153,0.14); color: var(--ok); }
-  .badge.cached { background: rgba(56,189,248,0.14); color: var(--info); }
-  .badge.err { background: rgba(248,113,113,0.16); color: var(--err); }
-  .badge.warn { background: rgba(245,158,11,0.16); color: var(--warn); }
-  table { width: 100%; border-collapse: collapse; font: 12px ui-monospace, Menlo, monospace; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
-  th { color: var(--muted); font-family: ui-sans-serif, system-ui, sans-serif; font-size: 11px; text-transform: uppercase; }
-  .svg-host svg { width: 100%; height: auto; display: block; }
-  .drop { border: 2px dashed var(--border); border-radius: 8px; padding: 18px; text-align: center; background: #010409; cursor: pointer; }
-  .drop.over { border-color: var(--info); background: rgba(56,189,248,0.06); }
+
+  textarea, input, select {
+    font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+    padding: 7px 9px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: #06090f;
+    color: var(--fg);
+  }
+  textarea { width: 100%; min-height: 78px; resize: vertical; }
+  .mono { font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-wrap: anywhere; }
+  .box {
+    background: #06090f;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  pre.code {
+    margin: 0;
+    background: #06090f;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font: 11.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: #dbeafe;
+    overflow-x: auto;
+    max-height: 280px;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+
+  /* Badges */
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 99px;
+    font: 11px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-weight: 700;
+    border: 1px solid transparent;
+    vertical-align: middle;
+  }
+  .badge.ok { background: var(--ok-bg); color: var(--ok); border-color: rgba(52,211,153,0.35); }
+  .badge.cached { background: var(--info-bg); color: var(--info); border-color: rgba(56,189,248,0.35); }
+  .badge.err { background: var(--err-bg); color: var(--err); border-color: rgba(248,113,113,0.45); }
+  .badge.warn { background: var(--warn-bg); color: var(--warn); border-color: rgba(245,158,11,0.35); }
+
+  /* Tables */
+  .table-wrap { width: 100%; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  th, td { text-align: left; padding: 7px 9px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-family: ui-sans-serif, system-ui, sans-serif; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+  .svg-host svg { width: 100%; height: auto; display: block; border-radius: 10px; }
+
+  /* Artifact cards */
+  .artifact-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  @media (max-width: 900px) { .artifact-grid { grid-template-columns: 1fr; } }
+  .artifact-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+  }
+  .artifact-card.tampered { border-color: var(--err-border); background: rgba(239,68,68,0.08); }
+
+  .drop {
+    border: 2px dashed var(--border-strong);
+    border-radius: 10px;
+    padding: 24px 18px;
+    text-align: center;
+    background: #06090f;
+    cursor: pointer;
+    transition: border-color 140ms ease, background 140ms ease;
+  }
+  .drop:hover, .drop.over { border-color: var(--info); background: rgba(56,189,248,0.07); }
+
+  details {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  summary {
+    cursor: pointer;
+    font-weight: 700;
+    font-size: 12.5px;
+    color: var(--fg);
+    list-style: none;
+  }
+  summary::-webkit-details-marker { display: none; }
+  summary::before { content: "+ "; color: var(--info); font-family: ui-monospace, monospace; }
+  details[open] summary::before { content: "- "; }
+  details > div { margin-top: 10px; }
+
+  .cli-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    background: #06090f;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 10px;
+  }
+  .cli-bar code { font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: #93c5fd; }
+  .pill-status { font: 11px ui-monospace, monospace; font-weight: 700; }
+  .muted { color: var(--muted); }
+  .footer-note { text-align: center; font-size: 11.5px; color: var(--muted); padding: 4px 0 8px; }
+
+  /* Embedded iframe mode */
+  body.embedded { padding: 8px; background: var(--bg); }
+  body.embedded .topbar { display: none; }
+
+  /* Interactive 128-byte Hex + ASCII inspector */
+  .hex-panel {
+    background: #05080f;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .hex-grid {
+    font: 11.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+    overflow-x: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .hex-row {
+    display: grid;
+    grid-template-columns: 62px 1fr 142px;
+    gap: 10px;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .hex-off { color: var(--muted); font-size: 11px; user-select: none; }
+  .hex-bytes { display: flex; gap: 3px; }
+  .hex-byte {
+    display: inline-block;
+    min-width: 21px;
+    text-align: center;
+    padding: 1px 2px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--fg);
+    font: inherit;
+    cursor: pointer;
+  }
+  .hex-byte.sec-header { color: #93c5fd; }
+  .hex-byte.sec-manifest { color: #c4b5fd; }
+  .hex-byte.sec-blob { color: #6ee7b7; }
+  .hex-byte:hover { border-color: var(--info); background: rgba(56,189,248,0.16); }
+  .hex-byte.gap-right { margin-right: 6px; }
+  .hex-byte.mutated {
+    background: #dc2626;
+    border-color: #fecaca;
+    color: #fff;
+    font-weight: 800;
+  }
+  .hex-ascii { letter-spacing: 0.04em; color: var(--muted); }
+  .hex-ascii .asc-mut { background: #dc2626; color: #fff; border-radius: 2px; font-weight: 800; }
+  .explain-strip {
+    background: #06090f;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <div class="tabs">
-    <button class="tab active" data-tab="dag">1. DAG, by-exec Cache &amp; Diff</button>
-    <button class="tab" data-tab="vrb">2. VRB1 Proof Bundle &amp; .vrb Verifier</button>
-    <button class="tab" data-tab="jcs">3. Strict RFC 8785 (JCS) Verifier</button>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">vr</div>
+      <div>
+        <h1 class="brand-title">verirun Live Proof &amp; WASM Verifier</h1>
+        <p class="brand-sub">100% client-side Rust/WASM verification of RFC 8785 Merkle manifests and VRB1 proof bundles. Zero upload.</p>
+      </div>
+    </div>
+    <nav class="nav-links" aria-label="Site links">
+      <span id="globalPill" class="badge cached pill-status">Loading WASM...</span>
+      <a class="nav-link" href="../index.html" target="_top">Docs Book</a>
+      <a class="nav-link" href="https://github.com/david-engelmann/verirun" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Workbench views">
+    <button class="tab active" role="tab" aria-selected="true" data-tab="proof">1. Live Page Proof (site-proof.vrb)</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="dag">2. DAG, by-exec Cache &amp; Diff</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="drop">3. Offline .vrb File Verifier</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="jcs">4. Strict RFC 8785 (JCS) Verifier</button>
   </div>
 
-  <div id="pane-dag" class="pane active">
+  <!-- TAB 1: LIVE SELF-VERIFYING PAGE PROOF -->
+  <section id="pane-proof" class="pane active" role="tabpanel">
+    <div id="proofBanner" class="hero-banner">
+      <div class="hero-top">
+        <div class="hero-status">
+          <span class="hero-dot" aria-hidden="true"></span>
+          <div>
+            <h2 id="proofTitle" class="hero-title" style="text-transform:none;">Verifying this page's own proof bundle in WASM...</h2>
+            <p id="proofSubtitle" class="hero-subtitle">Fetching ./site-proof.vrb and checking every SHA-256 hash locally in your browser.</p>
+          </div>
+        </div>
+        <div class="row">
+          <span id="proofSourceBadge" class="badge cached">loading</span>
+          <button id="loadCiProofBtn" class="sec" type="button" style="display:none;">Load CI site-proof.vrb</button>
+          <button id="restoreProofBtn" class="ok-btn" type="button" disabled>Restore Clean Proof</button>
+          <button id="downloadProofBtn" class="sec" type="button" disabled>Download site-proof.vrb</button>
+        </div>
+      </div>
+
+      <div class="digest-grid">
+        <div class="digest-cell">
+          <div class="digest-label">
+            <span>Manifest Digest (SHA-256, RFC 8785)</span>
+            <button class="sec tiny copy-btn" data-copy-target="proofManifestHex" type="button">Copy</button>
+          </div>
+          <div id="proofManifestHex" class="digest-value">-</div>
+        </div>
+        <div class="digest-cell">
+          <div class="digest-label">
+            <span>Merkle Root (verirun/v1/node)</span>
+            <button class="sec tiny copy-btn" data-copy-target="proofRootHex" type="button">Copy</button>
+          </div>
+          <div id="proofRootHex" class="digest-value">-</div>
+        </div>
+      </div>
+
+      <div class="cli-bar">
+        <code id="proofCliCmd">verirun verify-bundle site-proof.vrb</code>
+        <button class="sec tiny copy-btn" data-copy-target="proofCliCmd" type="button">Copy CLI Check</button>
+      </div>
+    </div>
+
+    <div class="kpi-row">
+      <div class="kpi">
+        <div class="kpi-label">Gate Verdict</div>
+        <div id="kpiGate" class="kpi-val">-</div>
+        <div id="kpiGateSub" class="kpi-sub">from sealed proof_report.json</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Eval Pass Rate</div>
+        <div id="kpiPass" class="kpi-val">-</div>
+        <div id="kpiPassSub" class="kpi-sub">deterministic threshold check</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Two-Store Determinism</div>
+        <div id="kpiRepeat" class="kpi-val">-</div>
+        <div id="kpiRepeatSub" class="kpi-sub">jobs=1 vs jobs=4 cold stores</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Bundle Wire Closure</div>
+        <div id="kpiWire" class="kpi-val">-</div>
+        <div id="kpiWireSub" class="kpi-sub">tasks, blobs, and header</div>
+      </div>
+    </div>
+
     <div class="card">
-      <h2>3-Task Evaluation Pipeline (Compiled from verirun-core)</h2>
+      <div class="row between">
+        <h2>1-Byte Tamper Lab (Mutate This Page's Live Proof)</h2>
+        <span id="mutationBadge" class="badge ok">0 bytes modified</span>
+      </div>
+      <div class="row">
+        <button class="ok-btn proof-attack-btn active-attack" data-attack="clean" type="button" disabled>Clean Proof (exit 0)</button>
+        <button class="danger proof-attack-btn" data-attack="flip_artifact" type="button" disabled>Flip 1 Artifact Byte</button>
+        <button class="danger proof-attack-btn" data-attack="flip_manifest" type="button" disabled>Flip 1 Manifest Byte</button>
+        <button class="danger proof-attack-btn" data-attack="corrupt_flags" type="button" disabled>Corrupt Header Flags</button>
+        <button class="danger proof-attack-btn" data-attack="truncate" type="button" disabled>Truncate (-7B)</button>
+        <button class="danger proof-attack-btn" data-attack="trailing" type="button" disabled>Append Trailing Bytes</button>
+      </div>
+      <div class="row">
+        <label class="mono" for="offsetInput">Custom byte offset:</label>
+        <input id="offsetInput" type="number" min="0" value="56" style="width:96px">
+        <button id="flipOffsetBtn" class="danger" type="button" disabled>Flip Byte at Offset (XOR 0x01)</button>
+        <span id="mutationDetail" class="mono muted">Click any attack or jump to a section offset below.</span>
+      </div>
+      <div id="sectionChips" class="row"></div>
+      <div class="hex-panel">
+        <div class="row between">
+          <span id="hexRangeLabel" class="mono muted">Hex inspector (click any byte to flip XOR 0x01)</span>
+          <div class="row">
+            <span class="badge cached" style="font-size:10px;">header</span>
+            <span class="badge warn" style="font-size:10px;color:#c4b5fd;background:rgba(139,92,246,0.16);border-color:rgba(167,139,250,0.4);">manifest</span>
+            <span class="badge ok" style="font-size:10px;">blob</span>
+            <button id="hexPrevBtn" class="sec tiny" type="button" disabled>Prev 128B</button>
+            <button id="hexNextBtn" class="sec tiny" type="button" disabled>Next 128B</button>
+          </div>
+        </div>
+        <div id="hexGrid" class="hex-grid"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row between">
+        <h2>Merkle Commitment Tree (Live Conviction Path)</h2>
+        <span id="merkleLegend" class="mono muted">Green: verified leaf/node · Blue: root · Red: convicted path</span>
+      </div>
+      <div id="proofSvgHost" class="svg-host"></div>
+    </div>
+
+    <div class="card">
+      <div class="row between">
+        <h2>Verified Numbers &amp; Artifacts Inside This Page's Proof</h2>
+        <span class="mono muted">Streamed and SHA-256 verified from VRB1 wire bytes</span>
+      </div>
+      <div id="proofArtifactsHost" class="artifact-grid"></div>
+    </div>
+
+    <div class="card">
+      <h2>Deep Cryptographic Inspection</h2>
+      <details>
+        <summary>VRB1 56-Byte Binary Header &amp; Wire Layout</summary>
+        <div><pre id="proofHeaderHex" class="code"></pre></div>
+      </details>
+      <details>
+        <summary>Canonical RFC 8785 Manifest JSON</summary>
+        <div><pre id="proofManifestJson" class="code"></pre></div>
+      </details>
+      <details>
+        <summary>SLSA Provenance v1.0 (DSSE / in-toto Statement v1)</summary>
+        <div><pre id="proofDsseJson" class="code">No site-proof.dsse.json loaded.</pre></div>
+      </details>
+      <details>
+        <summary>Two-Store Repeat-Digest &amp; Warm-Cache Proof Metadata</summary>
+        <div><pre id="proofMetaJson" class="code">No site-proof.meta.json loaded.</pre></div>
+      </details>
+    </div>
+  </section>
+
+  <!-- TAB 2: INTERACTIVE DAG / CACHE / DIFF -->
+  <section id="pane-dag" class="pane" role="tabpanel">
+    <div class="card">
+      <h2>Interactive 3-Task Evaluation Pipeline (Compiled from verirun-core)</h2>
       <div class="grid2">
         <div>
-          <label class="mono" for="csvInput">raw.csv input</label>
+          <label class="mono muted" for="csvInput">raw.csv input</label>
           <textarea id="csvInput">candidate,score
 alice,92
 bob,78
 carol,85
 dave,94</textarea>
         </div>
-        <div style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;flex-direction:column;gap:9px;">
           <div class="row">
             <label>THRESHOLD <input id="thresholdInput" type="number" value="80" style="width:76px"></label>
             <label>Host env
@@ -73,17 +626,20 @@ dave,94</textarea>
           <div class="row">
             <button id="runDagBtn" type="button" disabled>Run Pipeline</button>
             <button id="resetDagBtn" class="sec" type="button" disabled>Reset by-exec Cache</button>
+            <button id="sendToTamperBtn" class="sec" type="button" disabled>Inspect Run in Tamper Lab</button>
+            <button id="downloadDagVrbBtn" class="sec" type="button" disabled>Download .vrb</button>
           </div>
-          <div id="dagMeta" class="mono">Loading WASM...</div>
+          <div id="explainStrip" class="explain-strip mono muted">Pre-run cache plan loading...</div>
+          <div id="dagMeta" class="mono muted">Loading WASM...</div>
         </div>
       </div>
       <div id="dagSvgHost" class="svg-host"></div>
-      <div id="dagTasksHost"></div>
+      <div id="dagTasksHost" class="table-wrap"></div>
     </div>
 
     <div class="grid2">
       <div class="card">
-        <div class="row" style="justify-content:space-between;">
+        <div class="row between">
           <h2>Manifest Diff (Previous vs Latest)</h2>
           <label class="row"><input id="ignoreCacheChk" type="checkbox"> <span>--ignore-cache-status</span></label>
         </div>
@@ -98,43 +654,39 @@ dave,94</textarea>
           <button class="sec hostile-btn" data-preset="path_escape" type="button">Path Escape</button>
           <button class="sec hostile-btn" data-preset="valid" type="button">Valid Spec</button>
         </div>
-        <textarea id="specBox" style="min-height:70px"></textarea>
+        <textarea id="specBox" style="min-height:74px"></textarea>
         <div id="specVerdict" class="box mono"></div>
       </div>
     </div>
-  </div>
+  </section>
 
-  <div id="pane-vrb" class="pane">
+  <!-- TAB 3: OFFLINE .VRB FILE VERIFIER -->
+  <section id="pane-drop" class="pane" role="tabpanel">
     <div class="card">
-      <div class="row" style="justify-content:space-between;">
-        <h2>VRB1 Wire Tamper Lab (From Latest DAG Run)</h2>
-        <button id="downloadVrbBtn" class="sec" type="button" disabled>Download .vrb File</button>
-      </div>
-      <div class="row">
-        <button class="attack-btn" data-attack="clean" type="button">Clean Bundle</button>
-        <button class="danger attack-btn" data-attack="flip_artifact" type="button">Flip 1 Artifact Byte</button>
-        <button class="danger attack-btn" data-attack="corrupt_flags" type="button">Corrupt Flags</button>
-        <button class="danger attack-btn" data-attack="truncate" type="button">Truncate</button>
-        <button class="danger attack-btn" data-attack="trailing" type="button">Append Trailing Byte</button>
-        <button class="danger attack-btn" data-attack="corrupt_manifest" type="button">Corrupt Manifest Byte</button>
-      </div>
-      <div id="vrbVerdict" class="box mono">Run Tab 1 first or pick an attack above.</div>
-      <div id="vrbHeader" class="box mono"></div>
-      <div id="vrbSvgHost" class="svg-host"></div>
-    </div>
-
-    <div class="card">
-      <h2>Offline .vrb File Verifier (100% Client-Side Rust WASM, Zero Upload)</h2>
-      <div id="dropZone" class="drop">
-        Drop any <code>.vrb</code> bundle exported by <code>verirun export</code> here, or click to pick a file.
+      <h2>Offline .vrb File Verifier (Zero Upload, Runs in Your Browser)</h2>
+      <div id="dropZone" class="drop" tabindex="0" role="button" aria-label="Drop or select a .vrb bundle file">
+        Drop any <code>.vrb</code> bundle exported by <code>verirun export</code> here, or click to select a file.
         <input id="vrbFileInput" type="file" accept=".vrb,application/octet-stream" style="display:none">
       </div>
-      <div id="dropOut" class="box mono">Download the .vrb bundle above and drop it here (or flip a byte cleanly in a hex editor) to verify offline.</div>
+      <div id="dropBanner" class="hero-banner" style="display:none;">
+        <div class="hero-top">
+          <div>
+            <h3 id="dropTitle" class="hero-title" style="text-transform:none;"></h3>
+            <p id="dropSubtitle" class="hero-subtitle"></p>
+          </div>
+          <div class="row">
+            <button id="dropFlipBtn" class="danger" type="button" disabled>Test 1-Byte Flip</button>
+            <button id="dropResetBtn" class="ok-btn" type="button" disabled>Restore Original</button>
+          </div>
+        </div>
+      </div>
       <div id="dropSvgHost" class="svg-host"></div>
+      <div id="dropArtifactsHost" class="artifact-grid"></div>
     </div>
-  </div>
+  </section>
 
-  <div id="pane-jcs" class="pane">
+  <!-- TAB 4: STRICT RFC 8785 (JCS) VERIFIER -->
+  <section id="pane-jcs" class="pane" role="tabpanel">
     <div class="card">
       <h2>Strict JSON Parser &amp; RFC 8785 (JCS) + Pattern S SHA-256</h2>
       <div class="row">
@@ -145,19 +697,23 @@ dave,94</textarea>
       </div>
       <div class="grid2">
         <div>
-          <label class="mono" for="jsonA">Input A</label>
+          <label class="mono muted" for="jsonA">Input A</label>
           <textarea id="jsonA">{"b": [true, 0.0, null], "a": 42, "Z": 1, "\uD83D\uDE80": 2}</textarea>
           <div id="jcsOutA" class="box mono" style="margin-top:6px;"></div>
         </div>
         <div>
-          <label class="mono" for="jsonB">Input B</label>
+          <label class="mono muted" for="jsonB">Input B</label>
           <textarea id="jsonB">{"Z": 1, "a": 42, "\ud83d\ude80": 2, "b": [true, -0.0, null]}</textarea>
           <div id="jcsOutB" class="box mono" style="margin-top:6px;"></div>
         </div>
       </div>
       <div id="jcsVerdict" class="box mono">Loading WASM...</div>
     </div>
-  </div>
+  </section>
+
+  <footer class="footer-note">
+    Powered by <code>verirun-core</code> compiled directly to WebAssembly (<code>#![forbid(unsafe_code)]</code>, <code>std</code> + <code>sha2</code>). No data leaves your browser.
+  </footer>
 </div>
 
 <script type="module">
@@ -165,23 +721,356 @@ dave,94</textarea>
     DagSession,
     hostile_spec_preset,
     inspect_canonical_json,
+    inspect_vrb1_bundle,
+    tamper_vrb1_bundle,
     validate_spec_json,
-    verify_vrb1_bytes,
   } from "./pkg/verirun_playground.js";
 
   const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(s).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+  if (window.self !== window.top) {
+    document.body.classList.add("embedded");
+  }
   let session = null;
+  let ciProofBytes = null;
+  let proofBytes = null;
+  let proofSource = "ci";
+  let proofMeta = null;
+  let proofDsse = null;
+  let currentProofAttack = "clean";
+  let hexWindowStart = 0;
+  let lastProofReport = null;
+  let droppedBytes = null;
+  let droppedName = "";
 
+  function esc(str) {
+    return String(str ?? "")
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;");
+  }
+
+  function hexByte(v) {
+    return v === null || v === undefined ? "?" : "0x" + Number(v).toString(16).toUpperCase().padStart(2, "0");
+  }
+
+  function prettyMaybeJson(text) {
+    try {
+      return JSON.stringify(JSON.parse(text), null, 2);
+    } catch {
+      return text;
+    }
+  }
+
+  // Tabs
   for (const btn of document.querySelectorAll(".tab")) {
     btn.addEventListener("click", () => {
-      document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".tab").forEach((b) => {
+        b.classList.remove("active");
+        b.setAttribute("aria-selected", "false");
+      });
       document.querySelectorAll(".pane").forEach((p) => p.classList.remove("active"));
       btn.classList.add("active");
+      btn.setAttribute("aria-selected", "true");
       $(`pane-${btn.dataset.tab}`).classList.add("active");
     });
   }
 
+  // Copy buttons
+  for (const btn of document.querySelectorAll(".copy-btn")) {
+    btn.addEventListener("click", async () => {
+      const target = $(btn.dataset.copyTarget);
+      if (!target) return;
+      const text = target.textContent.trim();
+      try {
+        await navigator.clipboard.writeText(text);
+        const orig = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = orig; }, 1200);
+      } catch {
+        btn.textContent = "Select & Copy";
+      }
+    });
+  }
+
+  function renderArtifactsGrid(hostId, report) {
+    const host = $(hostId);
+    const tasks = report.tasks || [];
+    if (!tasks.length) {
+      host.innerHTML = `<div class="box mono muted">Manifest could not be parsed after corruption; cryptographic verification failed closed at exit 2.</div>`;
+      return;
+    }
+    const cards = [];
+    for (const t of tasks) {
+      for (const art of (t.artifacts || [])) {
+        const isTampered = !report.verified && (
+          report.kind === "manifest_digest_mismatch" ||
+          report.kind === "bundle_nonzero_flags" ||
+          report.kind === "bundle_truncated" ||
+          report.kind === "bundle_trailing_bytes" ||
+          (report.kind === "blob_mismatch" && report.verdict.includes(t.task_id))
+        );
+        const badgeCls = isTampered ? "err" : (t.status === "cached" ? "cached" : "ok");
+        const statusTxt = isTampered ? "CONVICTED" : t.status;
+        const preview = art.content
+          ? `<pre class="code">${esc(prettyMaybeJson(art.content))}</pre>`
+          : `<div class="box mono muted">${report.verified ? "(empty artifact)" : "Withheld: failed verification (exit 2)"}</div>`;
+        cards.push(`
+          <div class="artifact-card ${isTampered ? "tampered" : ""}">
+            <div class="row between">
+              <strong class="mono">${esc(t.task_id)} / ${esc(art.path)}</strong>
+              <span class="badge ${badgeCls}">${esc(statusTxt)}</span>
+            </div>
+            <div class="mono muted" style="font-size:11px;">
+              blob=${esc(art.digest.slice(0, 16))}.. · ${art.bytes}B${art.payload_offset !== null ? ` · offset ${art.payload_offset}` : ""}
+            </div>
+            ${preview}
+          </div>
+        `);
+      }
+    }
+    host.innerHTML = cards.join("");
+  }
+
+  function updateKpisFromReport(report) {
+    if (report.verified) {
+      let reportObj = null;
+      for (const t of (report.tasks || [])) {
+        for (const art of (t.artifacts || [])) {
+          if (art.path === "proof_report.json" && art.content) {
+            try { reportObj = JSON.parse(art.content); } catch {}
+          }
+        }
+      }
+      if (reportObj) {
+        $("kpiGate").textContent = reportObj.gate_verdict;
+        $("kpiGate").style.color = reportObj.gate_verdict === "PASS" ? "var(--ok)" : "var(--warn)";
+        $("kpiGateSub").textContent = `mean score ${reportObj.mean_score} · ${reportObj.mean_latency_ms} ms avg`;
+        $("kpiPass").textContent = `${reportObj.passed_scenarios}/${reportObj.total_scenarios} (${Math.round(reportObj.pass_rate * 100)}%)`;
+        $("kpiPass").style.color = "var(--fg)";
+        $("kpiPassSub").textContent = `threshold >= ${reportObj.threshold}`;
+      } else {
+        $("kpiGate").textContent = "VERIFIED";
+        $("kpiGate").style.color = "var(--ok)";
+        $("kpiPass").textContent = `${(report.tasks || []).length} tasks`;
+        $("kpiPassSub").textContent = "all artifacts verified";
+      }
+    } else {
+      $("kpiGate").textContent = "EXIT 2";
+      $("kpiGate").style.color = "var(--err)";
+      $("kpiGateSub").textContent = report.kind;
+    }
+
+    if (proofMeta && proofMeta.repeat_digest_check) {
+      $("kpiRepeat").textContent = proofMeta.repeat_digest_check.equal ? "MATCH" : "MISMATCH";
+      $("kpiRepeat").style.color = proofMeta.repeat_digest_check.equal ? "var(--ok)" : "var(--err)";
+      $("kpiRepeatSub").textContent = `jobs=1 == jobs=4 · diff=${proofMeta.warm_cache_check.diff_ignore_cache_exit}`;
+    } else {
+      $("kpiRepeat").textContent = "WASM";
+      $("kpiRepeat").style.color = "var(--info)";
+      $("kpiRepeatSub").textContent = "in-browser fallback bundle";
+    }
+
+    $("kpiWire").textContent = `${report.wire_bytes} B`;
+    $("kpiWireSub").textContent = `${(report.tasks || []).length} tasks · ${report.blob_count} blobs · v${report.version}`;
+  }
+
+  function renderProofReport(attack, byteOffset = -1) {
+    if (!proofBytes) return;
+    currentProofAttack = attack;
+    const raw = attack === "clean"
+      ? inspect_vrb1_bundle(proofBytes)
+      : tamper_vrb1_bundle(proofBytes, attack, byteOffset);
+    const r = JSON.parse(raw);
+
+    const banner = $("proofBanner");
+    banner.classList.remove("ok", "err");
+    banner.classList.add(r.verified ? "ok" : "err");
+
+    const globalPill = $("globalPill");
+    globalPill.className = "badge pill-status " + (r.verified ? "ok" : "err");
+    globalPill.textContent = r.verified ? "VERIFIED · EXIT 0" : `CONVICTED · EXIT 2`;
+
+    $("proofTitle").textContent = r.verified
+      ? "VERIFIED IN BROWSER · EXIT 0"
+      : `CONVICTED · EXIT 2 (${r.kind})`;
+    $("proofSubtitle").textContent = r.verdict;
+    $("proofManifestHex").textContent = r.manifest || "-";
+    $("proofRootHex").textContent = r.merkle_root || "(unavailable after header/manifest corruption)";
+
+    // Attack buttons state
+    document.querySelectorAll(".proof-attack-btn").forEach((b) => {
+      b.classList.toggle("active-attack", b.dataset.attack === attack);
+    });
+
+    if (attack === "clean") {
+      $("mutationBadge").className = "badge ok";
+      $("mutationBadge").textContent = "0 bytes modified";
+      $("mutationDetail").textContent = `Clean ${r.wire_bytes}-byte VRB1 bundle. Every SHA-256 hash and length matches.`;
+    } else {
+      $("mutationBadge").className = "badge err";
+      if (r.original_byte !== null && r.mutated_byte !== null && r.mutated_offset !== null) {
+        $("mutationBadge").textContent = `1 byte flipped @ offset ${r.mutated_offset}`;
+        $("mutationDetail").textContent = `Mutated byte ${r.mutated_offset}: ${hexByte(r.original_byte)} -> ${hexByte(r.mutated_byte)} (convicted: ${r.kind}, exit 2)`;
+      } else {
+        $("mutationBadge").textContent = `wire attack: ${attack}`;
+        $("mutationDetail").textContent = `Applied ${attack} mutation (convicted: ${r.kind}, exit 2)`;
+      }
+    }
+
+    // Wire section jump chips
+    const chips = (r.sections || []).map((sec) => {
+      const isMut = r.mutated_offset !== null && r.mutated_offset >= sec.start && r.mutated_offset < sec.end;
+      return `<button class="chip ${isMut ? "mutated" : ""}" data-jump-offset="${sec.payload_start}" type="button" title="${esc(sec.label)} [${sec.start}..${sec.end})">${esc(sec.label)} @${sec.payload_start}</button>`;
+    });
+    $("sectionChips").innerHTML = chips.join("");
+    $("sectionChips").querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        const off = parseInt(chip.dataset.jumpOffset, 10);
+        $("offsetInput").value = String(off);
+        renderProofReport("flip_offset", off);
+      });
+    });
+
+    $("proofSvgHost").innerHTML = r.svg || `<div class="box mono err">Header or manifest bytes corrupted before tree decode. Bundle rejected at exit 2 (${esc(r.kind)}).</div>`;
+    renderArtifactsGrid("proofArtifactsHost", r);
+    updateKpisFromReport(r);
+
+    lastProofReport = r;
+    if (r.mutated_offset !== null && r.mutated_offset >= 0) {
+      hexWindowStart = Math.floor(r.mutated_offset / 128) * 128;
+    }
+    renderHexWindow(r);
+
+    $("proofHeaderHex").textContent =
+      `magic=${r.magic}  version=${r.version}  flags=0x${r.flags.toString(16).padStart(4, "0")}  manifest_len=${r.manifest_len}  blob_count=${r.blob_count}  total=${r.wire_bytes}B\n\n` +
+      `header[0..56]:\n${r.header_hex}`;
+    $("proofManifestJson").textContent = r.manifest_json ? prettyMaybeJson(r.manifest_json) : "(unparseable after corruption)";
+  }
+
+  function sectionClassForOffset(off, sections) {
+    for (const s of (sections || [])) {
+      if (off >= s.start && off < s.end) {
+        if (s.kind === "header") return "sec-header";
+        if (s.kind === "manifest") return "sec-manifest";
+        return "sec-blob";
+      }
+    }
+    return "";
+  }
+
+  function renderHexWindow(report) {
+    const grid = $("hexGrid");
+    if (!proofBytes || !proofBytes.length) {
+      grid.innerHTML = "";
+      return;
+    }
+    const maxStart = Math.max(0, Math.floor((proofBytes.length - 1) / 128) * 128);
+    if (hexWindowStart > maxStart) hexWindowStart = maxStart;
+    if (hexWindowStart < 0) hexWindowStart = 0;
+
+    const end = Math.min(proofBytes.length, hexWindowStart + 128);
+    $("hexRangeLabel").textContent = `Hex window [${hexWindowStart}..${end}) of ${proofBytes.length}B (click any byte to flip XOR 0x01)`;
+    $("hexPrevBtn").disabled = hexWindowStart === 0;
+    $("hexNextBtn").disabled = end >= proofBytes.length;
+
+    const mutatedOff = report ? report.mutated_offset : null;
+    const mutatedByte = report ? report.mutated_byte : null;
+    const sections = report ? (report.sections || []) : [];
+    const rows = [];
+    for (let rowOff = hexWindowStart; rowOff < end; rowOff += 16) {
+      const addr = rowOff.toString(16).padStart(4, "0");
+      let byteCells = "";
+      let ascii = "";
+      for (let i = 0; i < 16; i += 1) {
+        const off = rowOff + i;
+        if (off >= end) {
+          byteCells += `<span class="hex-byte" style="visibility:hidden;">00</span>`;
+          continue;
+        }
+        const isMut = mutatedOff === off && mutatedByte !== null;
+        const val = isMut ? mutatedByte : proofBytes[off];
+        const hex = Number(val).toString(16).padStart(2, "0");
+        const secCls = sectionClassForOffset(off, sections);
+        const gapCls = i === 7 ? " gap-right" : "";
+        byteCells += `<button type="button" class="hex-byte ${secCls}${gapCls}${isMut ? " mutated" : ""}" data-hex-off="${off}" title="offset ${off} (0x${off.toString(16)}): 0x${hex}">${hex}</button>`;
+        const ch = (val >= 32 && val <= 126) ? esc(String.fromCharCode(val)) : ".";
+        ascii += isMut ? `<span class="asc-mut">${ch}</span>` : ch;
+      }
+      rows.push(`<div class="hex-row"><span class="hex-off">0x${addr}</span><div class="hex-bytes">${byteCells}</div><span class="hex-ascii">${ascii}</span></div>`);
+    }
+    grid.innerHTML = rows.join("");
+    grid.querySelectorAll("button.hex-byte").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const off = parseInt(btn.dataset.hexOff, 10);
+        $("offsetInput").value = String(off);
+        renderProofReport("flip_offset", off);
+      });
+    });
+  }
+
+  function renderExplain() {
+    if (!session) return;
+    const thr = parseInt($("thresholdInput").value || "80", 10);
+    const r = JSON.parse(session.explain_next($("csvInput").value, Number.isNaN(thr) ? 80 : thr));
+    const el = $("explainStrip");
+    if (!r.ok) { el.textContent = "explain unavailable"; return; }
+    const items = r.tasks.map((t) => {
+      const cls = t.disposition === "cached" ? "cached" : "warn";
+      const label = t.disposition === "cached" ? "CACHE HIT" : `REBUILD (${t.reason})`;
+      return `<span class="badge ${cls}">${esc(t.task_id)}: ${esc(label)}</span>`;
+    }).join(" ");
+    el.innerHTML = `<span class="muted" style="font-weight:700;font-size:11px;">EXPLAIN NEXT:</span> ${items}`;
+  }
+
+  function decodeDsse(dsseObj) {
+    try {
+      const decoded = JSON.parse(atob(dsseObj.payload));
+      return JSON.stringify({ envelope: { payloadType: dsseObj.payloadType, signatures: dsseObj.signatures }, statement: decoded }, null, 2);
+    } catch {
+      return JSON.stringify(dsseObj, null, 2);
+    }
+  }
+
+  async function loadSiteProof() {
+    try {
+      const resp = await fetch("./site-proof.vrb", { cache: "no-store" });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      ciProofBytes = new Uint8Array(await resp.arrayBuffer());
+      proofBytes = ciProofBytes;
+      proofSource = "ci";
+      $("proofSourceBadge").className = "badge ok";
+      $("proofSourceBadge").textContent = "real CI/CLI site-proof.vrb";
+
+      const [metaResp, dsseResp] = await Promise.allSettled([
+        fetch("./site-proof.meta.json", { cache: "no-store" }),
+        fetch("./site-proof.dsse.json", { cache: "no-store" }),
+      ]);
+      if (metaResp.status === "fulfilled" && metaResp.value.ok) {
+        proofMeta = await metaResp.value.json();
+        $("proofMetaJson").textContent = JSON.stringify(proofMeta, null, 2);
+        $("proofCliCmd").textContent = proofMeta.verify_command || "verirun verify-bundle site-proof.vrb";
+      }
+      if (dsseResp.status === "fulfilled" && dsseResp.value.ok) {
+        proofDsse = await dsseResp.value.json();
+        $("proofDsseJson").textContent = decodeDsse(proofDsse);
+      }
+    } catch {
+      // Fallback when opened without staged site-proof.vrb.
+      proofBytes = session.latest_vrb1_bytes();
+      $("proofSourceBadge").className = "badge warn";
+      $("proofSourceBadge").textContent = "in-browser WASM fallback";
+    }
+
+    $("offsetInput").max = String(Math.max(0, proofBytes.length - 1));
+    $("restoreProofBtn").disabled = false;
+    $("downloadProofBtn").disabled = false;
+    $("flipOffsetBtn").disabled = false;
+    document.querySelectorAll(".proof-attack-btn").forEach((b) => { b.disabled = false; });
+    renderProofReport("clean");
+  }
+
+  // Tab 2: DAG
   function renderDiff() {
     if (!session) return;
     const raw = JSON.parse(session.diff_last_two($("ignoreCacheChk").checked));
@@ -192,8 +1081,8 @@ dave,94</textarea>
       ? `<span class="badge ok">EQUIVALENT (exit 0)</span>`
       : `<span class="badge warn">DIFFERENT (exit 1)</span>`;
     const rows = d.differences.map((row) => {
-      const arts = row.artifact_deltas.map((a) => `${esc(a.path)}: ${a.kind}${a.byte_delta == null ? "" : ` (${a.byte_delta >= 0 ? "+" : ""}${a.byte_delta}B)`}`).join("; ");
-      return `${esc(row.task_id)}: ${row.kind} [${row.first_status ?? "absent"} -> ${row.second_status ?? "absent"}]${row.exec_changed ? " exec_digest CHANGED" : ""}${arts ? " | " + arts : ""}`;
+      const arts = row.artifact_deltas.map((a) => `${esc(a.path)}: ${esc(a.kind)}${a.byte_delta == null ? "" : ` (${a.byte_delta >= 0 ? "+" : ""}${a.byte_delta}B)`}`).join("; ");
+      return `${esc(row.task_id)}: ${esc(row.kind)} [${esc(row.first_status ?? "absent")} -> ${esc(row.second_status ?? "absent")}]${row.exec_changed ? " exec_digest CHANGED" : ""}${arts ? " | " + arts : ""}`;
     }).join("<br>");
     el.innerHTML = `${badge}<br>first=${d.first.slice(0, 16)}.. second=${d.second.slice(0, 16)}..<br>${rows || "No task or artifact differences."}`;
   }
@@ -203,27 +1092,17 @@ dave,94</textarea>
     const thr = parseInt($("thresholdInput").value || "80", 10);
     const res = JSON.parse(session.run_pipeline($("csvInput").value, Number.isNaN(thr) ? 80 : thr, $("hostSelect").value));
     if (!res.ok) { $("dagMeta").textContent = res.error; return; }
-    $("dagMeta").innerHTML = `<span class="badge ok">RUN #${res.run_index}</span> ${res.host_profile}<br>manifest=${res.manifest}<br>merkle_root=${res.merkle_root} (${res.bundle_bytes}B VRB1)`;
+    $("dagMeta").innerHTML = `<span class="badge ok">RUN #${res.run_index}</span> ${esc(res.host_profile)}<br>manifest=${res.manifest}<br>merkle_root=${res.merkle_root} (${res.bundle_bytes}B VRB1)`;
     $("dagSvgHost").innerHTML = res.dag_svg;
     let tbl = "<table><thead><tr><th>Task</th><th>Status</th><th>exec_digest</th><th>Artifact</th><th>Output Preview</th></tr></thead><tbody>";
     for (const t of res.tasks) {
       const b = t.status === "cached" ? "cached" : "ok";
-      tbl += `<tr><td>${t.task_id}</td><td><span class="badge ${b}">${t.status}</span></td><td>${t.exec_digest.slice(0, 14)}..</td><td>${t.artifact_path} (${t.artifact_bytes}B)</td><td>${esc(t.preview.trim())}</td></tr>`;
+      tbl += `<tr><td>${esc(t.task_id)}</td><td><span class="badge ${b}">${esc(t.status)}</span></td><td>${t.exec_digest.slice(0, 14)}..</td><td>${esc(t.artifact_path)} (${t.artifact_bytes}B)</td><td>${esc(t.preview.trim())}</td></tr>`;
     }
     tbl += "</tbody></table>";
     $("dagTasksHost").innerHTML = tbl;
     renderDiff();
-    runAttack("clean");
-  }
-
-  function runAttack(kind) {
-    if (!session) return;
-    const r = JSON.parse(session.inspect_vrb1_attack(kind));
-    if (!r.ok) { $("vrbVerdict").textContent = r.error; return; }
-    const cls = r.verified ? "ok" : "err";
-    $("vrbVerdict").innerHTML = `<span class="badge ${cls}">${r.verdict}</span>`;
-    $("vrbHeader").textContent = `magic=${r.magic} version=${r.version} flags=0x${r.flags.toString(16).padStart(4, "0")} manifest_len=${r.manifest_len} blobs=${r.blob_count} total=${r.wire_bytes}B\nmanifest=${r.manifest}\nheader[0..56]=${r.header_hex}`;
-    $("vrbSvgHost").innerHTML = r.svg;
+    renderExplain();
   }
 
   function renderSpecValidation() {
@@ -235,13 +1114,38 @@ dave,94</textarea>
     }
   }
 
+  // Tab 3: Offline Drop Verifier
+  function renderDropReport(tampered) {
+    if (!droppedBytes) return;
+    const r = JSON.parse(tampered ? tamper_vrb1_bundle(droppedBytes, "flip_artifact", -1) : inspect_vrb1_bundle(droppedBytes));
+    const b = $("dropBanner");
+    b.style.display = "flex";
+    b.classList.remove("ok", "err");
+    b.classList.add(r.verified ? "ok" : "err");
+    $("dropTitle").textContent = r.verified
+      ? `VERIFIED OFFLINE: ${droppedName} (EXIT 0)`
+      : `CONVICTED: ${droppedName} (${r.kind}, EXIT 2)`;
+    $("dropSubtitle").textContent = r.verdict;
+    $("dropSvgHost").innerHTML = r.svg || "";
+    renderArtifactsGrid("dropArtifactsHost", r);
+    $("dropFlipBtn").disabled = false;
+    $("dropResetBtn").disabled = false;
+  }
+
+  async function verifyDroppedFile(file) {
+    droppedBytes = new Uint8Array(await file.arrayBuffer());
+    droppedName = file.name;
+    renderDropReport(false);
+  }
+
+  // Tab 4: JCS Verifier
   function renderJcs() {
     const r = JSON.parse(inspect_canonical_json($("jsonA").value, $("jsonB").value));
     $("jcsOutA").innerHTML = r.ok_a
-      ? `<span class="badge ok">RFC 8785 OK</span><br>JCS: ${esc(r.canonical_a)}<br>SHA-256: ${r.digest_a}`
+      ? `<span class="badge ok">RFC 8785 OK</span><br>JCS: ${esc(r.canonical_a)}<br>SHA-256: ${esc(r.digest_a)}`
       : `<span class="badge err">REJECTED (exit 3)</span><br>${esc(r.error_a)}`;
     $("jcsOutB").innerHTML = r.ok_b
-      ? `<span class="badge ok">RFC 8785 OK</span><br>JCS: ${esc(r.canonical_b)}<br>SHA-256: ${r.digest_b}`
+      ? `<span class="badge ok">RFC 8785 OK</span><br>JCS: ${esc(r.canonical_b)}<br>SHA-256: ${esc(r.digest_b)}`
       : `<span class="badge err">REJECTED (exit 3)</span><br>${esc(r.error_b)}`;
     const v = $("jcsVerdict");
     if (!r.ok_a || !r.ok_b) {
@@ -253,28 +1157,76 @@ dave,94</textarea>
     }
   }
 
-  async function verifyDroppedFile(file) {
-    const buf = new Uint8Array(await file.arrayBuffer());
-    const r = JSON.parse(verify_vrb1_bytes(buf));
-    const cls = r.verified ? "ok" : "err";
-    let html = `<span class="badge ${cls}">${esc(r.verdict)}</span><br>file=${esc(file.name)} (${r.wire_bytes}B) magic=${esc(r.magic)} v=${r.version} flags=0x${r.flags.toString(16).padStart(4, "0")}`;
-    if (r.verified && r.tasks.length > 0) {
-      html += "<br>tasks: " + r.tasks.map((t) => `${esc(t.task_id)}(${t.status})`).join(", ");
-    }
-    $("dropOut").innerHTML = html;
-    $("dropSvgHost").innerHTML = r.svg || "";
+  function downloadBytes(bytes, filename) {
+    const blob = new Blob([bytes], { type: "application/octet-stream" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
   }
 
-  init().then(() => {
+  init().then(async () => {
     session = new DagSession();
     $("runDagBtn").disabled = false;
     $("resetDagBtn").disabled = false;
-    $("downloadVrbBtn").disabled = false;
+    $("sendToTamperBtn").disabled = false;
+    $("downloadDagVrbBtn").disabled = false;
 
+    // Tab 1 controls
+    document.querySelectorAll(".proof-attack-btn").forEach((btn) => {
+      btn.addEventListener("click", () => renderProofReport(btn.dataset.attack));
+    });
+    $("restoreProofBtn").addEventListener("click", () => renderProofReport("clean"));
+    $("loadCiProofBtn").addEventListener("click", () => {
+      if (!ciProofBytes) return;
+      proofBytes = ciProofBytes;
+      proofSource = "ci";
+      hexWindowStart = 0;
+      $("proofSourceBadge").className = "badge ok";
+      $("proofSourceBadge").textContent = "real CI/CLI site-proof.vrb";
+      $("loadCiProofBtn").style.display = "none";
+      $("offsetInput").max = String(Math.max(0, proofBytes.length - 1));
+      renderProofReport("clean");
+    });
+    $("downloadProofBtn").addEventListener("click", () => {
+      if (proofBytes) downloadBytes(proofBytes, proofSource === "custom" ? "verirun-playground.vrb" : "site-proof.vrb");
+    });
+    $("flipOffsetBtn").addEventListener("click", () => {
+      const off = parseInt($("offsetInput").value || "0", 10);
+      renderProofReport("flip_offset", Number.isNaN(off) ? 0 : off);
+    });
+    $("hexPrevBtn").addEventListener("click", () => {
+      hexWindowStart = Math.max(0, hexWindowStart - 128);
+      renderHexWindow(lastProofReport);
+    });
+    $("hexNextBtn").addEventListener("click", () => {
+      hexWindowStart += 128;
+      renderHexWindow(lastProofReport);
+    });
+
+    // Tab 2 controls
     $("runDagBtn").addEventListener("click", runDag);
     $("resetDagBtn").addEventListener("click", () => { session.reset_cache(); runDag(); });
+    $("csvInput").addEventListener("input", renderExplain);
+    $("thresholdInput").addEventListener("input", renderExplain);
+    $("sendToTamperBtn").addEventListener("click", () => {
+      const custom = session.latest_vrb1_bytes();
+      if (!custom || !custom.length) return;
+      proofBytes = custom;
+      proofSource = "custom";
+      hexWindowStart = 0;
+      $("proofSourceBadge").className = "badge cached";
+      $("proofSourceBadge").textContent = "custom DAG run (Tab 2)";
+      if (ciProofBytes) $("loadCiProofBtn").style.display = "inline-block";
+      $("offsetInput").max = String(Math.max(0, proofBytes.length - 1));
+      renderProofReport("clean");
+      const tab1 = document.querySelector('.tab[data-tab="proof"]');
+      if (tab1) tab1.click();
+    });
+    $("downloadDagVrbBtn").addEventListener("click", () => downloadBytes(session.latest_vrb1_bytes(), "verirun-playground.vrb"));
     $("ignoreCacheChk").addEventListener("change", renderDiff);
-
     document.querySelectorAll(".hostile-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         $("specBox").value = hostile_spec_preset(btn.dataset.preset);
@@ -283,25 +1235,11 @@ dave,94</textarea>
     });
     $("specBox").addEventListener("input", renderSpecValidation);
 
-    document.querySelectorAll(".attack-btn").forEach((btn) => {
-      btn.addEventListener("click", () => runAttack(btn.dataset.attack));
-    });
-    $("downloadVrbBtn").addEventListener("click", () => {
-      const bytes = session.latest_vrb1_bytes();
-      const blob = new Blob([bytes], { type: "application/octet-stream" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "verirun-playground.vrb";
-      a.click();
-      URL.revokeObjectURL(url);
-    });
-
+    // Tab 3 controls
     const dz = $("dropZone");
     dz.addEventListener("click", () => $("vrbFileInput").click());
-    $("vrbFileInput").addEventListener("change", (e) => {
-      if (e.target.files?.[0]) verifyDroppedFile(e.target.files[0]);
-    });
+    dz.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("vrbFileInput").click(); } });
+    $("vrbFileInput").addEventListener("change", (e) => { if (e.target.files?.[0]) verifyDroppedFile(e.target.files[0]); });
     dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("over"); });
     dz.addEventListener("dragleave", () => dz.classList.remove("over"));
     dz.addEventListener("drop", (e) => {
@@ -309,7 +1247,10 @@ dave,94</textarea>
       dz.classList.remove("over");
       if (e.dataTransfer.files?.[0]) verifyDroppedFile(e.dataTransfer.files[0]);
     });
+    $("dropFlipBtn").addEventListener("click", () => renderDropReport(true));
+    $("dropResetBtn").addEventListener("click", () => renderDropReport(false));
 
+    // Tab 4 controls
     document.querySelectorAll(".jcs-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const k = btn.dataset.kind;
@@ -336,7 +1277,14 @@ dave,94</textarea>
     renderSpecValidation();
     renderJcs();
     runDag();
-  }).catch((err) => { $("dagMeta").textContent = String(err); });
+    await loadSiteProof();
+  }).catch((err) => {
+    $("globalPill").className = "badge err pill-status";
+    $("globalPill").textContent = "WASM FAILED";
+    $("proofBanner").classList.add("err");
+    $("proofTitle").textContent = "Failed to initialize WASM verifier";
+    $("proofSubtitle").textContent = String(err);
+  });
 </script>
 </body>
 </html>
