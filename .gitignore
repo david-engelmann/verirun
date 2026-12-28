@@ -10,3 +10,6 @@ proptest-regressions/
 /playground/pkg/
 /playground/target/
 /book/src/playground/pkg/
+/book/src/playground/site-proof.vrb
+/book/src/playground/site-proof.dsse.json
+/book/src/playground/site-proof.meta.json

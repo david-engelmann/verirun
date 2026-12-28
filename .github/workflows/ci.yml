@@ -59,6 +59,7 @@ jobs:
               "docs/WHY.md",
               "book/book.toml",
               "book/sync-docs.sh",
+              "scripts/build_site_proof.py",
               "examples/README.md",
               "examples/reproducible_eval_pipeline.py",
               "examples/model_regression_gate.py",
@@ -239,12 +240,17 @@ jobs:
         run: |
           cargo fmt --all -- --check
           cargo fmt --manifest-path fuzz/Cargo.toml --all -- --check
+          cargo fmt --manifest-path playground/Cargo.toml --all -- --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - name: Compile-check fuzz targets
         env:
           CARGO_TARGET_DIR: ${{ github.workspace }}/target
         run: cargo check --manifest-path fuzz/Cargo.toml --locked --bins
+      - name: Lint and test WASM playground crate
+        run: |
+          cargo clippy --manifest-path playground/Cargo.toml --all-targets --locked -- -D warnings
+          cargo test --manifest-path playground/Cargo.toml --locked
       - name: Test
         run: cargo test --workspace --all-features --locked --no-fail-fast
       - name: Doc
@@ -264,6 +270,7 @@ jobs:
           python3 examples/ml_eval_provenance.py
           sh examples/run_and_verify.sh
           sh examples/repeat_digest.sh
+          python3 scripts/build_site_proof.py --out-dir target/site-proof-ci
 
   macos:
     name: macos

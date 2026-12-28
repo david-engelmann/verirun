@@ -1,7 +1,7 @@
 SIM_SEED ?= 20261112
 PROPTEST_CASES ?= 1000
 
-.PHONY: ci fmt lint fuzz-check test doc bench deny audit hygiene python-test examples book clean
+.PHONY: ci fmt lint fuzz-check playground site-proof test doc bench deny audit hygiene python-test examples book clean
 
 # make ci mirrors the hosted checks at the pull-request property
 # volume (PROPTEST_CASES ?= 1000 above). Hosted main runs 10,000
@@ -9,10 +9,10 @@ PROPTEST_CASES ?= 1000
 # macos, and msrv jobs. The
 # divergence is deliberate, a local resource bound, and stands
 # accepted on the record as item W6 of the second audit.
-ci: hygiene fmt lint deny audit fuzz-check test doc bench python-test examples
+ci: hygiene fmt lint deny audit fuzz-check playground test doc bench python-test examples site-proof
 
 hygiene:
-	@for f in Cargo.toml Cargo.lock deny.toml CITATION.cff CODE_OF_CONDUCT.md Makefile .editorconfig install.sh install.ps1 README.md AGENTS.md CONTRIBUTING.md CHANGELOG.md SECURITY.md DECISIONS.md docs/ARCHITECTURE.md docs/INVARIANTS.md docs/FAQ.md docs/COMPARISON.md docs/WHY.md book/book.toml book/sync-docs.sh examples/README.md examples/reproducible_eval_pipeline.py examples/model_regression_gate.py examples/ml_eval_provenance.py examples/run_and_verify.sh examples/repeat_digest.sh fuzz/Cargo.toml fuzz/Cargo.lock crates/verirun-core/README.md crates/verirun-platform/README.md crates/verirun-store/README.md crates/verirun-cli/README.md rust-toolchain.toml .github/workflows/ci.yml .github/pull_request_template.md .github/ISSUE_TEMPLATE/bug_report.md .github/ISSUE_TEMPLATE/feature_request.md .github/ISSUE_TEMPLATE/config.yml; do \
+	@for f in Cargo.toml Cargo.lock deny.toml CITATION.cff CODE_OF_CONDUCT.md Makefile .editorconfig install.sh install.ps1 README.md AGENTS.md CONTRIBUTING.md CHANGELOG.md SECURITY.md DECISIONS.md docs/ARCHITECTURE.md docs/INVARIANTS.md docs/FAQ.md docs/COMPARISON.md docs/WHY.md book/book.toml book/sync-docs.sh scripts/build_site_proof.py examples/README.md examples/reproducible_eval_pipeline.py examples/model_regression_gate.py examples/ml_eval_provenance.py examples/run_and_verify.sh examples/repeat_digest.sh fuzz/Cargo.toml fuzz/Cargo.lock crates/verirun-core/README.md crates/verirun-platform/README.md crates/verirun-store/README.md crates/verirun-cli/README.md rust-toolchain.toml .github/workflows/ci.yml .github/pull_request_template.md .github/ISSUE_TEMPLATE/bug_report.md .github/ISSUE_TEMPLATE/feature_request.md .github/ISSUE_TEMPLATE/config.yml; do \
 		test -f "$$f" || { echo "missing required file: $$f"; exit 1; }; \
 	done
 	@python3 -c "import pathlib, sys; bad = [str(p) for p in pathlib.Path('.').rglob('*.md') if '.git' not in p.parts and (chr(0x2014) in p.read_text(encoding='utf-8') or chr(0x2013) in p.read_text(encoding='utf-8'))]; print('em dash or en dash found in:', bad) if bad else None; sys.exit(1 if bad else 0)"
@@ -30,12 +30,22 @@ audit:
 fmt:
 	cargo fmt --all -- --check
 	cargo fmt --manifest-path fuzz/Cargo.toml --all -- --check
+	cargo fmt --manifest-path playground/Cargo.toml --all -- --check
 
 lint:
 	cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
 fuzz-check:
 	CARGO_TARGET_DIR=$(CURDIR)/target cargo check --manifest-path fuzz/Cargo.toml --locked --bins
+
+playground:
+	cargo fmt --manifest-path playground/Cargo.toml --all -- --check
+	cargo clippy --manifest-path playground/Cargo.toml --all-targets --locked -- -D warnings
+	cargo test --manifest-path playground/Cargo.toml --locked
+
+site-proof:
+	cargo build --locked -p verirun-cli --bin verirun
+	python3 scripts/build_site_proof.py --out-dir book/src/playground
 
 test:
 	SIM_SEED=$(SIM_SEED) PROPTEST_CASES=$(PROPTEST_CASES) cargo test --workspace --all-features --locked --no-fail-fast
@@ -63,11 +73,12 @@ examples:
 	sh examples/run_and_verify.sh
 	sh examples/repeat_digest.sh
 
-book:
+book: site-proof
+	wasm-pack build playground --target web --out-dir pkg --no-opt --locked
 	bash book/sync-docs.sh
 	mdbook build book
 	rm -rf book/src/docs
 
 clean:
 	cargo clean
-	rm -rf book/build book/src/docs
+	rm -rf book/build book/src/docs book/src/playground/pkg book/src/playground/site-proof.vrb book/src/playground/site-proof.dsse.json book/src/playground/site-proof.meta.json playground/pkg

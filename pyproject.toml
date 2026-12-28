@@ -42,7 +42,9 @@ classifiers = [
 [project.urls]
 Homepage = "https://github.com/david-engelmann/verirun"
 Repository = "https://github.com/david-engelmann/verirun"
-Documentation = "https://docs.rs/verirun-core"
+Documentation = "https://david-engelmann.github.io/verirun/"
+Playground = "https://david-engelmann.github.io/verirun/playground/index.html"
+"Rust API" = "https://docs.rs/verirun-core"
 Changelog = "https://github.com/david-engelmann/verirun/blob/main/CHANGELOG.md"
 Issues = "https://github.com/david-engelmann/verirun/issues"
 

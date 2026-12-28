@@ -46,6 +46,10 @@ jobs:
         run: command -v wasm-pack >/dev/null || cargo install wasm-pack --locked --version 0.13.1
       - name: Test playground on the host target
         run: cargo test --manifest-path playground/Cargo.toml --locked
+      - name: Build CLI and generate self-verifying site proof
+        run: |
+          cargo build --locked -p verirun-cli --bin verirun
+          python3 scripts/build_site_proof.py --out-dir book/src/playground
       - name: Build WASM playground
         run: wasm-pack build playground --target web --out-dir pkg --no-opt --locked
       - name: Stage public docs into book/src/docs

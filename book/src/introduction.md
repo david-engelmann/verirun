@@ -1,11 +1,90 @@
-# verirun
+<h1 class="sr-only">verirun</h1>
 
-<p>
-  <img class="theme-light-only" src="docs/media/verirun-lockup-light.svg" alt="verirun" height="50">
-  <img class="theme-dark-only" src="docs/media/verirun-lockup-dark.svg" alt="verirun" height="50">
+<p class="hero-lockup">
+  <img class="theme-light-only" src="docs/media/verirun-lockup-light.svg" alt="verirun" height="58">
+  <img class="theme-dark-only" src="docs/media/verirun-lockup-dark.svg" alt="verirun" height="58">
 </p>
 
-`verirun` is a deterministic task-DAG runner, crash-safe SHA-256 content-addressed store, and RFC 8785 (JCS) Merkle manifest verifier written in Rust, paired with a zero-dependency Python 3.10+ SDK (`verirun.PipelineBuilder`).
+<p class="hero-lead">
+  Hermetic task-DAG runner, crash-safe SHA-256 content-addressed store, and RFC 8785 (JCS) Merkle manifest verifier written in Rust, paired with a zero-dependency Python 3.10+ SDK (<code>verirun.PipelineBuilder</code>).
+</p>
+
+<p class="hero-actions">
+  <a class="cta-btn cta-primary" href="./playground/index.html">Launch Full Proof Workbench</a>
+  <a class="cta-btn" href="./quickstart.md">30-Second Quickstart</a>
+  <a class="cta-btn" href="https://github.com/david-engelmann/verirun" target="_blank" rel="noopener">View on GitHub</a>
+</p>
+
+<div id="introProofCard" class="live-proof-card" role="region" aria-label="Live self-verifying proof bundle check">
+  <div class="lp-top">
+    <div class="lp-status">
+      <span class="lp-dot" aria-hidden="true"></span>
+      <div>
+        <strong id="lpTitle">Checking this site's own proof bundle in WASM...</strong>
+        <div id="lpSub" class="lp-sub">Fetching <code>./playground/site-proof.vrb</code> and verifying every SHA-256 hash locally in your browser. Zero upload.</div>
+      </div>
+    </div>
+    <div class="lp-actions">
+      <button id="lpFlipBtn" class="lp-btn lp-btn-danger" type="button" disabled>Flip 1 Byte</button>
+      <button id="lpRestoreBtn" class="lp-btn lp-btn-ok" type="button" disabled>Restore</button>
+      <a class="lp-btn" href="./playground/index.html">Inspect Full Proof -&gt;</a>
+    </div>
+  </div>
+  <div class="lp-digests">
+    <span>manifest: <code id="lpManifest">-</code></span>
+    <span>merkle_root: <code id="lpRoot">-</code></span>
+  </div>
+</div>
+
+<script type="module">
+  const titleEl = document.getElementById("lpTitle");
+  const subEl = document.getElementById("lpSub");
+  const manifestEl = document.getElementById("lpManifest");
+  const rootEl = document.getElementById("lpRoot");
+  const cardEl = document.getElementById("introProofCard");
+  const flipBtn = document.getElementById("lpFlipBtn");
+  const restoreBtn = document.getElementById("lpRestoreBtn");
+
+  if (cardEl && flipBtn && restoreBtn) {
+    try {
+      const wasmMod = await import("./playground/pkg/verirun_playground.js");
+      await wasmMod.default("./playground/pkg/verirun_playground_bg.wasm");
+      const resp = await fetch("./playground/site-proof.vrb", { cache: "no-store" });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status} fetching site-proof.vrb`);
+      const bytes = new Uint8Array(await resp.arrayBuffer());
+
+      const render = (tamper) => {
+        const raw = tamper
+          ? wasmMod.tamper_vrb1_bundle(bytes, "flip_artifact", -1)
+          : wasmMod.inspect_vrb1_bundle(bytes);
+        const r = JSON.parse(raw);
+        cardEl.classList.toggle("ok", !!r.verified);
+        cardEl.classList.toggle("err", !r.verified);
+        if (r.verified) {
+          titleEl.textContent = "THIS SITE'S PROOF: VERIFIED IN BROWSER · EXIT 0";
+          subEl.textContent = `Real CI/CLI site-proof.vrb (${r.wire_bytes} B, ${r.blob_count} blobs, ${r.tasks.length} tasks). Every SHA-256 hash matches locally.`;
+        } else {
+          titleEl.textContent = `CONVICTED · EXIT 2 · ${r.kind}`;
+          const oldHex = r.original_byte !== null ? "0x" + Number(r.original_byte).toString(16).toUpperCase().padStart(2, "0") : "?";
+          const newHex = r.mutated_byte !== null ? "0x" + Number(r.mutated_byte).toString(16).toUpperCase().padStart(2, "0") : "?";
+          subEl.textContent = `Flipped 1 byte at offset ${r.mutated_offset} (${oldHex} -> ${newHex}). Rust/WASM verifier failed closed.`;
+        }
+        manifestEl.textContent = r.manifest ? r.manifest.slice(0, 20) + "..." : "-";
+        rootEl.textContent = r.merkle_root ? r.merkle_root.slice(0, 20) + "..." : "(invalid)";
+      };
+
+      flipBtn.disabled = false;
+      restoreBtn.disabled = false;
+      flipBtn.addEventListener("click", () => render(true));
+      restoreBtn.addEventListener("click", () => render(false));
+      render(false);
+    } catch (err) {
+      cardEl.classList.add("err");
+      titleEl.textContent = "Live proof check unavailable";
+      subEl.textContent = String(err);
+    }
+  }
+</script>
 
 <p>
   <img src="docs/media/money-shot.gif" alt="verirun hermetic task execution, verified by-exec cache hit, manifest diff, and exit-2 single-byte tamper conviction" width="860">
@@ -33,8 +112,11 @@ Every hash prefixes its exact `verirun/v1/{blob,input,env,exec,artifact,task,nod
 
 ## Chapters in This Book
 
+- **[Why verirun](docs/WHY.md):** The problem, mechanism, and measured two-store repeat-digest results.
+- **[Interactive Live Proof & WASM Workbench](./playground.md):** Verify this site's own `site-proof.vrb` bundle in your browser, flip single bytes in a clickable hex inspector, preview `explain` cache plans on a virtual DAG, inspect `.vrb` files offline, and test strict RFC 8785 canonicalization.
 - **[Quickstart](./quickstart.md):** Install `verirun` and run your first Python `PipelineBuilder` or CLI graph.
 - **[Step-by-Step Tutorial](docs/TUTORIAL.md):** Cold execution, warm `by-exec` cache rerun, `verify`, `show`, `diff`, `pin`, and `gc`.
-- **[CLI and Python SDK](./cli-and-python.md):** Command flags, `--json` output schemas, four-code exit contract (`0`, `1`, `2`, `3`), and Python API types.
+- **[CLI and Python SDK](./cli-and-python.md):** Command flags (`explain`, `graph`, `attest`, `run --events`, `.vrb` bundles), `--json` output schemas, four-code exit contract (`0`, `1`, `2`, `3`), and Python API types.
 - **[Architecture](docs/ARCHITECTURE.md) & [Invariants](docs/INVARIANTS.md):** Normative byte framing, store state machine, and 1-to-1 invariant test matrix.
+- **[Performance Baselines](docs/PERFORMANCE.md):** Throughput benchmarks with runner and commit provenance.
 - **[Comparison](docs/COMPARISON.md) & [FAQ](docs/FAQ.md):** Choosing between `verirun`, `make`, `Bazel`/`Nix`, containers, and custom eval scripts.
