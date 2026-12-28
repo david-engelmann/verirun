@@ -6,6 +6,7 @@
 
 - `sha256` implements `StreamingHasher` and `HasherFactory` over `sha2`.
 - `cas_fs` implements the crash-safe filesystem content-addressed store with its four-step atomic put protocol, streaming verified reads, manifest pins, and `by-exec` cache paths.
+- `bundle` exports and imports `VRB1` bundles behind a streaming verifier, and hydrates the `by-exec` cache on import.
 - `runner` executes tasks in cleared per-task sandboxes with a hermetic environment, concurrent pipe drains, process-tree timeouts, and handle-relative artifact collection on Unix and Windows.
 - `scheduler` coordinates parallel workers in deterministic lexicographic ready order, validates and publishes `by-exec` cache entries, propagates failures to transitive dependents, and produces the run manifest.
 - `gc` marks reachable objects from verified pinned manifests and sweeps unreachable objects and stale temporary files older than the grace threshold under an exclusive collection lock.

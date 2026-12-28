@@ -5399,3 +5399,40 @@ carries it.
 Disposition: all nine findings
 are charged together as one
 slice across eight files.
+
+## Perfection programme, thirteenth round: the front door tells the truth, and closure
+
+All nine findings are settled,
+and the thirteenth round
+closes. The security policy
+names the current 0.4.x line.
+The changelog's 0.4.0 section
+states the hydration behaviour
+instead of the flag that never
+existed. The contributing guide
+carries the case-count
+qualification and names the
+full hosted gate set with the
+make ci mirror. The docs index
+names all twelve invariant
+families. The core and store
+readmes each carry their bundle
+bullet. The FAQ's diff sentence
+separates the text and JSON
+forms. And every synopsis in
+the CLI readme carries the
+global seed flag.
+
+Disposition: the front-door
+documents now match the tree
+and the binary on every claim
+the audit could settle, and
+the round's nine findings stand
+closed, five Minors and four
+Nits, none accepted without
+change. The standards lane's
+one Nit, the core bullet's
+participial grammar, was
+repaired in the slice, so the
+bullet predicates in the finite
+verbs its list uses.
