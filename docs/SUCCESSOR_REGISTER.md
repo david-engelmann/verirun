@@ -5285,3 +5285,33 @@ Disposition: all four findings
 are charged together as one
 slice across five workflow
 files.
+
+## Perfection programme, twelfth round: the publication gate, and closure
+
+All four findings are settled,
+and the twelfth round closes.
+Both publication workflows now
+carry the deliberate act gate
+in the release idiom: an
+allow_branch_publish input
+defaulting to false and a refuse
+step first in the publish job,
+inert on the tag flow. The
+verify-published smoke run
+spells its pin honestly, flag
+first and the run file last as
+the positional. The stress
+header names the pipe suite
+alone as the one that repeats.
+And wasm-pack stands pinned at
+0.13.1 in the docs install and
+its cache key, its first
+exercise the next docs run.
+
+Disposition: the workflows now
+say and enforce what the tree's
+own standard states, and the
+round's four findings stand
+closed, one Minor and three
+Nits, none accepted without
+change.
