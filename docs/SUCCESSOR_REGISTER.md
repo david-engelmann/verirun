@@ -5399,3 +5399,47 @@ carries it.
 Disposition: all nine findings
 are charged together as one
 slice across eight files.
+
+## Perfection programme, thirteenth round: the front door tells the truth, and closure
+
+The round's nine findings close
+by two routes. Four were
+overtaken on main itself while
+the slice waited on its queue.
+The feature commit 28b549d3
+restated the changelog bullet
+to name the automatic by-exec
+cache hydration on import,
+named the bundle family in the
+documentation index, and gave
+both the core and store readmes
+their bundle bullets, each in
+its own words, and each verified
+against the tree by this seat.
+Those four findings, 2, 5, 6,
+and 7, stand closed on main.
+
+This slice lands the remaining
+five. The security policy names
+the current 0.4.x line. The
+contributing guide carries the
+case-count qualification and
+names the full hosted gate set
+with the make ci mirror. The
+FAQ's diff sentence separates
+the text and JSON forms. And
+every synopsis in the CLI readme
+carries the global seed flag.
+The three reviews passed on
+these five repairs unchanged,
+the standards lane's one Nit
+having been repaired in the
+earlier staging, because their
+base files stand byte-identical
+on the new main.
+
+Disposition: all nine findings
+stand closed, five Minors and
+four Nits, none accepted without
+change, four by main's own hand
+and five by this slice.

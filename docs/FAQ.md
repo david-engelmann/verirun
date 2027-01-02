@@ -13,7 +13,7 @@ Everything else in the task record stays byte-identical across cold and warm run
 - `stdout_sha256` and `stderr_sha256`
 - Every entry in `artifacts` (`path`, `sha256`, `bytes`, `executable`)
 
-Running `verirun diff <cold-manifest> <warm-manifest> --cas <dir>` confirms this directly: it reports `changed (status)` and `artifacts: false`. Meanwhile, two cold runs (or two warm runs) with different `--jobs` worker counts or different host workspace paths produce the exact same manifest digest.
+Running `verirun diff <cold-manifest> <warm-manifest> --cas <dir>` confirms this directly: the text form reports `changed (status)` for the task, and the `--json` form's fields for that difference carry `"artifacts":false`. Meanwhile, two cold runs (or two warm runs) with different `--jobs` worker counts or different host workspace paths produce the exact same manifest digest.
 
 ### Does `--jobs` affect the manifest digest or execution order determinism?
 
