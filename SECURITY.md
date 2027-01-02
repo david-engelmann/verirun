@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes land on the latest minor release line of `verirun` (`0.2.x`). Because the canonical encoding rules, domain-separated digest tags, and version 1 manifest format are frozen across releases, upgrading within or across minor releases preserves verification of existing stores.
+Security fixes land on the latest minor release line of `verirun` (`0.4.x`). Because the canonical encoding rules, domain-separated digest tags, and version 1 manifest format are frozen across releases, upgrading within or across minor releases preserves verification of existing stores.
 
 ## Threat model and boundaries
 
