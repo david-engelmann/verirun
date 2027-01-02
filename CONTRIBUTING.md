@@ -14,7 +14,9 @@ RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked
 cargo bench --workspace --locked -- --test
 ```
 
-Property test volume comes from the environment. Pull requests run one thousand cases and the main branch runs ten thousand, and no test may hardcode a smaller count of its own.
+The hosted workflow also runs hygiene (including the version parity gate), cargo audit, cargo deny, the Python floor and SDK tests, and the examples. The Makefile's `ci` target runs the full local mirror of the one-machine jobs, so `make ci` is the single command that covers every gate above.
+
+Property test volume comes from the environment. In the rust job, which owns the case-count policy, pull requests run one thousand cases and the main branch runs ten thousand. The msrv job runs one hundred cases, and the macos and windows jobs run one hundred cases on main pushes, each by the workflow's own in-file note. No test may hardcode a smaller count of its own.
 
 The core crate is standard library only, and that is a hard rule rather than a preference. External crates belong in the OS boundary crate, the I/O adapters, the command line crate, benchmarks, and dev-dependencies, and each one needs a reason a reader can find. Deterministic code never iterates a hash map, never reads the wall clock, and never draws operating system randomness. `verirun-platform` is the sole crate isolating operating system FFI unsafe blocks behind a safe API with `unsafe_op_in_unsafe_fn` denied, and every other crate and every test target forbids unsafe code.
 
