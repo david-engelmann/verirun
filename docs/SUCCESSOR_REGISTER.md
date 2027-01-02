@@ -5443,3 +5443,65 @@ stand closed, five Minors and
 four Nits, none accepted without
 change, four by main's own hand
 and five by this slice.
+
+## Perfection programme, fourteenth round: opening audit
+
+The fourteenth round audits the
+site-proof wave, the feature
+commit 28b549d3 that landed
+directly on main. Two read-only
+lanes reported. The proof lane
+found nothing at any grade: the
+script is deterministic across
+runs, the generated bundle
+verifies under the shipped
+verifier, the byte-flip promise
+proves out at exit 2, and every
+connection to the Makefile, the
+workflows, and the metadata
+homes checks. The workbench
+lane reported two Minors and
+two Nits.
+
+Finding 1: the playground
+crate's module doc still
+describes a 3-tab playground
+and names none of the wave's
+exports. The page has four
+tabs, the first of them the
+wave's own Live Page Proof.
+Disposition: the doc describes
+the four-tab workbench and
+names the proof surface.
+
+Finding 2: a flip at an offset
+outside the bundle mutates
+nothing, and the producer
+returns a verified report, but
+the page's mutation detail
+claims a conviction beside the
+verified banner. The panel
+contradicts itself in one typed
+number. Disposition: the detail
+keys on the verdict, and a
+no-op flip says so.
+
+Finding 3: the fallback proof
+download keeps the CI artifact's
+filename, so in-browser bytes
+save under the name the page
+reserves for the real artifact.
+Disposition: only the CI source
+saves under that name.
+
+Finding 4: on a conviction the
+pass-rate KPI keeps the previous
+clean report's numbers while
+its neighbouring cells describe
+the convicted report.
+Disposition: the unverified
+branch refreshes it too.
+
+Disposition: all four findings
+are charged together as one
+slice across two files.
